@@ -121,6 +121,37 @@ ARC_ATTR = "arc"
 
 ARC_FUNCTIONS = ("context", "tension", "thesis", "evidence", "plan", "call")
 
+# WHAT A SLIDE LOOKS LIKE WHEN IT IS NOT LOOKING LIKE THE OTHERS (#241). A tone
+# is the one thing a SLIDE gets to decide about its own paint, and it decides it
+# by name: `accent` puts the brand raw under the type, `inverted` puts the
+# documentation's light appearance on the stage. Everything else about how a
+# deck is painted belongs to the theme, and nothing here is a colour -- the
+# names below are what `compiler/stage.html` paints FROM, out of tokens
+# `themes/base/tokens.css` declares for exactly this.
+#
+# IT ARRIVED HERE FROM `compiler/storyboard.py`, WHICH IS WHERE #239 PARKED IT.
+# The storyboard could already carry a tone column while no stage could paint
+# one, so the word lived there as a column name and the register stayed silent
+# about a word the dialect refused. The stage paints it now, so the register is
+# where it belongs -- and the storyboard asks for it instead of spelling it.
+#
+# TWO, AND THE CEILING IS THE SCALE'S. A third tone would be a third surface a
+# room has to learn mid-deck; what bounds how OFTEN a deck reaches for one is
+# `Scale.tones` below, because a stage that surprises on every slide has stopped
+# surprising.
+TONE_ATTR = "tone"
+
+TONES = ("accent", "inverted")
+
+# Portuguese, the same seam `ARC_LABEL` sits on: the name is an identifier a
+# `<section>` writes, the line is what the reference publishes about it.
+TONE_PURPOSE = {
+    "accent": "a marca crua sob a tipografia — a superfície vira o acento do "
+              "tema, e a tinta clareia para ficar legível sobre ela",
+    "inverted": "a aparência clara: a mesma identidade lida no claro, para o "
+                "slide que quer ser uma página e não um palco",
+}
+
 # The last act, named once so that the ruler charging a deck for its closing
 # does not spell the word a second time.
 ARC_CALL = "call"
@@ -470,6 +501,17 @@ class Pattern:
     # spelling a name -- a name spelled in a ruler is a name that outlives the
     # pattern it referred to.
     closing: bool = False    # the deck's last slide is one of these
+    # AND WHETHER THIS PATTERN MAY WEAR A TONE (#241). A tone repaints the whole
+    # stage for one slide, so it belongs to the patterns that HOLD the stage --
+    # a statement, a thesis, a number, a divider, a closing -- and to no pattern
+    # that lays out evidence. The reason is what the tone is for: it marks the
+    # beat a deck wants the room to remember, and a table in terracotta is a
+    # table nobody can read plus a beat nobody asked for.
+    #
+    # IT IS A FACT ABOUT THE PATTERN, exactly like `cover` and `moment` beside
+    # it, so the ruler that refuses a tone on a table asks the register instead
+    # of carrying five names of its own.
+    tone: bool = False       # a slide of this pattern may declare a tone
 
 
 # THE ORDER IS THE ARC, not the alphabet: a deck opens with a cover, turns on
@@ -546,6 +588,7 @@ PATTERNS = {
             required=("title", "sentence"),
             budget=25,
             purpose="A tese no alto e uma frase só no pé, com o palco inteiro entre as duas",
+            tone=True,
         ),
         # THE PROVAS ARC BEGINS HERE (#212). A tese sozinha é uma afirmação; o
         # que a torna crível é a evidência logo depois dela -- o próprio arco
@@ -571,6 +614,7 @@ PATTERNS = {
             required=("number", "caption", "source"),
             budget=25,
             purpose="Um número gigante e a legenda que diz o que ele prova",
+            tone=True,
         ),
         Pattern(
             name="inline-metrics",
@@ -743,6 +787,7 @@ PATTERNS = {
             budget=12,
             purpose="Uma frase em corpo de display, segurando o palco sozinha",
             moment=True,
+            tone=True,
         ),
         Pattern(
             name="two-columns",
@@ -830,6 +875,7 @@ PATTERNS = {
             required=("index", "title"),
             budget=8,
             purpose="O respiro entre duas seções — um número no alto, o nome embaixo",
+            tone=True,
         ),
         Pattern(
             name="closing-call",
@@ -842,6 +888,7 @@ PATTERNS = {
             budget=30,
             purpose="O fecho que volta à tese e pede alguma coisa",
             closing=True,
+            tone=True,
         ),
     )
 }
@@ -1030,11 +1077,20 @@ def allow_break_of(name):
 # moments it holds, three patterns it gives up on purpose, and how it differs
 # from the skill's canonical example.
 #
-# IT IS A HEADER, NOT A SLIDE. The block is the first child of `<deck>` and
-# reaches no stage: nothing in it is painted, and #207's "nenhum CSS por deck"
-# stays true to the letter. What it feeds is the STORYBOARD -- where a deck is
-# still cheap to fix, because it is still text -- and the four rulers in
-# `compiler/audit.py` that hold the slides to what the direction promised.
+# IT IS A HEADER AND NOT A SLIDE, AND SINCE #241 ONE LINE OF IT REACHES THE
+# STAGE. Everything here still feeds the STORYBOARD -- where a deck is cheap to
+# fix, because it is still text -- and the rulers in `compiler/audit.py` that
+# hold the slides to what the direction promised. The exception is `signature`,
+# which stopped being prose and became the name of a motif `compiler/stage.html`
+# paints on every slide.
+#
+# AND #207's "nenhum CSS por deck" IS STILL TRUE TO THE LETTER, which is the
+# whole reason the signature could move. What a deck writes is a NAME from a
+# closed set; what paints it is a rule that was already in the stage, the same
+# way `cover-numbered` is a name and not a stylesheet. A deck that could
+# describe its own motif in prose and have it painted would be a deck shipping
+# CSS -- and that is exactly the thing the closed set refuses. The same holds one
+# level down for `tone=` on a `<section>`: a name, and the paint is the stage's.
 #
 # THE SHAPE IS THE ONE THE MODEL ALREADY WRITES. A choice is a `<p>` with the
 # choice's name in its `class=`, exactly like a slide's slot, and the three
@@ -1066,6 +1122,21 @@ class Scale:
     maximum: int          # None: no ceiling
     purpose: str          # Portuguese: the line the reference publishes about it
     motion: str = None    # the one motion profile this scale may be declared with
+    # HOW MANY SLIDES OF THIS DECK MAY WEAR A TONE (#241), AND WHY THE NUMBER
+    # HANGS OFF THE SCALE. A tone is a surprise, and a surprise is spent from
+    # the same budget a moment is: the deck that promised "sober" and repainted
+    # four slides has assumed the stage exactly as the deck of six peaks did.
+    # Hanging the ceiling off the scale is what keeps that one declaration
+    # answering for both, instead of a second line in the header saying how
+    # loud the deck is a second time.
+    #
+    # `None` IS FREE AND NOT UNBOUNDED, and the difference is `high`'s own
+    # `motion`: a deck reaching this scale has already declared the cinematic
+    # profile, which is the room being told what it is in for. A tone is still
+    # counted as a MOMENT, so what bounds a free deck is the floor of its own
+    # scale being a ceiling nowhere -- six or more, and every one of them
+    # deliberate.
+    tones: int = None     # None: as many as the deck's own moments allow
 
     @property
     def span(self):
@@ -1085,13 +1156,71 @@ class Scale:
 
 MOMENT_SCALES = (
     Scale("sober", 1, 2,
-          "um ou dois momentos — a proposta sóbria, que não pede palco"),
+          "um ou dois momentos — a proposta sóbria, que não pede palco",
+          tones=1),
     Scale("standard", 3, 5,
-          "de três a cinco — o ritmo padrão, com pico e respiro"),
+          "de três a cinco — o ritmo padrão, com pico e respiro",
+          tones=2),
     Scale("high", 6, None,
           "seis ou mais, e só com `motion=\"cinematic\"` — o palco assumido, "
           "nunca o acidente",
           motion="cinematic"),
+)
+
+
+@dataclass(frozen=True)
+class Signature:
+    """One geometric motif a deck may sign every slide with.
+
+    THE SIGNATURE STOPPED BEING A SENTENCE IN #241, AND THAT IS THE WHOLE CHANGE.
+    #207 asks the art direction for "uma assinatura geométrica que se repete",
+    and for four tickets it was prose: a description of a motif nothing painted,
+    which is a promise the deck made about itself and no ruler could hold it to.
+    A name from a closed set is a motif the STAGE paints -- and the sentence did
+    not disappear, it moved to `signature-why`, where a reason belongs.
+
+    IT IS PAINTED AS A REAL ELEMENT AND NEVER AS A PSEUDO-ELEMENT. Every pattern
+    in `compiler/stage.html` already spends `::before` and `::after` on its own
+    composition -- the timeline's dots, the divider's rule, the quote's mark --
+    so a signature reaching for one would collide with whichever pattern got
+    there first, silently, on one slide out of eighteen. `compiler/build.py`
+    emits the element on every slide and this register says what goes in it: the
+    chapter, the occasion and the index, which is everything a motif below can
+    need and nothing a deck has to type twice.
+
+    `on_cover` IS FALSE FOR EXACTLY ONE OF THEM, AND IT IS A FACT ABOUT THE
+    MOTIF. A running head names the chapter you are inside; a cover is not
+    inside one, and a cover that printed the first chapter's name above its own
+    headline would be answering a question the room has not asked yet.
+    """
+
+    name: str
+    purpose: str            # Portuguese: the line the reference publishes about it
+    on_cover: bool = True   # painted on a cover slide too, or absent there
+
+
+# THE ORDER IS HOW MUCH OF THE STAGE THE MOTIF ASKS FOR, from the running head
+# that takes a whole edge to the hairline that asks for nothing. `rule-base` is
+# last because it is the canonical example's own, and the register publishes it
+# as what a deck settles on rather than as the default it reaches for first.
+SIGNATURES = (
+    Signature("running-head",
+              "o capítulo à esquerda e a ocasião à direita, sob uma hairline "
+              "no alto do palco — troca de capítulo a cada divisor, e não "
+              "aparece nas capas",
+              on_cover=False),
+    Signature("chapter-numeral",
+              "o numeral do capítulo, recuado na tinta fraca, no canto inferior "
+              "direito, mais a hairline na base do palco"),
+    Signature("crop-marks",
+              "marcas de corte nos quatro cantos do palco, e o índice do "
+              "slide em mono no canto superior direito"),
+    Signature("accent-edge",
+              "uma barra de acento na borda esquerda do palco, e a ocasião "
+              "no pé"),
+    Signature("rule-base",
+              "a hairline deitada na base do palco, sob a última linha — a "
+              "assinatura do exemplo canônico, e a que menos pede"),
 )
 
 
@@ -1136,6 +1265,11 @@ def closings():
 # The three choices whose value is not prose, named once so that a reader --
 # and a ruler -- asks the register instead of matching on a class name.
 COVER_CHOICE = "cover"
+SIGNATURE_CHOICE = "signature"
+# THE PROSE HALF OF THE SIGNATURE (#241), named here because two rulers and the
+# storyboard all reach for it: the name is what the stage paints and what the
+# `difference` ruler compares, and this is where the deck says why.
+SIGNATURE_WHY_CHOICE = "signature-why"
 MOMENTS_CHOICE = "moments"
 COLOUR_CHOICES = ("content-1", "content-2")
 RENOUNCE_CHOICES = ("renounced-1", "renounced-2", "renounced-3")
@@ -1146,10 +1280,20 @@ DIRECTION_CHOICES = (
            "catálogo",
            "capa",
            options=covers()),
-    Choice("signature",
-           "a assinatura geométrica que se repete: o motivo que volta e faz do "
-           "deck uma peça em vez de uma pilha",
-           "assinatura"),
+    Choice(SIGNATURE_CHOICE,
+           "o motivo geométrico com que este deck assina todo slide — um dos "
+           "cinco do catálogo, e o palco o pinta",
+           "assinatura",
+           options=tuple(g.name for g in SIGNATURES)),
+    # RIGHT HERE, AND NOT AT THE END OF THE TUPLE. This order is the order the
+    # direction is READ in -- cover, signature, register, moments, difference --
+    # and a reason six lines away from the choice it explains is a reason nobody
+    # reads beside it. Appending it would also publish the reference's table with
+    # the why below the renunciations, which is the one place it means nothing.
+    Choice(SIGNATURE_WHY_CHOICE,
+           "por que esta assinatura e não outra: a frase que o motivo não diz "
+           "sozinho, e que era a assinatura inteira antes de ela ter nome",
+           "por que a assinatura"),
     Choice("register",
            "o registro do texto — em que pessoa, em que tom e com que "
            "vocabulário os slides falam",
@@ -1205,6 +1349,35 @@ def choice_of(name):
 def choice_names():
     """Every choice the art direction records, in reading order."""
     return tuple(c.name for c in DIRECTION_CHOICES)
+
+
+def signature_of(name):
+    """One named signature motif, or None for a stranger."""
+    for g in SIGNATURES:
+        if g.name == name:
+            return g
+    return None
+
+
+def signature_names():
+    """Every motif a deck may sign with, in the order the reference publishes."""
+    return tuple(g.name for g in SIGNATURES)
+
+
+def tone_of(name):
+    """Whether this is a tone the register declares."""
+    return name in TONES
+
+
+def tones_of(name):
+    """Whether a slide of this pattern may declare a tone."""
+    p = PATTERNS.get(name)
+    return bool(p and p.tone)
+
+
+def toned_patterns():
+    """Every pattern a tone may repaint, in the arc's order."""
+    return tuple(n for n, p in PATTERNS.items() if p.tone)
 
 
 def scale_of(name):
@@ -1535,10 +1708,11 @@ def reference():
         "",
         f"O primeiro filho do `<deck>` é um `<{DIRECTION_TAG}>`, e é ali que a "
         "direção de arte deste deck fica gravada. Cada escolha é um `<p>` com o "
-        "nome dela na `class=`, do mesmo jeito que um slot de slide. **Nada disso "
-        "chega ao palco e nada disso pinta coisa alguma** — o que a direção "
-        "alimenta é o storyboard, onde a história ainda é barata de corrigir, e as "
-        "réguas que cobram do deck aquilo que ela prometeu.",
+        "nome dela na `class=`, do mesmo jeito que um slot de slide. **Uma linha "
+        f"só chega ao palco: a `{SIGNATURE_CHOICE}`** — o compilador pinta o motivo "
+        "que ela nomeia em todo slide. O resto alimenta o storyboard, onde a "
+        "história ainda é barata de corrigir, e as réguas que cobram do deck "
+        "aquilo que ela prometeu.",
         "",
         "| escolha | obrigatória | o que vai nela |",
         "| --- | --- | --- |",
@@ -1546,6 +1720,29 @@ def reference():
     for c in DIRECTION_CHOICES:
         need = "sim" if c.name in DIRECTION_REQUIRED else "não"
         out.append(f"| `{c.name}` | {need} | {c.purpose} |")
+
+    out += [
+        "",
+        f"**A assinatura é um nome, e o palco a pinta.** `{SIGNATURE_CHOICE}` vale "
+        f"um destes {len(SIGNATURES)} motivos, e o compilador emite o motivo em "
+        "**todo slide** como um elemento de verdade — nunca um pseudo-elemento, "
+        "que os padrões já gastam — carregando o capítulo (o nome do último "
+        "divisor antes do slide), a ocasião do deck e o índice do slide. O porquê "
+        f"da escolha vai em `{SIGNATURE_WHY_CHOICE}`, em prosa.",
+        "",
+        "| assinatura | nas capas | o que o palco pinta |",
+        "| --- | --- | --- |",
+    ]
+    for g in SIGNATURES:
+        out.append(f"| `{g.name}` | {'sim' if g.on_cover else 'não'} | {g.purpose} |")
+
+    out += [
+        "",
+        "**A capa e a assinatura têm de diferir das do exemplo canônico**, e é "
+        "por nome que a régua `difference` compara: um deck que abre na mesma capa "
+        "e assina com o mesmo motivo não fez uma escolha, copiou uma. A linha "
+        f"`difference` continua em prosa, e diz em que mais o deck difere.",
+    ]
 
     moments = [n for n in PATTERNS if moment_of(n)]
     # The one moment pattern whose slide has to be READ before it counts: a
@@ -1559,7 +1756,9 @@ def reference():
         + ".",
         "",
         "**Momento é um slide que segura o palco sozinho** — uma figura desenhada "
-        "à mão, um gráfico, ou uma afirmação de tela cheia. São estes padrões: "
+        "à mão, um gráfico, uma afirmação de tela cheia, ou um slide que declara "
+        f"um `{TONE_ATTR}=` e repinta o palco inteiro. Estes são os padrões que "
+        "contam sozinhos: "
         + ", ".join(f"`{n}`" for n in moments)
         + f" — e um `{drawn_moment}` só conta quando a figura é um "
         f"`<{FIGURE_SPEC.drawn}>` desenhado, nunca quando é um "
@@ -1575,6 +1774,42 @@ def reference():
         out.append(f"| `{s.name}` | {s.span} | {s.purpose} |")
 
     out += [
+        "",
+        "### O tom de um slide",
+        "",
+        f"Uma `<section>` pode declarar um `{TONE_ATTR}=`, e aí o palco inteiro "
+        f"muda de cor naquele slide. São {len(TONES)} tons:",
+        "",
+        "| tom | o que ele pinta |",
+        "| --- | --- |",
+    ]
+    for t in TONES:
+        out.append(f"| `{t}` | {TONE_PURPOSE[t]} |")
+
+    out += [
+        "",
+        "**Só os padrões que seguram o palco sozinhos admitem um tom**: "
+        + ", ".join(f"`{n}`" for n in toned_patterns())
+        + ". Um tom num padrão de evidência é uma tabela que ninguém lê mais um "
+        "susto que ninguém pediu, e reprova a construção.",
+        "",
+        "**Um slide de tom conta como momento**, e a escala declarada é o teto de "
+        "quantos deles o deck se dá:",
+        "",
+        f"| `{MOMENTS_CHOICE}` | slides de tom |",
+        "| --- | --- |",
+    ]
+    for s in MOMENT_SCALES:
+        many = "livre" if s.tones is None else str(s.tones)
+        out.append(f"| `{s.name}` | {many} |")
+
+    out += [
+        "",
+        "O número de página e a barra de progresso seguem o tom do slide "
+        "corrente — a mobília do deck pertence ao palco em que está, não ao que "
+        "o deck usa no resto do tempo. E o contraste é medido no portão de "
+        "render, em cima do que pintou: 4,5 para 1 no corpo, 3 para 1 no display "
+        "e no título.",
         "",
         "As duas cores de conteúdo são as únicas que o tema empresta além do "
         "acento, e a direção diz o que cada uma significa neste deck. Um slide que "

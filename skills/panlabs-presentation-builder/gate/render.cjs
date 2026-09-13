@@ -52,6 +52,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // motivated the v2 (#207's grilling): slides at ~30% of the stage height
 // read as half-empty on a projector, slides at 40% or more do not.
 const TYPE_FLOOR_RATIO = 0.022;
+// THE TWO CONTRAST FLOORS, AND WHERE THIS HOUSE PUTS THE LINE BETWEEN THEM
+// (#241). The numbers are WCAG 2.2's own -- 4.5:1 for text, 3:1 for large text --
+// and what is NOT WCAG's is the boundary: the web spec says 24px, and this skill
+// has a type scale in which every size is a percentage of the stage. Measuring
+// against 24px would put the `lead` step (4.2% -- 38px at this gate's own size)
+// on the loose floor at every projector size and on the strict one at none,
+// which is a rule that reads differently on every machine. The boundary here is
+// the TITLE step: display and title get 3:1, and everything from the lead step
+// down gets 4.5:1. Stricter than WCAG for one step, and stable.
+const CONTRAST_FLOOR = 4.5;
+const CONTRAST_FLOOR_LARGE = 3;
+const TITLE_RATIO = 0.070;      // --type-title, themes/base/tokens.css
 const OCCUPANCY_MIN_RATIO = 0.40;
 
 const NETWORK_ALLOWED = /^(file|data|blob|about|chrome):/;
@@ -224,10 +236,44 @@ function pageMeasureFn() {
     const ph = h * scale;
     return { x: r.x + (r.width - pw) / 2, y: r.y + (r.height - ph) / 2, width: pw, height: ph };
   }
+  // WHAT A LEAF PAINTS ON, WALKED UP FROM THE LEAF ITSELF (#241). A contrast
+  // ratio is a pair, and only one half of it is on the element: the other is
+  // whatever opaque thing is behind it. Almost every leaf in this skill is
+  // transparent over the slide, and the slide is what a tone repaints -- so the
+  // honest ground is the first ancestor that actually paints one.
+  function groundOf(el) {
+    for (let node = el; node; node = node.parentElement) {
+      const bg = getComputedStyle(node).backgroundColor;
+      const m = /^rgba?\(([^)]+)\)$/.exec(bg);
+      if (m) {
+        const parts = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+        // ONLY AN OPAQUE GROUND ENDS THE WALK. A half-transparent background is
+        // a colour composed over whatever is behind IT, and compositing a stack
+        // of them here would be re-implementing the compositor to answer a
+        // question no slide in this skill asks: nothing in the stage paints a
+        // partial background, and the day something does, this walk keeps going
+        // rather than guessing.
+        if ((parts.length > 3 ? parts[3] : 1) >= 0.999) return bg;
+      }
+    }
+    return getComputedStyle(document.documentElement).backgroundColor;
+  }
   const stageEl = document.querySelector('.stage');
   const stage = stageEl ? rectOf(stageEl) : null;
   const pn = document.querySelector('.page-number');
-  const pageNumber = pn ? rectOf(pn) : null;
+  // THE PAGE NUMBER'S OWN INK IS MEASURED TOO, and it is the one piece of
+  // furniture a tone reaches from outside the slide (#241): it lives in the
+  // stage, not in the section, so the only thing that can tell whether it
+  // followed the tone is its computed colour on each slide.
+  const pageNumber = pn
+    ? Object.assign(rectOf(pn), {
+      color: getComputedStyle(pn).color, ground: groundOf(pn),
+    })
+    : null;
+  const bar = document.querySelector('.progress > span');
+  const progress = bar
+    ? { color: getComputedStyle(bar).backgroundColor, ground: groundOf(bar) }
+    : null;
 
   const current = document.querySelector('.slide.is-current');
   const fragments = current ? current.querySelectorAll('[data-fragment]').length : 0;
@@ -271,6 +317,23 @@ function pageMeasureFn() {
       leaves.push({
         sel: describe(el), rect: rectOf(el), fontSizePx: parseFloat(cs.fontSize) * scale,
         role: el.getAttribute('data-role'),
+        // SVG TEXT IS PAINTED BY `fill`, NOT BY `color` (#241, and #213 one
+        // property over). A chart's labels are `<text>` inside the plot, and
+        // `themes/base/tokens.css` paints them through `fill: var(--ink-muted)`
+        // -- reading `color` there returns whatever the slide inherited, which
+        // is a contrast ratio computed for ink that never touched the page.
+        // Every chart label in the corpus would have been measured against the
+        // wrong half of the pair, and passed.
+        color: el.ownerSVGElement ? cs.fill : cs.color,
+        ground: groundOf(el),
+        // THE DECK'S OWN FURNITURE, INSIDE A SLIDE FOR THE FIRST TIME (#241).
+        // A signature is emitted into every `<section>` because its chapter
+        // changes per slide -- but what it says is what the DECK says about
+        // itself, not what the slide says. `occupancy` measures how much of the
+        // stage the slide's own content covers, and a signature counted as
+        // content would put every slide over the floor and retire that ruler
+        // without a word. Everything else here measures it like any other text.
+        furniture: el.hasAttribute('data-furniture'),
       });
     }
     for (const el of current.querySelectorAll('.figure')) {
@@ -278,10 +341,13 @@ function pageMeasureFn() {
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = paintedRect(el, rectOf(el));
       if (r.width < 2 || r.height < 2) continue;
-      leaves.push({ sel: describe(el), rect: r, fontSizePx: null, role: null });
+      leaves.push({
+        sel: describe(el), rect: r, fontSizePx: null, role: null,
+        color: null, ground: null, furniture: false,
+      });
     }
   }
-  return { stage, pageNumber, leaves, fragments };
+  return { stage, pageNumber, progress, leaves, fragments };
 }
 
 // ---------------------------------------------------------------------
@@ -458,14 +524,21 @@ function rulerOccupancy(m) {
   for (const s of m.slides) {
     const st = s.dom.stage;
     if (!st) continue;
-    if (!s.dom.leaves.length) {
+    // THE DECK'S FURNITURE IS NOT THE SLIDE'S CONTENT (#241). A signature is
+    // painted into every section and sits on an edge of the stage by design, so
+    // counting it here would put every slide of every deck over the floor -- the
+    // ruler would stay green forever and measure nothing. The page number was
+    // always exempt for the same reason; it just happened to be exempt by living
+    // outside the slide.
+    const leaves = s.dom.leaves.filter((l) => !l.furniture);
+    if (!leaves.length) {
       fixes.push(`slide ${s.n + 1}: give it a slot to fill — no visible text and no figure is `
         + 'on the stage, and an empty slide is not a slide');
       continue;
     }
     let top = Infinity;
     let bottom = -Infinity;
-    for (const l of s.dom.leaves) {
+    for (const l of leaves) {
       const r = l.rect;
       top = Math.min(top, Math.max(r.y, st.y));
       bottom = Math.max(bottom, Math.min(r.y + r.height, st.y + st.height));
@@ -607,12 +680,105 @@ function rulerZeroStep(m) {
   const fixes = [];
   for (const s of m.slides) {
     if (!s.zero || !s.zero.fragments) continue;
-    if (s.zero.leaves.some((l) => l.role !== 'meta')) continue;
+    if (s.zero.leaves.some((l) => l.role !== 'meta' && !l.furniture)) continue;
     fixes.push(
       `slide ${s.n + 1}: take \`step\` off one of the ${s.zero.fragments} fragments — `
       + 'before the first advance the stage carries nothing but furniture, and the room '
       + 'reads that as a slide that failed to load while you are still talking'
     );
+  }
+  return fixes;
+}
+
+// ── contrast, over the surface that actually painted (#241) ──────────────────
+// THE ONE RULER THAT COULD NOT EXIST BEFORE A SLIDE COULD CHANGE COLOUR. Until
+// tones landed, every deck painted one ink on one surface: a pair the THEME
+// declares, checkable by reading two hex literals, and #216's drift check
+// already holds those to the documentation. A tone repaints the surface for one
+// slide out of eighteen -- and what the room reads is the pair that ACTUALLY
+// composed, which is a question only a browser answers. That is the whole of why
+// this lives here and not in `compiler/audit.py`.
+//
+// IT MEASURES FURNITURE TOO, INCLUDING THE PAGE NUMBER. The signature's own
+// spans and the page number are the text most likely to fail a floor -- they
+// paint in the muted ink, at the smallest size the scale allows -- and they are
+// also what a tone reaches last. A ruler that only measured the slide's claims
+// would pass a deck whose every index had gone invisible on the inverted slide.
+//
+// THE V1 MEASURED THIS AND THE V2 DID NOT, WHICH IS WHY IT IS A FAMILY COMING
+// BACK. `run.sh`'s own header lists "legibility contrast" among the four the v1
+// weighed and the v2 has no equivalent for; this is the one of the four that a
+// tone made load-bearing again.
+function _rgba(text) {
+  const m = /^rgba?\(([^)]+)\)$/.exec(String(text || ''));
+  if (!m) return null;
+  const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+  if (p.length < 3 || p.some((n) => Number.isNaN(n))) return null;
+  return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+}
+
+// The ink as it lands: a colour with alpha is the colour of what is behind it
+// mixed in, and measuring the declared value would read a 20% white as white.
+function _over(ink, ground) {
+  return {
+    r: ink.r * ink.a + ground.r * (1 - ink.a),
+    g: ink.g * ink.a + ground.g * (1 - ink.a),
+    b: ink.b * ink.a + ground.b * (1 - ink.a),
+    a: 1,
+  };
+}
+
+function _luminance(c) {
+  const [r, g, b] = [c.r, c.g, c.b].map((v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function _ratio(a, b) {
+  const [x, y] = [_luminance(a), _luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function _hex(c) {
+  return '#' + [c.r, c.g, c.b]
+    .map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function rulerContrastFloor(m) {
+  const fixes = [];
+  for (const s of m.slides) {
+    const st = s.dom.stage;
+    if (!st) continue;
+    const large = st.height * TITLE_RATIO;
+    const seen = new Set();
+    const texts = s.dom.leaves.concat(s.dom.pageNumber ? [{
+      sel: 'footer.page-number', fontSizePx: st.height * TYPE_FLOOR_RATIO,
+      color: s.dom.pageNumber.color, ground: s.dom.pageNumber.ground,
+    }] : []);
+    for (const l of texts) {
+      // A figure has no letters to read -- see pageMeasureFn.
+      if (l.fontSizePx === null || !l.color || !l.ground) continue;
+      const ink = _rgba(l.color);
+      const ground = _rgba(l.ground);
+      if (!ink || !ground) continue;
+      const got = _ratio(_over(ink, ground), ground);
+      const display = l.fontSizePx >= large - 0.5;
+      const floor = display ? CONTRAST_FLOOR_LARGE : CONTRAST_FLOOR;
+      // ONE RED PER PAIR PER SLIDE. A slide of six metrics paints the same muted
+      // ink on the same surface six times, and six copies of one fix is a report
+      // whose one real defect is buried in it.
+      const key = `${floor}|${_hex(_over(ink, ground))}|${_hex(ground)}`;
+      if (got + 0.005 < floor && !seen.has(key)) {
+        seen.add(key);
+        fixes.push(
+          `slide ${s.n + 1}: raise the contrast of ${l.sel} to ${floor}:1 — it paints `
+          + `${_hex(_over(ink, ground))} on ${_hex(ground)}, which is ${got.toFixed(2)}:1, `
+          + `under the floor for ${display ? 'display and title' : 'body'} text`
+        );
+      }
+    }
   }
   return fixes;
 }
@@ -625,6 +791,7 @@ const RULERS = [
   { name: 'platform-font', headline: 'the face that painted is the one the theme declares', measure: rulerPlatformFont },
   { name: 'page-number', headline: 'the page number sits in the same place on every slide', measure: rulerPageNumber },
   { name: 'zero-step', headline: 'a slide with fragments says something before the first advance', measure: rulerZeroStep },
+  { name: 'contrast-floor', headline: 'every line of text clears the contrast floor over the surface it paints on', measure: rulerContrastFloor },
 ];
 const BY_NAME = Object.fromEntries(RULERS.map((r) => [r.name, r.measure]));
 

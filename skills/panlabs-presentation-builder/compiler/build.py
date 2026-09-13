@@ -64,11 +64,12 @@ import storyboard                                               # noqa: E402
 from audit import (DIALECT, RULERS, audit, moments_of,         # noqa: E402
                    report)
 from catalog import (ARC_ATTR, DECK_FIELDS, EVIDENCE_TAGS, ICON,  # noqa: E402
-                     MOTION_PROFILES, NOTES_TAG, SLOT_TAG, STEP_ATTR,
-                     chart_of, figure_of, group_of, is_table,
-                     role_of_element, slot_specs)
+                     MOTION_PROFILES, NOTES_TAG, SIGNATURE_CHOICE, SLOT_TAG,
+                     STEP_ATTR, TONE_ATTR, chart_of, covers, figure_of,
+                     group_of, is_table, role_of_element, signature_of,
+                     slot_specs, tone_of)
 from source import (Refused, fields_of, inline_markup,         # noqa: E402
-                    plain_text, read, source_line, sources_of)
+                    plain_text, read, source_line, sources_of, texts_of)
 
 THEMES = os.path.join(ROOT, "themes")
 # THE THEME EVERY OTHER THEME IS A SHEET OF OVERRIDES OVER. `base` is not one
@@ -309,7 +310,87 @@ def notes_markup(deck):
     return "\n".join(blocks)
 
 
-def slide_markup(slide, index, base, cited):
+# ── the signature (#241) ─────────────────────────────────────────────────────
+# WHAT A MOTIF NEEDS AND WHERE EACH PIECE COMES FROM. The chapter is the deck's
+# own structure read back -- the title of the last `section-divider` before this
+# slide -- the occasion is a header field, and the index is the slide's number.
+# Every one of the five motifs paints some subset of the three, and which subset
+# is `compiler/stage.html`'s business: the element carries all three on every
+# slide and the stylesheet hides what its motif does not use.
+#
+# WHY ALL THREE TRAVEL EVEN WHEN A MOTIF SPENDS ONE. The alternative is this
+# function knowing what `crop-marks` draws, which is the stylesheet's rule living
+# half here and half there -- the exact two-ended contract this compiler spends
+# its register avoiding. Three spans of furniture cost nothing on a page that
+# embeds its own fonts.
+DIVIDER = "section-divider"
+
+
+def chapters_of(deck):
+    """Which chapter each slide sits in, by slide, from the dividers themselves.
+
+    THE CHAPTER IS NOT A FIELD ANYBODY TYPES. #207's deck already says where its
+    stretches begin -- a `section-divider` with a name on it -- so asking the
+    author to repeat that name per slide would be the same fact written twice and
+    drifting once. A slide before the first divider is in no chapter, and its
+    running head carries nothing on the left.
+    """
+    out = []
+    chapter = ("", "")
+    for node in deck.sections:
+        if node.attrs.get("pattern") == DIVIDER:
+            said = texts_of(node)
+            # THE NUMERAL IS THE DIVIDER'S OWN, not a count kept here. A deck
+            # numbering its stretches "01, 02, 03" and a deck numbering them
+            # "I, II, III" both say so on the divider, and a signature printing
+            # a tally of its own would disagree with the stage on the second one.
+            chapter = (said.get("index", "").strip(),
+                       said.get("title", "").strip())
+        out.append(chapter)
+    return out
+
+
+def signature_markup(deck, index, chapter):
+    """The signature element for one slide, or "" when this slide carries none.
+
+    `chapter` IS THE PAIR `chapters_of` RETURNS: the numeral the divider wrote and
+    the name it gave the stretch.
+
+    TWO SLIDES CARRY NONE. A deck whose direction declares no signature -- the
+    audit has already refused it, and a build that stopped here would print
+    nothing at all -- and a cover under a motif whose `on_cover` is false.
+    """
+    said = texts_of(deck.direction) if deck.direction is not None else {}
+    motif = signature_of(said.get(SIGNATURE_CHOICE, "").strip())
+    if motif is None:
+        return ""
+    pattern = deck.sections[index].attrs.get("pattern", "")
+    # THE COVER PATTERNS COME FROM THE REGISTER, never from two names spelled
+    # here: the day a third cover lands it inherits this without a second edit.
+    if not motif.on_cover and pattern in covers():
+        return ""
+    # `data-furniture` IS WHAT KEEPS THE RENDER GATE HONEST. Three spans of real
+    # text land inside every slide, and `occupancy` measures how much of the stage
+    # the slide's own content covers -- a signature counted as content would put
+    # every slide over the floor and retire the ruler silently. `gate/render.cjs`
+    # reads this attribute and leaves the furniture out of that one measurement,
+    # exactly as it already leaves out the page number that lives outside.
+    numeral, name = chapter
+    parts = [
+        ("numeral", numeral),
+        ("chapter", name),
+        ("occasion", deck.header.get("occasion", "").strip()),
+        ("index", f"{index + 1:02d}"),
+    ]
+    spans = "".join(
+        f'<span class="signature-{what}" data-furniture>{html.escape(text)}</span>'
+        for what, text in parts if text
+    )
+    return (f'<div class="signature" data-signature="{html.escape(motif.name, quote=True)}"'
+            f" data-furniture>{spans}</div>")
+
+
+def slide_markup(slide, index, base, cited, signature=""):
     """One section, with its slots in the order the CATALOG declares them.
 
     Source order is what the author happened to type; catalog order is what
@@ -463,10 +544,18 @@ def slide_markup(slide, index, base, cited):
     # its source beside it.
     arc = slide.attrs.get(ARC_ATTR, "").strip()
     doing = f' data-arc="{html.escape(arc, quote=True)}"' if arc else ""
+    # THE TONE TRAVELS AS AN ATTRIBUTE AND NOT AS A CLASS (#241), because the
+    # stage paints by it and the page should say which beat it was: `data-tone`
+    # is read by `compiler/stage.html` to repaint the whole slide, by the same
+    # rule `data-pattern` is. A tone the register does not declare never reaches
+    # here -- the audit refused the build.
+    tone = slide.attrs.get(TONE_ATTR, "").strip()
+    painted = f' data-tone="{html.escape(tone, quote=True)}"' if tone_of(tone) else ""
     return (
         f'<section class="slide{current}" data-pattern="{html.escape(pattern)}"'
-        f'{drawn}{doing} aria-label="slide {index + 1}">\n'
+        f'{drawn}{doing}{painted} aria-label="slide {index + 1}">\n'
         + "\n".join(body)
+        + (("\n" + signature) if signature else "")
         + "\n</section>"
     )
 
@@ -568,8 +657,10 @@ def page_of(deck, theme, css):
     """
     try:
         cited = sources_of(deck)
+        chapters = chapters_of(deck)
         slides = "\n".join(
-            slide_markup(s, i, deck.base, cited)
+            slide_markup(s, i, deck.base, cited,
+                         signature_markup(deck, i, chapters[i]))
             for i, s in enumerate(deck.sections))
     except Refused as e:
         refuse(str(e))

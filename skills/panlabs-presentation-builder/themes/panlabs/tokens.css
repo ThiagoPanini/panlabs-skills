@@ -113,6 +113,60 @@
   --hairline: rgb(244 246 250 / 0.12);
   --hairline-strong: rgb(244 246 250 / 0.20);
 
+  /* ---- the two tones, and the one departure in this file (#241) ----------
+   * THE ACCENT TONE PAINTS THE BRAND RAW, WHICH THE DOCUMENTATION NEVER DOES.
+   * `--accent` above carries the lightness lock the docs apply per appearance
+   * (`oklch(from var(--pd-brand) max(l, 0.72) c h)`), because a deck is dark and
+   * the brand at its own lightness is not legible as ink. A SURFACE is the other
+   * question: `#BC461D` is `--pd-brand` itself, and painting a whole slide in it
+   * is the one thing this identity does not do anywhere else.
+   *
+   * IT IS DELIBERATE, AND #241 IS WHERE IT WAS DECIDED. What a tone is FOR is the
+   * beat a deck wants the room to remember, and the strongest thing this identity
+   * owns is the brand -- reaching for anything else would be inventing a colour
+   * the documentation does not have in order to avoid using the one it does. The
+   * lock still holds everywhere the brand is INK; this is the one place it is
+   * GROUND, and the ink above it is chosen against it rather than inherited.
+   *
+   * THE INVERTED TONE IS THE DOCUMENTATION'S LIGHT APPEARANCE, RESOLVED. Every
+   * value below is what `:root[data-theme='light']` in `src/css/tokens.css`
+   * resolves to, read out with the drift check's own resolver:
+   *
+   *   python3 workbench/panlabs-presentation-builder/tests/check-theme.py \
+   *     --print --mode light
+   *
+   * WHICH IS ALSO THE ANSWER TO THE NOTE AT THE TOP OF THIS FILE. It says only
+   * the dark appearance is here, and that light "belongs to base first, and to a
+   * ticket that can render it: a block nothing paints is a block nobody has ever
+   * seen". This is that ticket. Light arrives the way that note asked for -- as
+   * VALUES under names `themes/base/tokens.css` declares, never as a second
+   * selector this theme invents -- and a slide paints it, so it is a block
+   * somebody can see.
+   *
+   * docs: --pd-brand · --pd-surface-page · --pd-text-strong · --pd-text-muted ·
+   *       --pd-accent · --pd-state-info · --pd-state-success ·
+   *       --pd-border-subtle / -default / -strong, all at `data-theme='light'`
+   */
+  --tone-accent-surface: #BC461D;
+  --tone-accent-ink: #FFFFFF;
+  --tone-accent-ink-muted: #FFF4EF;
+  --tone-accent-accent: #FFD9CC;
+  --tone-accent-content-1: #FFE1D6;
+  --tone-accent-content-2: #F0B9A4;
+  --tone-accent-hairline-faint: rgb(255 255 255 / 0.07);
+  --tone-accent-hairline: rgb(255 255 255 / 0.12);
+  --tone-accent-hairline-strong: rgb(255 255 255 / 0.20);
+
+  --tone-inverted-surface: #FCFCFC;
+  --tone-inverted-ink: #0B0D11;
+  --tone-inverted-ink-muted: #515357;
+  --tone-inverted-accent: #AB3604;
+  --tone-inverted-content-1: #334F9D;
+  --tone-inverted-content-2: #00682A;
+  --tone-inverted-hairline-faint: rgb(11 13 17 / 0.07);
+  --tone-inverted-hairline: rgb(11 13 17 / 0.12);
+  --tone-inverted-hairline-strong: rgb(11 13 17 / 0.20);
+
   /* ---- radius ------------------------------------------------------------
    * 16px, which is what `base` already carries. It is declared anyway rather
    * than left to inheritance: this file is a SNAPSHOT of the docs, and a

@@ -41,8 +41,8 @@ import html
 
 from catalog import (BODY, DIRECTION_TAG, FIGURE, ICON, SLOT_TAG,
                      SOURCE_EXCERPT, SOURCE_WHAT, SOURCE_WHEN, SOURCE_WHERE,
-                     SOURCES_SPEC, TABLE_MAX_ROWS, chart_of, figure_of, form_of,
-                     group_of, is_table, slot_specs)
+                     SOURCES_SPEC, TABLE_MAX_ROWS, TONE_ATTR, chart_of,
+                     figure_of, form_of, group_of, is_table, slot_specs)
 from source import Refused
 from storyboard import message_slot
 
@@ -306,8 +306,21 @@ def _slide(row, cited):
     if chart:
         form = row.form or chart.forms[0].name
         drawn = f' {chart.attribute}="{html.escape(form, quote=True)}"'
+    # THE TONE COLUMN STOPPED BEING READ AND IGNORED (#241). #239 wrote this line
+    # without it on purpose -- the storyboard could already carry a `tom` while no
+    # stage could paint one, and a skeleton emitting `tone=` would have been
+    # refused by the dialect three steps later. The stage paints it now, so a plan
+    # that asked for a tone gets a rehearsal that HAS it: the whole point of the
+    # skeleton is that the calibration round and the deck are the same shape.
+    #
+    # A TONE THE PATTERN CANNOT WEAR IS LEFT WHERE THE PLAN PUT IT, and the audit
+    # says so on the build. The skeleton is a transcription of an agreed plan, not
+    # a second place the register is enforced -- dropping it silently here would
+    # hand the author a rehearsal that disagrees with the storyboard they signed.
+    toned = row.tone.strip()
+    tone = f' {TONE_ATTR}="{html.escape(toned, quote=True)}"' if toned else ""
     return (f'  <section pattern="{html.escape(row.pattern, quote=True)}"'
-            f' arc="{html.escape(row.arc, quote=True)}"{drawn}>\n'
+            f' arc="{html.escape(row.arc, quote=True)}"{drawn}{tone}>\n'
             + "".join(f"    {part}\n" for part in body)
             + "  </section>")
 

@@ -265,6 +265,28 @@ function plantOnlyFurniture() {
 // is a diagnosis and leaves the reader to guess what to do; "give the slide
 // more to say" is the repair.
 // (ruler, what is planted, the plant, the fact the red must carry)
+// --------------------------------------------------------------------------
+// 8 - contrast-floor (#241)
+// --------------------------------------------------------------------------
+// THE PLANT IS A TOKEN AND NOT A STYLE ATTRIBUTE, because the defect this ruler
+// exists to catch is a THEME's, not a slide's. `--ink-muted` is what every meta
+// line, every source, every signature and the page number paint in; dimming it
+// to near the surface is one edit in a theme sheet, it looks deliberate in a
+// diff, and it is exactly the "cinza sobre cinza" #207 measured in the v1 and
+// named as the defect the whole type scale exists to prevent.
+function plantDimInk() {
+  const html = _real();
+  // EVERY DECLARATION, NOT THE FIRST ONE. A built page inlines `base` and then
+  // the deck's own theme over it, so a page in `panlabs` carries `--ink-muted`
+  // twice and the one that WINS is the second. Dimming only the first left the
+  // page painting exactly as before -- a plant that changed the bytes and
+  // nothing else, which is a proof reporting green about a ruler it never
+  // reached.
+  const all = html.match(/--ink-muted:\s*[^;]+;/g);
+  if (!all) throw new Drifted('no --ink-muted in the built page to dim');
+  return html.split(/--ink-muted:\s*[^;]+;/).join('--ink-muted: #2b2b2b;');
+}
+
 const CASES = [
   ['box-overflow', 'replaces the statement with a 200-word sentence',
     plantOverflowWords, 'split the slide'],
@@ -283,6 +305,9 @@ const CASES = [
 
   ['page-number', 'duplicates the slide and moves the footer on the second one',
     plantMovingPageNumber, 'drop whatever moved the page number'],
+
+  ['contrast-floor', 'dims --ink-muted until the meta lines are grey on grey',
+    plantDimInk, 'raise the contrast'],
 ];
 
 // The chart fixture's own case, against its own control.
@@ -400,6 +425,65 @@ async function thePageNumberIsReadAtItsCorner(green) {
   }
   console.log(`  ${good ? 'ok  ' : 'FAIL'} page-number             [${good ? '+' : '-'}] `
     + 'a deck long enough for the footer to grow a digit');
+  if (!good) console.log(`       <- ${why}`);
+  return good ? 0 : 1;
+}
+
+// --------------------------------------------------------------------------
+// AND ONE THAT DEMANDS GREEN: the furniture follows the tone (#241)
+// --------------------------------------------------------------------------
+// #241's own acceptance asks that "o número de página e a barra de progresso
+// sigam o tom", and no ruler can answer it: every ruler here measures a defect,
+// and furniture painted in the deck's ordinary ink on a slide that repainted the
+// stage is not a defect the gate has a name for -- it is simply the tone not
+// arriving. It is also the one part of a tone that cannot be done in the slide's
+// own stylesheet: the page number and the bar live OUTSIDE every section, so
+// what carries the tone to them is a `:has()` on the stage, and a selector that
+// silently stopped matching would leave every other ruler green.
+//
+// IT ASSERTS A DIFFERENCE AND NOT A LITERAL. Which grey the inverted tone's
+// muted ink resolves to is `themes/*/tokens.css`'s business and #216's drift
+// check holds it to the documentation; what this case is about is that the
+// furniture on a toned slide is painted from the TONE and not from the theme.
+async function theFurnitureFollowsTheTone(dir, files, measured) {
+  let good = false;
+  let why = '';
+  try {
+    // The page is picked by what it CARRIES, the same rule the chart, figure and
+    // fragment fixtures above are picked by -- the alphabet does not know which
+    // deck declared a tone.
+    const toned = files.find((f) => fs.readFileSync(path.join(dir, f), 'utf8')
+      .includes(' data-tone="'));
+    const html = toned ? fs.readFileSync(path.join(dir, toned), 'utf8') : '';
+    const sections = html.split('<section class="slide');
+    const at = sections.findIndex((part, i) => i > 0 && /^[^>]*data-tone="/.test(part));
+    if (!toned || at < 1) {
+      throw new Drifted('no built page in the corpus carries a slide with a '
+        + 'data-tone — build one, or this case proves nothing');
+    }
+    const m = await measured(path.join(dir, toned));
+    const tonedSlide = m.slides[at - 1];
+    const plain = m.slides.find((s, i) => i !== at - 1 && s.dom.pageNumber);
+    if (!tonedSlide || !tonedSlide.dom.pageNumber || !plain) {
+      throw new Drifted('the toned slide or a plain one has no page number to compare');
+    }
+    const ink = tonedSlide.dom.pageNumber.color !== plain.dom.pageNumber.color;
+    const ground = tonedSlide.dom.pageNumber.ground !== plain.dom.pageNumber.ground;
+    const bar = tonedSlide.dom.progress && plain.dom.progress
+      && tonedSlide.dom.progress.color !== plain.dom.progress.color;
+    good = ink && ground && bar;
+    if (!good) {
+      why = `page number ${tonedSlide.dom.pageNumber.color} on `
+        + `${tonedSlide.dom.pageNumber.ground}, bar `
+        + `${tonedSlide.dom.progress && tonedSlide.dom.progress.color} — the plain `
+        + `slide paints ${plain.dom.pageNumber.color} on ${plain.dom.pageNumber.ground}, `
+        + `bar ${plain.dom.progress && plain.dom.progress.color}`;
+    }
+  } catch (e) {
+    why = e.message;
+  }
+  console.log(`  ${good ? 'ok  ' : 'FAIL'} tone reaches furniture  [${good ? '+' : '-'}] `
+    + 'the page number and the bar repaint on a slide that declared a tone');
   if (!good) console.log(`       <- ${why}`);
   return good ? 0 : 1;
 }
@@ -702,10 +786,11 @@ async function main(argv) {
   console.log();
   bad += await FRAGMENT_PROOF.run(FRAGMENT_CASES);
   console.log();
-  console.log('and the four that demand green:  [green]');
+  console.log('and the five that demand green:  [green]');
   bad += await theFigureIsMeasuredWhereItPaints();
   bad += await theFigureCountsAsContent();
   bad += await thePageNumberIsReadAtItsCorner(GREEN);
+  bad += await theFurnitureFollowsTheTone(dir, files, measured);
   bad += await theStagePresents();
 
   const all = CASES.concat(CHART_CASES, FIGURE_CASES, FRAGMENT_CASES);

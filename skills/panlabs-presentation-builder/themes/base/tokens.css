@@ -52,6 +52,53 @@
   --hairline: rgb(250 250 250 / 0.12);
   --hairline-strong: rgb(250 250 250 / 0.20);
 
+  /* ---- the two tones a slide may wear (#241) ----------------------------
+   * A TONE IS A SLIDE REPAINTING THE WHOLE STAGE FOR ONE BEAT, and these are
+   * the values it repaints with. `compiler/stage.html` does it by pointing the
+   * ordinary names at these -- `--surface: var(--tone-accent-surface)` on the
+   * slide itself -- so every pattern, every slot and every hairline follows
+   * without knowing a tone exists. That is the whole reason the names below
+   * are here and not in the stylesheet: a theme may have an opinion about what
+   * its surprise looks like, and no pattern has to learn about it.
+   *
+   * EACH TONE DECLARES THE WHOLE SET, NOT THE HALF IT SPENDS. The five patterns
+   * a tone may wear carry no series and no drawing today, so the two content
+   * colours paint nothing in either tone -- and a tone that declared only the
+   * seven names it uses would leave a slide inheriting the OTHER appearance's
+   * content colours the day a pattern with a series admits one. A closed
+   * vocabulary is closed at both ends: nine names, twice.
+   *
+   * `base` IS NEUTRAL AND THE VALUES SAY SO. The accent tone paints the stage
+   * in this theme's own accent -- a light grey -- and the inverted tone is this
+   * theme read the other way up. `themes/panlabs/tokens.css` puts the identity
+   * in both: the raw brand for one, the documentation's light appearance for
+   * the other.
+   *
+   * EVERY PAIR HERE CLEARS THE FLOOR THE RENDER GATE MEASURES. `contrast-floor`
+   * asks 4.5:1 of body text and 3:1 of display and title, over the surface that
+   * actually painted, and the ink and muted ink below are chosen against these
+   * surfaces rather than inherited from the dark.
+   */
+  --tone-accent-surface: #c8c8c8;
+  --tone-accent-ink: #0f0f0f;
+  --tone-accent-ink-muted: #333333;
+  --tone-accent-accent: #454545;
+  --tone-accent-content-1: #2e2e2e;
+  --tone-accent-content-2: #6a6a6a;
+  --tone-accent-hairline-faint: rgb(15 15 15 / 0.07);
+  --tone-accent-hairline: rgb(15 15 15 / 0.12);
+  --tone-accent-hairline-strong: rgb(15 15 15 / 0.20);
+
+  --tone-inverted-surface: #fafafa;
+  --tone-inverted-ink: #0f0f0f;
+  --tone-inverted-ink-muted: #5c5c5c;
+  --tone-inverted-accent: #4a4a4a;
+  --tone-inverted-content-1: #2e2e2e;
+  --tone-inverted-content-2: #6f6f6f;
+  --tone-inverted-hairline-faint: rgb(15 15 15 / 0.07);
+  --tone-inverted-hairline: rgb(15 15 15 / 0.12);
+  --tone-inverted-hairline-strong: rgb(15 15 15 / 0.20);
+
   /* ---- radius ----------------------------------------------------------- */
   --radius: 16px;
 

@@ -90,6 +90,33 @@ SNAPSHOT = (
     ("--font-display", "--pd-font-heading", "font"),
     ("--font-body", "--pd-font-body", "font"),
     ("--font-mono", "--pd-font-mono", "font"),
+
+    # ── the tones (#241), and the fourth field they brought ─────────────────
+    # A PAIR MAY NAME THE APPEARANCE IT IS READ IN. Every pair above is read in
+    # whichever mode the caller asked for -- one appearance at a time, which is
+    # all a theme was until a slide could repaint itself. The inverted tone IS the
+    # documentation's light appearance, carried inside a dark theme, so holding it
+    # to the docs means resolving ONE pair list against TWO blocks. The fourth
+    # field is that, and its absence means "the mode the caller asked for".
+    #
+    # ONLY THE SURFACE OF THE ACCENT TONE IS A SNAPSHOT. `--pd-brand` is the one
+    # value the docs publish that the accent tone takes verbatim -- and it is the
+    # departure `themes/panlabs/tokens.css` documents, since the docs never paint
+    # the brand raw. The ink, the muted ink, the accent and the hairlines of that
+    # tone are THIS SKILL's own, chosen against that surface so `contrast-floor`
+    # clears: there is no docs token for "white on the brand", and a pair
+    # inventing one would be this file asserting a value it made up.
+    ("--tone-accent-surface", "--pd-brand", "colour"),
+
+    ("--tone-inverted-surface", "--pd-surface-page", "colour", "light"),
+    ("--tone-inverted-ink", "--pd-text-strong", "colour", "light"),
+    ("--tone-inverted-ink-muted", "--pd-text-muted", "colour", "light"),
+    ("--tone-inverted-accent", "--pd-accent", "colour", "light"),
+    ("--tone-inverted-content-1", "--pd-state-info", "colour", "light"),
+    ("--tone-inverted-content-2", "--pd-state-success", "colour", "light"),
+    ("--tone-inverted-hairline-faint", "--pd-border-subtle", "colour", "light"),
+    ("--tone-inverted-hairline", "--pd-border-default", "colour", "light"),
+    ("--tone-inverted-hairline-strong", "--pd-border-strong", "colour", "light"),
 )
 
 # DARK IS `:root` ITSELF, and light is an override laid over it -- which is
@@ -434,7 +461,11 @@ def tokens_of(css, mode):
 def compare(theme_css, docs_css, mode, faces=None):
     """Every pair of SNAPSHOT, as a list of fixes -- empty when they agree."""
     faces = faces or {}
-    theirs = tokens_of(docs_css, mode)
+    # BOTH APPEARANCES, BECAUSE A PAIR MAY ASK FOR THE OTHER ONE (#241). Reading
+    # them here rather than per pair is what keeps the docs parsed once whatever
+    # the list grows to.
+    by_mode = {m: tokens_of(docs_css, m) for m in MODES}
+    theirs = by_mode[mode]
     if not theirs:
         return [
             f"point --docs at a tokens.css that declares {CANONICAL} — the one "
@@ -443,13 +474,17 @@ def compare(theme_css, docs_css, mode, faces=None):
         ]
     ours = declarations(theme_css, CANONICAL)
 
-    def look(name):
-        if name not in theirs:
-            raise Unresolved(name)
-        return theirs[name]
+    def looking(table):
+        def look(name):
+            if name not in table:
+                raise Unresolved(name)
+            return table[name]
+        return look
 
     fixes = []
-    for token, theirs_name, kind in SNAPSHOT:
+    for pair in SNAPSHOT:
+        token, theirs_name, kind = pair[:3]
+        look = looking(by_mode[pair[3] if len(pair) > 3 else mode])
         if token not in ours:
             fixes.append(
                 f"declare {token} in themes/panlabs/tokens.css — the snapshot is "

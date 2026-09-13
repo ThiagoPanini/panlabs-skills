@@ -235,10 +235,33 @@ def reflects(source, board, where):
                 "deck never says is a story about another deck"
             )
 
-    choices = choices_of(source)
+    # A CHOICE IS PUBLISHED AS ITS OWN CELL, AND #241 IS WHY THAT HAD TO BECOME
+    # THE TEST. This read `value not in published` -- anywhere on the page --
+    # while every choice was a sentence a person wrote, and a sentence appearing
+    # by accident somewhere else is not a thing that happens. Then `signature`
+    # became a NAME from a closed set, and `difference` is prose that names the
+    # motif it differs by: a page that had lost the signature's entire row still
+    # carried the word "accent-edge" inside the difference, and this check said
+    # the choice was published. It reads the table's own right-hand column now.
+    #
+    # TWO SHAPES COUNT, AND THE SECOND IS THE SCALE'S. A cell is either the value
+    # itself -- prose, or a name in backticks -- or a name in backticks followed
+    # by the gloss `compiler/storyboard.py` writes after the scale of moments
+    # ("`sober` — 1 a 2, e este deck tem 2"). Nothing else is publication.
     published = board.split("## Storyboard")[0]
+    cells = []
+    for line in published.splitlines():
+        parts = line.split("|")
+        if len(parts) >= 4:
+            cells.append(parts[2].strip())
+
+    def publishes(value):
+        return any(cell.strip("` ") == value or cell.startswith(f"`{value}`")
+                   for cell in cells)
+
+    choices = choices_of(source)
     for name, value in choices.items():
-        if value and value not in published:
+        if value and not publishes(value):
             fixes.append(
                 f'rebuild {where} — the direction says "{value}" under '
                 f"`{name}` and the storyboard never publishes it; a choice the "

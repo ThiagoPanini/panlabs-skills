@@ -67,6 +67,12 @@ from proof_driver import Drifted, Proof, cut, read, swap               # noqa: E
 SKILL = os.path.abspath(os.path.join(HERE, "..", "..", "..",
                                      "skills", "panlabs-presentation-builder"))
 BUILD = os.path.join(SKILL, "compiler", "build.py")
+# THE REGISTER ITSELF, BECAUSE #241's PROOF IS OVER A CLOSED SET. The five
+# signature motifs and the cover patterns are facts this file would otherwise
+# have to spell -- and a proof that listed them by hand would go green the day a
+# sixth motif lands unproven, which is the one failure a proof cannot have.
+sys.path.insert(0, os.path.join(SKILL, "compiler"))
+import catalog                                                        # noqa: E402
 PROPOSAL = os.path.join(SKILL, "examples", "proposal.deck.html")
 CANONICAL = os.path.join(SKILL, "examples", "canonical.deck.html")
 
@@ -243,10 +249,11 @@ def figure_block(title, cases, width):
 # parts.
 DIRECTION = """  <direction>
     <p class="cover">cover-headline</p>
-    <p class="signature">a hairline em pé, entre dois lados, repetida em todo slide que divide o palco</p>
+    <p class="signature">accent-edge</p>
+    <p class="signature-why">a barra de acento na borda esquerda é a hairline em pé que este deck queria: ela separa dois lados em todo slide sem gastar uma linha do palco, e a ocasião no pé lembra a quem a proposta está sendo feita</p>
     <p class="register">primeira pessoa do plural, presente, uma oração por frase</p>
     <p class="moments">sober</p>
-    <p class="difference">o exemplo canônico abre por um número e assina com a hairline deitada na base do palco; este abre pela manchete e assina com a hairline em pé, no meio dele</p>
+    <p class="difference">o exemplo canônico abre em cover-numbered e assina com rule-base; este abre em cover-headline e assina com accent-edge, e inverte a tese para o claro no meio do deck</p>
     <p class="content-1">a fila do que foi pedido, que anda toda semana</p>
     <p class="content-2">a fila do que está gasto, que só anda quando quebra</p>
     <p class="renounced-1">chart</p>
@@ -347,10 +354,13 @@ def the_provenance_last():
 # statement, so a thesis title saying what the drawing showed takes the deck to
 # ZERO -- which no scale admits, and which is the floor's whole point.
 #
-# THE PROPOSAL DECK HOLDS EXACTLY ONE MOMENT, AND THAT IS WHY THIS CASE CAN
-# EXIST (#219). A deck with two of them cannot be brought to none by a single
-# plant, and a plant that changed two slides at once would be proving that two
-# defects together go red.
+# THE PROPOSAL DECK HOLDS TWO MOMENTS SINCE #241, AND THE PLANT GREW BY ONE LINE
+# BECAUSE OF IT. It held exactly one until the thesis started declaring a tone,
+# and a slide of tone counts as a peak -- so `the_deck_with_no_peak` below takes
+# both, and that is still ONE plant rather than two defects stacked: neither half
+# is a defect. A deck may rewrite a drawing as a thesis and may decline a tone;
+# what no scale admits is the deck that ends up with no peak at all, and reaching
+# that state is what this case needs.
 PROPOSAL_MOMENT = """  <section pattern="figure-caption" arc="tension">
     <p class="title">Uma fila anda; a outra para no primeiro dia</p>
     <p class="caption">As duas filas da semana, desenhadas — a de cima entrega, a de baixo espera quebrar</p>
@@ -543,6 +553,102 @@ PROPOSAL_NOTE = (
 # need a hexadecimal to break the rule -- `fill="currentColor"` would do it.
 STAIN = re.compile(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\b(?:fill|stroke|style)=")
 PLOT = re.compile(r'<svg class="plot".*?</svg>', re.S)
+
+
+# ── #241's needles: the direction that reaches the stage ─────────────────────
+# THE PROPOSAL IS THE GROUND FOR ALL OF THEM, and which one is not a coin toss.
+# `difference` is exempt on the canonical example by design -- it IS the
+# reference -- so the only deck a copy can be planted into is the other one; and
+# the proposal declares `sober`, which is the one scale with a tone ceiling of
+# exactly one, so a second tone is over it by a single slide rather than by three.
+def the_deck_with_no_peak():
+    """Every peak of the proposal given up at once: the drawing, and the tone.
+
+    IT IS ONE PLANT AND NOT TWO, and the difference is what a plant IS. Neither
+    half is a defect on its own -- a deck may draw a thesis where it used to draw
+    a figure, and a deck may decline the tone it was declaring -- and the state
+    they produce together is the one no scale admits: a deck whose direction
+    promised a peak and whose slides hold none.
+    """
+    if PROPOSAL_SOURCE is None:
+        raise Drifted("the fixture is not readable")
+    if PROPOSAL_MOMENT not in PROPOSAL_SOURCE:
+        raise Drifted("the proposal deck no longer draws its one figure")
+    toned = '<section pattern="thesis-title" arc="thesis" tone="inverted">'
+    if toned not in PROPOSAL_SOURCE:
+        raise Drifted("the proposal deck no longer declares a tone on its thesis")
+    return (PROPOSAL_SOURCE
+            .replace(PROPOSAL_MOMENT, PROPOSAL_NO_MOMENT, 1)
+            .replace(toned, '<section pattern="thesis-title" arc="thesis">', 1))
+
+
+def the_cover_and_the_motif_copied():
+    """The proposal opening and signing exactly like the canonical example.
+
+    IT IS THE ONE PLANT THAT HAS TO CHANGE TWO LINES. `difference` fires only
+    when BOTH halves match -- a deck that copied the cover and signed differently
+    made a choice, and so did the one that did the opposite -- so a needle in
+    either line alone would be a needle that cannot go red, and a proof whose
+    plant cannot fail is a proof of nothing.
+    """
+    if PROPOSAL_SOURCE is None:
+        raise Drifted("the fixture is not readable")
+    for old, new in (('<p class="cover">cover-headline</p>',
+                      '<p class="cover">cover-numbered</p>'),
+                     ('<p class="signature">accent-edge</p>',
+                      '<p class="signature">rule-base</p>')):
+        if old not in PROPOSAL_SOURCE:
+            raise Drifted(f"the proposal deck no longer writes {old}")
+    return (PROPOSAL_SOURCE
+            .replace('<p class="cover">cover-headline</p>',
+                     '<p class="cover">cover-numbered</p>', 1)
+            .replace('<p class="signature">accent-edge</p>',
+                     '<p class="signature">rule-base</p>', 1))
+
+
+def the_five_signatures_paint():
+    """Each of the five motifs reaches every slide of a built deck, as an element.
+
+    A NAME THAT PAINTS NOTHING WOULD PASS EVERY RULER IN THIS FILE. `signature`
+    is held to the closed set by the vocabulary ruler and to differing from the
+    canonical by `difference`, and both of those are satisfied by a deck whose
+    motif never reaches the page -- which is exactly what the choice WAS until
+    #241. So this asserts the two things a ruler cannot: the element is on every
+    slide, and `compiler/stage.html` carries a rule for that motif.
+
+    THE COVER IS THE ASSERTION'S OTHER HALF. `running-head` is the one motif with
+    `on_cover=False`, and the count it is held to is therefore one lower -- a
+    build that painted it on the cover anyway would pass a bare "is it there".
+    """
+    if PROPOSAL_SOURCE is None:
+        raise Drifted("the fixture is not readable")
+    stage = read(os.path.join(SKILL, "compiler", "stage.html"))
+    slides = PROPOSAL_SOURCE.count("<section pattern=")
+    covers = sum(PROPOSAL_SOURCE.count(f'<section pattern="{n}"')
+                 for n in catalog.covers())
+    failed = 0
+    for motif in catalog.SIGNATURES:
+        planted = PROPOSAL_SOURCE.replace(
+            '<p class="signature">accent-edge</p>',
+            f'<p class="signature">{motif.name}</p>', 1)
+        ok, said, page, _ = _run(planted)
+        page = page or ""
+        want = slides - (0 if motif.on_cover else covers)
+        painted = page.count(f'<div class="signature" data-signature="{motif.name}"')
+        styled = f'[data-signature="{motif.name}"]' in stage
+        good = ok and painted == want and styled
+        failed += 0 if good else 1
+        marks = f"[{'+' if ok else '-'}{'+' if painted == want and styled else '-'}]"
+        print(f"  {'ok  ' if good else 'FAIL'} {motif.name:<22} {marks} "
+              f"painted on {painted} of {slides} slide(s), and the stage styles it")
+        if not good:
+            if not ok:
+                print(f"       <- refused: {said}")
+            elif not styled:
+                print(f"       <- compiler/stage.html has no rule for {motif.name}")
+            else:
+                print(f"       <- {painted} signature element(s), expected {want}")
+    return failed
 
 
 def the_page_is_not_a_template():
@@ -1540,8 +1646,8 @@ def main():
     failed += block("the scale of moments (#217)", PROPOSAL_SOURCE, [
         (
             "a deck with no moment",
-            "the one peak rewritten as a pattern that is not one",
-            swap(PROPOSAL_SOURCE, PROPOSAL_MOMENT, PROPOSAL_NO_MOMENT),
+            "both peaks given up: the drawing rewritten, and the tone declined",
+            the_deck_with_no_peak,
             "no scale admits none",
         ),
     ], width=26)
@@ -1753,6 +1859,44 @@ def main():
     ], width=26)
 
     print()
+    failed += block("the direction on the stage (#241)", PROPOSAL_SOURCE, [
+        (
+            "a motif nobody declared",
+            "the signature written the way it was written before it had a name",
+            swap(PROPOSAL_SOURCE, '<p class="signature">accent-edge</p>',
+                 '<p class="signature">a hairline em pé, entre dois lados</p>'),
+            "running-head, chapter-numeral, crop-marks, accent-edge, rule-base",
+        ),
+        (
+            "the canonical's cover and motif",
+            "a deck that copied both instead of choosing either",
+            the_cover_and_the_motif_copied,
+            'sign with a motif other than "rule-base"',
+        ),
+        (
+            "a tone on a table",
+            "the stage repainted for a slide whose job is to lay out evidence",
+            swap(PROPOSAL_SOURCE, '<section pattern="icon-list" arc="plan">',
+                 '<section pattern="icon-list" arc="plan" tone="accent">'),
+            'take tone="accent" off the <section>',
+        ),
+        (
+            "one tone over the scale",
+            "a second surprise in a deck that declared the sober one",
+            swap(PROPOSAL_SOURCE, '<section pattern="section-divider" arc="evidence">',
+                 '<section pattern="section-divider" arc="evidence" tone="accent">'),
+            "bring the deck to 1 slide of tone",
+        ),
+        (
+            "a tone the catalog never heard of",
+            "a name where the register declares two",
+            swap(PROPOSAL_SOURCE, 'arc="thesis" tone="inverted"',
+                 'arc="thesis" tone="dramatic"'),
+            'replace tone="dramatic" with "accent" or "inverted"',
+        ),
+    ], width=26)
+
+    print()
     failed += the_theme_may_not_invent_a_token()
 
     print()
@@ -1766,6 +1910,8 @@ def main():
     failed += the_unfaced_theme_promises_nothing()
     failed += the_photograph_is_not_a_moment()
     failed += the_cut_is_not_a_splice()
+    print()
+    failed += the_five_signatures_paint()
     return failed
 
 

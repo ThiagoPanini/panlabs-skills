@@ -79,9 +79,64 @@ body {
   display: none;
   flex-direction: column;
   padding: calc(var(--stage-height) * 0.105) calc(var(--stage-height) * 0.095);
+  /* BOTH OF THESE ARE HERE FOR THE TONE (#241), and the second one is the whole
+   * trick. `body` already sets `color: var(--ink)`, and a colour is INHERITED
+   * ALREADY RESOLVED -- a slide that redefined `--ink` under itself would change
+   * nothing at all, because the computed `color` it inherits was resolved up
+   * there. Naming the colour again here is what makes every tone below a
+   * question of nine variables rather than a second copy of every pattern. */
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .slide.is-current { display: flex; }
+
+/* ── the tone of one slide (#241) ────────────────────────────────────────────
+ * NINE VARIABLES AND NOT ONE RULE ABOUT A PATTERN. A tone repaints the whole
+ * stage for one beat, and it does it by pointing the ordinary names at the tone
+ * tokens `themes/base/tokens.css` declares -- so every pattern, slot, hairline
+ * and drawn mark follows without knowing a tone exists. The register says which
+ * patterns may declare one (`compiler/catalog.py`'s `Pattern.tone`) and
+ * `compiler/audit.py`'s `tone-ceiling` refuses the rest; nothing here has to.
+ *
+ * THE SECOND SELECTOR IS THE FURNITURE, AND `:has()` IS WHY IT CAN BE ONE LINE.
+ * The page number and the progress bar live OUTSIDE every slide -- one element
+ * for the whole deck, which is what keeps them in the same corner from the first
+ * slide to the last -- so a tone reaching them has to be read from the slide
+ * that is current. The alternative is the script writing the tone onto the stage
+ * on every advance, which is presentation logic keeping a copy of paint.
+ *
+ * `:not(.is-overview)` IS WHAT KEEPS THE OVERVIEW HONEST. Nine slides on a grid
+ * have nine tones between them, and the current one painting the whole grid
+ * would be the overview lying about eight of them. In the overview each slide
+ * still paints its own tone, from the first selector, and the furniture the
+ * second one reaches is hidden there anyway.
+ */
+.slide[data-tone="accent"],
+.stage:not(.is-overview):has(> .slide.is-current[data-tone="accent"]) {
+  --surface: var(--tone-accent-surface);
+  --ink: var(--tone-accent-ink);
+  --ink-muted: var(--tone-accent-ink-muted);
+  --accent: var(--tone-accent-accent);
+  --content-1: var(--tone-accent-content-1);
+  --content-2: var(--tone-accent-content-2);
+  --hairline-faint: var(--tone-accent-hairline-faint);
+  --hairline: var(--tone-accent-hairline);
+  --hairline-strong: var(--tone-accent-hairline-strong);
+}
+
+.slide[data-tone="inverted"],
+.stage:not(.is-overview):has(> .slide.is-current[data-tone="inverted"]) {
+  --surface: var(--tone-inverted-surface);
+  --ink: var(--tone-inverted-ink);
+  --ink-muted: var(--tone-inverted-ink-muted);
+  --accent: var(--tone-inverted-accent);
+  --content-1: var(--tone-inverted-content-1);
+  --content-2: var(--tone-inverted-content-2);
+  --hairline-faint: var(--tone-inverted-hairline-faint);
+  --hairline: var(--tone-inverted-hairline);
+  --hairline-strong: var(--tone-inverted-hairline-strong);
+}
 
 /* The inline vocabulary closes here (#211): bold and an accent-coloured
  * highlight, always available, plus a forced break the pattern itself has to
@@ -878,6 +933,169 @@ body {
   height: 100%;
   width: calc(var(--progress, 0) * 100%);
   background: var(--ink-muted);
+}
+
+/* ── the signature (#241) ────────────────────────────────────────────────────
+ * ONE ELEMENT PER SLIDE, AND EVERY MOTIF IS A SELECTOR ON IT. `compiler/build.py`
+ * emits the same four spans on every slide -- the chapter's numeral, the
+ * chapter's name, the occasion and the slide's index -- and each motif below
+ * shows the ones it spends and hides the rest. The deck writes a NAME and this
+ * is where the geometry lives, which is the whole of how a signature is painted
+ * without a line of CSS per deck.
+ *
+ * NOT ONE PSEUDO-ELEMENT, DELIBERATELY. Every geometric part of a motif -- the
+ * running head's hairline, the accent bar, the four crop marks, the base rule --
+ * is a `background-image` on this same element, and the reason is that
+ * `::before` and `::after` are already spent: the timeline's dots, the divider's
+ * rule and the quote's mark each own one on their own pattern, and a signature
+ * reaching for one would collide with whichever pattern got there first, on one
+ * slide out of eighteen, silently. A background layer collides with nothing.
+ *
+ * IT SITS OVER THE SLIDE AND NEVER IN IT. `position: absolute` inside the
+ * slide's own box, with the slots left in the flex column exactly as they were:
+ * a signature that joined the flow would move every pattern by the height of a
+ * line, on every slide, for a motif that is supposed to be found and not
+ * noticed.
+ */
+.signature {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  font-family: var(--font-mono);
+  font-size: var(--type-floor);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every span is hidden until a motif asks for it. `display: none` and not
+ * `visibility`, because the render gate measures what paints: a hidden span is
+ * not a leaf, and a leaf with no ink would be counted as text on the stage. */
+.signature > span { display: none; position: absolute; }
+
+/* ── signature · running-head ────────────────────────────────────────────────
+ * The chapter on the left, the occasion on the right, a hairline under both,
+ * across the whole stage. The compiler leaves it off the covers: a cover is not
+ * inside a chapter, and naming the first one above a headline would answer a
+ * question the room has not asked yet.
+ */
+.signature[data-signature="running-head"] {
+  background-image: linear-gradient(var(--hairline), var(--hairline));
+  background-position: 0 calc(var(--stage-height) * 0.082);
+  background-size: 100% max(1px, calc(var(--stage-height) * 0.0015));
+}
+
+.signature[data-signature="running-head"] .signature-chapter,
+.signature[data-signature="running-head"] .signature-occasion {
+  display: block;
+  top: calc(var(--stage-height) * 0.055);
+  max-width: 42%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.signature[data-signature="running-head"] .signature-chapter {
+  left: calc(var(--stage-height) * 0.045);
+}
+
+.signature[data-signature="running-head"] .signature-occasion {
+  right: calc(var(--stage-height) * 0.045);
+  text-align: right;
+}
+
+/* ── signature · chapter-numeral ─────────────────────────────────────────────
+ * The chapter's own numeral, set large and faint enough to be a watermark, in
+ * the bottom right corner -- plus the rule along the base. It is the one motif
+ * that says where you are without spending a word on it.
+ */
+.signature[data-signature="chapter-numeral"] {
+  background-image: linear-gradient(var(--hairline), var(--hairline));
+  background-position: 0 100%;
+  background-size: 100% max(1px, calc(var(--stage-height) * 0.0015));
+}
+
+/* THE NUMERAL IS RECESSED BY SIZE AND PLACE, NOT BY GOING INVISIBLE. It was
+ * written first in `--hairline-strong` -- a 20% ink, which is what "ghost" looks
+ * like -- and `contrast-floor` refused it at 1.81:1 against a floor of 3. The
+ * muted ink at the title step is the same intent inside the floor: it counts the
+ * chapter from the corner and never competes with the claim. A hairline is a
+ * LINE in this identity; it was never an ink for letters. */
+.signature[data-signature="chapter-numeral"] .signature-numeral {
+  display: block;
+  right: calc(var(--stage-height) * 0.075);
+  bottom: calc(var(--stage-height) * 0.075);
+  font-family: var(--font-display);
+  font-size: var(--type-title);
+  letter-spacing: -0.02em;
+  color: var(--ink-muted);
+}
+
+/* ── signature · crop-marks ──────────────────────────────────────────────────
+ * Four corner marks and the slide's index in mono, top right. The marks are the
+ * printer's own -- a deck signed this way reads as a page that was laid out --
+ * and they are four background layers on one element rather than four boxes.
+ */
+.signature[data-signature="crop-marks"] {
+  --mark: max(1px, calc(var(--stage-height) * 0.0015));
+  --mark-length: calc(var(--stage-height) * 0.030);
+  --mark-inset: calc(var(--stage-height) * 0.038);
+  background-image:
+    linear-gradient(var(--hairline-strong), var(--hairline-strong)),
+    linear-gradient(var(--hairline-strong), var(--hairline-strong)),
+    linear-gradient(var(--hairline-strong), var(--hairline-strong)),
+    linear-gradient(var(--hairline-strong), var(--hairline-strong));
+  background-position:
+    var(--mark-inset) var(--mark-inset),
+    var(--mark-inset) var(--mark-inset),
+    right var(--mark-inset) bottom var(--mark-inset),
+    right var(--mark-inset) bottom var(--mark-inset);
+  background-size:
+    var(--mark-length) var(--mark),
+    var(--mark) var(--mark-length),
+    var(--mark-length) var(--mark),
+    var(--mark) var(--mark-length);
+}
+
+.signature[data-signature="crop-marks"] .signature-index {
+  display: block;
+  top: calc(var(--stage-height) * 0.038);
+  right: calc(var(--stage-height) * 0.075);
+}
+
+/* ── signature · accent-edge ─────────────────────────────────────────────────
+ * A bar of the accent standing on the left edge, floor to ceiling, and the
+ * occasion along the foot. The one motif that spends the accent: a deck signed
+ * this way is a deck that wants the brand in the corner of the eye.
+ */
+.signature[data-signature="accent-edge"] {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-position: 0 0;
+  background-size: max(2px, calc(var(--stage-height) * 0.0045)) 100%;
+}
+
+.signature[data-signature="accent-edge"] .signature-occasion {
+  display: block;
+  left: calc(var(--stage-height) * 0.045);
+  bottom: calc(var(--stage-height) * 0.045);
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── signature · rule-base ───────────────────────────────────────────────────
+ * The hairline lying along the base of the stage, under the last line, and
+ * nothing else: the canonical example's own, and the motif that asks for the
+ * least. It carries no text at all -- which is why every span stays hidden and
+ * this block is three declarations long.
+ */
+.signature[data-signature="rule-base"] {
+  background-image: linear-gradient(var(--hairline), var(--hairline));
+  background-position: 0 100%;
+  background-size: 100% max(1px, calc(var(--stage-height) * 0.0015));
 }
 
 /* ── the two panels, and the reason there is no third thing on screen (#215) ──

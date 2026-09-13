@@ -40,8 +40,8 @@ from dataclasses import dataclass
 from catalog import (ARC_ATTR, ARC_FUNCTIONS, ARC_LABEL, CLAIM, DECK_FIELDS,
                      DIRECTION_CHOICES, DIRECTION_REQUIRED, MOMENTS_CHOICE,
                      NAME, SOURCE_EXCERPT, SOURCE_WHAT, SOURCE_WHEN,
-                     SOURCE_WHERE, SOURCES_SPEC, chart_of, form_names,
-                     pattern_names, scale_of, slot_specs)
+                     SOURCE_WHERE, SOURCES_SPEC, TONE_ATTR, chart_of,
+                     form_names, pattern_names, scale_of, slot_specs)
 from source import Refused, sources_of, texts_of
 
 SUFFIX = ".storyboard.md"
@@ -51,18 +51,6 @@ SUFFIX = ".storyboard.md"
 # below refuses a page that cannot carry all of it -- because a field this page
 # drops is a field the skeleton would have to invent.
 TITLE_FIELD = "title"
-
-# WHAT A SLIDE'S TONE IS CALLED, AND WHY THE WORD IS HERE RATHER THAN IN THE
-# REGISTER (#239). The tone of a slide is frente B's (#241: `accent` paints the
-# raw brand, `inverted` is the documentation's light), and until it lands no
-# source can carry a `tone=` at all -- the vocabulary ruler refuses an attribute
-# a `<section>` does not declare. Naming it in `compiler/catalog.py` today would
-# be the register publishing a word the dialect refuses, so it lives here, where
-# it is only a COLUMN: written as absent, read back and ignored, exactly as #239
-# asks ("a coluna de tom é lida e ignorada: o esqueleto pinta o que o palco
-# daquele momento sabe pintar"). When the stage learns tone, this constant moves
-# to the register beside `ARC_ATTR` and this comment goes with it.
-TONE_ATTR = "tone"
 
 
 def beside(output_path):
@@ -147,6 +135,11 @@ COLUMNS = (
     Column("number", "#"),
     Column("arc", "função"),
     Column("pattern", "padrão"),
+    # THE COLUMN THE STAGE CAUGHT UP WITH (#241). #239 wrote it as "lida e
+    # ignorada" because no stage could paint a tone yet, and the skeleton painted
+    # whatever the moment knew how to; the register names the word now
+    # (`TONE_ATTR`, beside `ARC_ATTR`), the stage paints it, and this column is
+    # what the storyboard publishes it as.
     Column("tone", "tom"),
     Column("form", "forma"),
     Column("message", "mensagem"),

@@ -27,6 +27,7 @@ The report is printed by the build command on every run, green or red, so
 that "what is wrong with this deck" is answerable without opening a browser.
 """
 
+import os
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -42,13 +43,15 @@ from catalog import (ARC_ATTR, ARC_CALL, ARC_FUNCTIONS, BREAK_TAG,
                      INLINE_TAGS, MOMENT_SCALES, MOMENTS_CHOICE, NOTES_TAG,
                      PATTERNS, RENOUNCE_CHOICES, SLOT_TAG, SOURCE_EXCERPT,
                      SOURCE_WHAT, SOURCE_WHEN, SOURCES_SPEC, SOURCES_TAG,
-                     STEP_ATTR, TABLE_MAX_ROWS, allow_break_of, budget_of,
-                     chart_of, choice_names, choice_of, cites_of, claims_of,
-                     closings, evidence_of, figure_of, form_names, form_of,
-                     group_of, moment_of, pattern_names, role_of_element,
-                     scale_of, slot_specs, slots_of, verbatim_of)
-from source import (fields_of, plain_text, source_line, sources_of, squeeze,
-                    texts_of)
+                     SIGNATURE_CHOICE, STEP_ATTR, TABLE_MAX_ROWS, TONE_ATTR,
+                     TONES, allow_break_of, budget_of, chart_of, choice_names,
+                     choice_of, cites_of, claims_of, closings, evidence_of,
+                     figure_of, form_names, form_of, group_of, moment_of,
+                     pattern_names, role_of_element, scale_of, signature_names,
+                     slot_specs, slots_of, tone_of, tones_of, toned_patterns,
+                     verbatim_of)
+from source import (Refused, fields_of, plain_text, read, source_line,
+                    sources_of, squeeze, texts_of)
 
 
 @dataclass(frozen=True)
@@ -169,6 +172,17 @@ SOURCE_DATED = Ruler(
 QUOTE_VERBATIM = Ruler(
     "quote-verbatim",
     "every quotation is in the excerpt of the source it cites",
+)
+
+# ── the three the art direction on the stage buys (#241) ─────────────────────
+DIFFERENCE = Ruler(
+    "difference",
+    "the deck opens and signs unlike the skill's canonical example",
+)
+
+TONE_CEILING = Ruler(
+    "tone-ceiling",
+    "a tone is on a pattern that admits one, and no more of them than the scale",
 )
 
 
@@ -687,13 +701,30 @@ def _slide(node, n):
     pattern = node.attrs.get("pattern")
     chart = chart_of(pattern) if pattern in PATTERNS else None
 
-    allowed = ("pattern", ARC_ATTR) + ((chart.attribute,) if chart else ())
+    # `TONE_ATTR` IS ALLOWED ON EVERY SECTION, AND THAT IS DELIBERATE (#241). The
+    # patterns a tone may repaint are five of eighteen, and refusing the attribute
+    # HERE would hand the author "drop tone=" for a slide whose only mistake is
+    # which slide it is -- a fix that says to give up the tone rather than to move
+    # it. So the dialect admits the attribute and holds its VALUE to the closed
+    # set, and `tone-ceiling` is what asks whether this pattern may wear one.
+    allowed = (("pattern", ARC_ATTR, TONE_ATTR)
+               + ((chart.attribute,) if chart else ()))
     carries = " and ".join(f"{k}=" for k in allowed)
     for key in sorted(k for k in node.attrs if k not in allowed):
         fixes.append(
             f"{at}: drop {key}= from the <section> — a section carries "
             f"{carries} and nothing else"
         )
+
+    if TONE_ATTR in node.attrs:
+        tone = node.attrs[TONE_ATTR].strip()
+        if not tone_of(tone):
+            fixes.append(
+                f'{at}: replace {TONE_ATTR}="{tone}" with '
+                + " or ".join(f'"{t}"' for t in TONES)
+                + f" — a {TONE_ATTR} is a name the catalog declares, and the "
+                "stage paints it out of the theme's own tokens"
+            )
 
     # THE FUNCTION IN THE ARC, READ BEFORE THE PATTERN IS EVEN KNOWN (#217).
     # The two are independent -- a chart can be the tension or the evidence --
@@ -878,47 +909,41 @@ def _slide(node, n):
 # duplication that stayed is a shape; the rules underneath it are not shared.
 #
 # A NAME FROM A CLOSED SET IS HELD TO IT; PROSE IS HELD TO BEING THERE. The
-# cover, the scale and the three renunciations name something this register
-# knows, and a stranger among them is a direction pointing at nothing. The
-# signature, the register of the text and the difference from the canonical
-# example are sentences a person wrote, and the only honest thing a compiler can
-# ask of a sentence is that it exists.
+# cover, the signature, the scale and the three renunciations name something this
+# register knows, and a stranger among them is a direction pointing at nothing.
+# The register of the text, the reason behind the signature and the difference
+# from the canonical example are sentences a person wrote, and the only honest
+# thing a compiler can ask of a sentence is that it exists.
 #
-# SIX OF THE TEN CHOICES ARE RECORDED AND NOT MEASURED, WHICH IS NOT THE SAME AS
-# FORGOTTEN. A direction is a record of decisions; four of them happen to leave a
-# mark a machine can find in the slides -- how many peaks, which colours, which
-# shapes were given up, and that the deck ends by asking -- and those four have
-# rulers below. The cover, the signature and the register of the text leave no
-# such mark: a ruler for "the signature really does repeat" would be measuring
-# taste, which is what the contact sheet and a pair of eyes are for.
+# FIVE OF THE ELEVEN CHOICES ARE RECORDED AND NOT MEASURED, WHICH IS NOT THE SAME
+# AS FORGOTTEN. A direction is a record of decisions; six of them leave a mark a
+# machine can find -- how many peaks, which colours, which shapes were given up,
+# that the deck ends by asking, and since #241 the cover and the signature it
+# differs by -- and those six have rulers below. The register of the text and the
+# two reasons written in prose leave no such mark: a ruler for "the register
+# really is the first person plural" would be measuring taste, which is what the
+# contact sheet and a pair of eyes are for.
 #
-# THE DIFFERENCE WAS THE ONE THAT WAS MERELY EARLY, AND IT IS NO LONGER EARLY.
+# THE DIFFERENCE WAS THE ONE THAT WAS MERELY EARLY, AND #241 IS WHERE IT LANDED.
 # #207 asks the direction to declare "em que difere do exemplo canônico da
 # skill", and until #219 there was no canonical example to differ FROM: holding a
 # deck against a fixture nobody had named would have been a ruler measuring the
 # corpus instead of a defect. #219 named it -- `examples/canonical.deck.html`,
-# and `SKILL.md` and `CATALOG.md` both say so -- so the precondition this note
-# was waiting on is met, and what is missing now is the ruler rather than its
-# subject.
+# and `SKILL.md` and `CATALOG.md` both say so -- and #241 gave the signature a
+# NAME, which is what made the comparison answerable. `_difference` at the bottom
+# of this file is the ruler; it had a ticket of its own
+# (https://github.com/ThiagoPanini/panlabs-skills/issues/233), and #237's own
+# queue ABSORBED it rather than landing it twice.
 #
-# IT IS STILL NOT WRITTEN HERE, AND THE REASON IS SCOPE AND NOT DOUBT. #219's own
-# acceptance is about the corpus (coverage, synthetic text, weight, one command
-# that regenerates); enforcing #207's story 46 ("obrigada a diferir do exemplo
-# canônico em capa e assinatura") is a ruler with its own plant and its own
-# entry in the reference, and landing it inside a movimento-de-terra would put
-# two decisions under one squash. It has a ticket of its own:
-# https://github.com/ThiagoPanini/panlabs-skills/issues/233 -- and this note is
-# the one place a reader of `_direction` finds out that the gap is known, which
-# is the difference between a deferral and an omission.
-#
-# WHAT THE RULER CAN AND CANNOT ASK, for whoever writes it: `cover` is drawn
-# from a closed set and compares exactly; `signature` is a sentence, and the
-# only honest comparison is against the canonical's own words, which catches the
-# deck that COPIED the example and not the one that reworded it. That is the
-# real failure mode -- #207 asks for this so decks stop converging on the
-# composition the example demonstrates -- and it is why the canonical's own
-# `difference` line names its cover and its signature instead of saying it has
-# none.
+# WHAT THE RULER ASKS, AND WHY IT COULD NOT ASK IT BEFORE: `cover` and
+# `signature` are both drawn from closed sets now, so "the same signature" is a
+# comparison of names. The version this note used to describe -- the canonical's
+# own WORDS, compared as prose -- would have caught the deck that copied the
+# example's sentence and missed the deck that reworded it while signing exactly
+# the same way, which is the real failure mode #207 is about ("decks stop
+# converging on the composition the example demonstrates"). It is also why the
+# canonical's own `difference` line names its cover and its motif instead of
+# saying it has none.
 
 def _direction(node):
     """The art-direction block: every choice the register declares, and no more."""
@@ -1674,17 +1699,22 @@ def _theme_repertoire(deck, theme):
     return fixes
 
 
-# ── the direction, read back against the slides (#217) ───────────────────────
-# THE FOUR BELOW ARE THE ONLY RULERS HERE THAT READ TWO PLACES AT ONCE. Every
+# ── the direction, read back against the slides (#217, #241) ─────────────────
+# THE SIX OF THEM ARE THE ONLY RULERS HERE THAT READ TWO PLACES AT ONCE. Every
 # other one weighs a slide against the CATALOG, which is the same for every deck;
 # these weigh a slide against a promise THIS deck made about itself in its own
 # header -- how many peaks it would hold, which colours mean something, which
-# shapes it gave up, and that it would end by asking for something.
+# shapes it gave up, that it would end by asking for something, and since #241
+# how it differs from the canonical example and how much tone its scale admits.
+# The four of #217 are below; `_difference` and `_tone_ceiling` are at the bottom
+# of the file, where the registry they join is.
 #
-# ALL FOUR GO QUIET WITHOUT A DIRECTION. `_vocabulary` has already said the
-# header is missing, and four more reds about promises nobody made would bury
+# ALL SIX GO QUIET WITHOUT A DIRECTION. `_vocabulary` has already said the
+# header is missing, and six more reds about promises nobody made would bury
 # the one fix that produces them all. Same rule the doctrine rulers keep for a
-# pattern the catalog never heard of.
+# pattern the catalog never heard of. `_tone_ceiling` is the one that still says
+# something: a tone on a pattern that cannot wear one is a defect the CATALOG
+# settles, and it does not need a header to be wrong.
 
 
 def _direction_said(deck):
@@ -1700,14 +1730,24 @@ def _direction_said(deck):
 
 
 def _is_moment(node):
-    """Whether this slide is one of the deck's moments (#217).
+    """Whether this slide is one of the deck's moments (#217, #241).
 
     A DRAWING IS A MOMENT AND A PHOTOGRAPH IS NOT, which is the one half of
     #207's definition the register cannot settle on its own: "figura desenhada"
     is a fact about what this slide holds, not about the pattern it uses.
     Everything else -- a chart, a full-bleed statement -- is settled by
     `Pattern.moment` and needs no reading at all.
+
+    AND A SLIDE THAT REPAINTS THE STAGE IS ONE TOO (#241). A tone is the loudest
+    thing a slide can do -- the whole surface changes colour for one beat -- so a
+    deck that declared "sober" and painted four slides in the raw brand has
+    assumed the stage exactly as the deck of six peaks did. Counting it here
+    rather than in the ruler is what keeps ONE answer to "how many moments does
+    this deck hold": `compiler/storyboard.py` marks the peak from this same
+    function, so the contact sheet and the scale never disagree.
     """
+    if tone_of(node.attrs.get(TONE_ATTR, "").strip()):
+        return True
     pattern = node.attrs.get("pattern", "")
     if not moment_of(pattern):
         return False
@@ -2120,6 +2160,137 @@ def _quote_verbatim(deck, theme):
     return fixes
 
 
+# ── the difference from the canonical example (#207's story 46, #241) ────────
+# THE FIXTURE IS READ, NOT RESTATED. #219 named `examples/canonical.deck.html`
+# the one example every other deck is measured against, and what this ruler
+# needs from it -- which cover it opens on, which motif it signs with -- is
+# written in that file's own `<direction>`. Copying the pair into this file would
+# be the two-ended contract the register exists to have one end of: the day the
+# canonical example is rewritten, the copy here is the one that aged.
+CANONICAL = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "examples",
+    "canonical.deck.html")
+
+_REFERENCE = {}
+
+
+def _canonical():
+    """The canonical example's title, cover and signature, read once per process.
+
+    ONCE, BECAUSE THE RULER RUNS PER DECK AND THE FILE CANNOT CHANGE UNDER IT.
+    `build_across_themes` in the suite builds every example in every theme, which
+    is a dozen audits of the same fixture in one process.
+
+    NONE WHEN THERE IS NO FIXTURE TO READ, and the ruler goes quiet on it. A
+    tree with no canonical example has nothing to differ FROM -- refusing every
+    build instead would be this ruler holding a deck to a file the author never
+    had, which is the one shape of red nobody can act on.
+    """
+    if "said" not in _REFERENCE:
+        _REFERENCE["said"] = None
+        try:
+            deck = read(open(CANONICAL, encoding="utf-8").read())
+        except (OSError, Refused):
+            return None
+        said = texts_of(deck.direction) if deck.direction is not None else None
+        if said:
+            _REFERENCE["said"] = (deck.title.strip(),
+                                  said.get(COVER_CHOICE, "").strip(),
+                                  said.get(SIGNATURE_CHOICE, "").strip())
+    return _REFERENCE["said"]
+
+
+def _difference(deck, theme):
+    """The cover and the signature, held against the canonical example's own.
+
+    IT COMPARES NAMES, WHICH IS WHAT #241 BOUGHT. Before it, `signature` was a
+    sentence, and the only comparison available was against the canonical's own
+    words -- which caught the deck that COPIED the example's prose and missed the
+    deck that reworded it while signing exactly the same way. Both halves are
+    names from closed sets now, so "the same signature" is a question with an
+    answer.
+    """
+    ref = _canonical()
+    if ref is None:
+        return []
+    title, cover, signature = ref
+    # THE CANONICAL EXAMPLE IS EXEMPT, AND IT IS THE TITLE THAT SAYS SO. There is
+    # nothing for the reference to differ from -- it IS the reference -- and the
+    # exemption has to survive the file being COPIED somewhere else, because that
+    # is how every proof in the suite builds it: `check-audit.proof.py` plants
+    # into a copy under `mktemp`, and an exemption keyed on the path would take
+    # the green control of every canonical block down with it.
+    if deck.title.strip() == title:
+        return []
+    said = _direction_said(deck)
+    if said is None:
+        return []
+    if (said.get(COVER_CHOICE, "").strip() != cover
+            or said.get(SIGNATURE_CHOICE, "").strip() != signature):
+        return []
+    return [
+        f'open on a cover other than "{cover}", or sign with a motif other '
+        f'than "{signature}", in the <{DIRECTION_TAG}> — examples/'
+        f"canonical.deck.html opens and signs exactly that way, and a deck "
+        "that takes both has not made the choice it is declaring; the "
+        f"signatures are " + ", ".join(signature_names())
+    ]
+
+
+# ── the tone, and how much of it one deck gets (#241) ────────────────────────
+# TWO DEFECTS UNDER ONE NAME, AND THEY ARE THE SAME DEFECT AT TWO SCALES: a tone
+# where the stage cannot carry one, and more tones than the deck said it would
+# hold. Splitting them would be two rulers reading the same attribute and the
+# same declaration, and a deck that got both wrong would be told so in two
+# places the reader has to join back up.
+def _tone_ceiling(deck, theme):
+    fixes = []
+    toned = []
+    for n, node in enumerate(deck.sections, start=1):
+        tone = node.attrs.get(TONE_ATTR, "").strip()
+        # A STRANGER IS THE VOCABULARY RULER'S, NOT THIS ONE'S. `_slide` already
+        # names the closed set for a `tone=` nobody declared; counting it here
+        # would charge the deck a second time for one typo, against a ceiling.
+        if not tone_of(tone):
+            continue
+        toned.append(n)
+        pattern = node.attrs.get("pattern", "")
+        if pattern in PATTERNS and not tones_of(pattern):
+            fixes.append(
+                f'{_at(n, node)}: take {TONE_ATTR}="{tone}" off the <section>, '
+                f"or make the slide one of "
+                + ", ".join(toned_patterns())
+                + f" — {pattern} lays out evidence, and a tone repaints the "
+                "whole stage for one beat"
+            )
+
+    said = _direction_said(deck)
+    if said is None:
+        return fixes
+    scale = scale_of(said.get(MOMENTS_CHOICE, ""))
+    # NO SCALE, OR A SCALE WITH NO CEILING, AND THERE IS NOTHING TO WEIGH.
+    # `high` admits as many as the deck's own moments do, which is what
+    # `moment-scale` is already measuring one ruler over.
+    if scale is None or scale.tones is None or len(toned) <= scale.tones:
+        return fixes
+
+    many = "slide" if scale.tones == 1 else "slides"
+    where = ", ".join(str(n) for n in toned)
+    # THE SCALE THAT WOULD FIT, the same courtesy `_moment_scale` pays one
+    # function up -- and for the same reason: both halves of the fix are real,
+    # and naming the second costs a lookup.
+    fits = next((sc.name for sc in MOMENT_SCALES
+                 if sc.tones is None or sc.tones >= len(toned)), None)
+    instead = (f'declare "{fits}"' if fits else "give one of them up")
+    fixes.append(
+        f"bring the deck to {scale.tones} {many} of tone, or {instead} in "
+        f'<{SLOT_TAG} class="{MOMENTS_CHOICE}"> — the direction says '
+        f'"{scale.name}", which admits {scale.tones}, and {len(toned)} slides '
+        f"carry one ({where}); a slide of tone counts as a moment too"
+    )
+    return fixes
+
+
 # APPEND AT THE END. The order is the order the report prints, and the report
 # is read top to bottom by whoever is fixing a deck: the dialect first,
 # because a source that does not parse into slides has nothing for the
@@ -2151,6 +2322,8 @@ RULERS = (
     (SOURCE_KNOWN, _source_known),
     (SOURCE_DATED, _source_dated),
     (QUOTE_VERBATIM, _quote_verbatim),
+    (DIFFERENCE, _difference),
+    (TONE_CEILING, _tone_ceiling),
 )
 
 

@@ -280,12 +280,13 @@ Um slot marcado com o `step` pelado (`<p class="sentence" step>`) só aparece de
 
 ### A direção de arte
 
-O primeiro filho do `<deck>` é um `<direction>`, e é ali que a direção de arte deste deck fica gravada. Cada escolha é um `<p>` com o nome dela na `class=`, do mesmo jeito que um slot de slide. **Nada disso chega ao palco e nada disso pinta coisa alguma** — o que a direção alimenta é o storyboard, onde a história ainda é barata de corrigir, e as réguas que cobram do deck aquilo que ela prometeu.
+O primeiro filho do `<deck>` é um `<direction>`, e é ali que a direção de arte deste deck fica gravada. Cada escolha é um `<p>` com o nome dela na `class=`, do mesmo jeito que um slot de slide. **Uma linha só chega ao palco: a `signature`** — o compilador pinta o motivo que ela nomeia em todo slide. O resto alimenta o storyboard, onde a história ainda é barata de corrigir, e as réguas que cobram do deck aquilo que ela prometeu.
 
 | escolha | obrigatória | o que vai nela |
 | --- | --- | --- |
 | `cover` | sim | o padrão de capa em que este deck abre — um dos padrões de capa do catálogo |
-| `signature` | sim | a assinatura geométrica que se repete: o motivo que volta e faz do deck uma peça em vez de uma pilha |
+| `signature` | sim | o motivo geométrico com que este deck assina todo slide — um dos cinco do catálogo, e o palco o pinta |
+| `signature-why` | sim | por que esta assinatura e não outra: a frase que o motivo não diz sozinho, e que era a assinatura inteira antes de ela ter nome |
 | `register` | sim | o registro do texto — em que pessoa, em que tom e com que vocabulário os slides falam |
 | `moments` | sim | a escala de momentos que este deck se dá, e é contra ela que a contagem é cobrada |
 | `difference` | sim | em que este deck difere do exemplo canônico da skill, na capa e na assinatura |
@@ -295,9 +296,21 @@ O primeiro filho do `<deck>` é um `<direction>`, e é ali que a direção de ar
 | `renounced-2` | sim | o segundo padrão do catálogo de que este deck abre mão — usá-lo reprova a construção |
 | `renounced-3` | sim | o terceiro padrão do catálogo de que este deck abre mão — usá-lo reprova a construção |
 
+**A assinatura é um nome, e o palco a pinta.** `signature` vale um destes 5 motivos, e o compilador emite o motivo em **todo slide** como um elemento de verdade — nunca um pseudo-elemento, que os padrões já gastam — carregando o capítulo (o nome do último divisor antes do slide), a ocasião do deck e o índice do slide. O porquê da escolha vai em `signature-why`, em prosa.
+
+| assinatura | nas capas | o que o palco pinta |
+| --- | --- | --- |
+| `running-head` | não | o capítulo à esquerda e a ocasião à direita, sob uma hairline no alto do palco — troca de capítulo a cada divisor, e não aparece nas capas |
+| `chapter-numeral` | sim | o numeral do capítulo, recuado na tinta fraca, no canto inferior direito, mais a hairline na base do palco |
+| `crop-marks` | sim | marcas de corte nos quatro cantos do palco, e o índice do slide em mono no canto superior direito |
+| `accent-edge` | sim | uma barra de acento na borda esquerda do palco, e a ocasião no pé |
+| `rule-base` | sim | a hairline deitada na base do palco, sob a última linha — a assinatura do exemplo canônico, e a que menos pede |
+
+**A capa e a assinatura têm de diferir das do exemplo canônico**, e é por nome que a régua `difference` compara: um deck que abre na mesma capa e assina com o mesmo motivo não fez uma escolha, copiou uma. A linha `difference` continua em prosa, e diz em que mais o deck difere.
+
 A capa sai destes padrões: `cover-headline`, `cover-numbered`.
 
-**Momento é um slide que segura o palco sozinho** — uma figura desenhada à mão, um gráfico, ou uma afirmação de tela cheia. São estes padrões: `chart`, `figure-caption`, `full-bleed-statement` — e um `figure-caption` só conta quando a figura é um `<svg>` desenhado, nunca quando é um `<img>` embutido: uma fotografia não é um desenho.
+**Momento é um slide que segura o palco sozinho** — uma figura desenhada à mão, um gráfico, uma afirmação de tela cheia, ou um slide que declara um `tone=` e repinta o palco inteiro. Estes são os padrões que contam sozinhos: `chart`, `figure-caption`, `full-bleed-statement` — e um `figure-caption` só conta quando a figura é um `<svg>` desenhado, nunca quando é um `<img>` embutido: uma fotografia não é um desenho.
 
 `moments` diz quantos deles este deck se dá, e a contagem é cobrada contra a escala declarada:
 
@@ -306,6 +319,27 @@ A capa sai destes padrões: `cover-headline`, `cover-numbered`.
 | `sober` | 1 a 2 | um ou dois momentos — a proposta sóbria, que não pede palco |
 | `standard` | 3 a 5 | de três a cinco — o ritmo padrão, com pico e respiro |
 | `high` | 6 ou mais | seis ou mais, e só com `motion="cinematic"` — o palco assumido, nunca o acidente |
+
+### O tom de um slide
+
+Uma `<section>` pode declarar um `tone=`, e aí o palco inteiro muda de cor naquele slide. São 2 tons:
+
+| tom | o que ele pinta |
+| --- | --- |
+| `accent` | a marca crua sob a tipografia — a superfície vira o acento do tema, e a tinta clareia para ficar legível sobre ela |
+| `inverted` | a aparência clara: a mesma identidade lida no claro, para o slide que quer ser uma página e não um palco |
+
+**Só os padrões que seguram o palco sozinhos admitem um tom**: `thesis-title`, `big-number`, `full-bleed-statement`, `section-divider`, `closing-call`. Um tom num padrão de evidência é uma tabela que ninguém lê mais um susto que ninguém pediu, e reprova a construção.
+
+**Um slide de tom conta como momento**, e a escala declarada é o teto de quantos deles o deck se dá:
+
+| `moments` | slides de tom |
+| --- | --- |
+| `sober` | 1 |
+| `standard` | 2 |
+| `high` | livre |
+
+O número de página e a barra de progresso seguem o tom do slide corrente — a mobília do deck pertence ao palco em que está, não ao que o deck usa no resto do tempo. E o contraste é medido no portão de render, em cima do que pintou: 4,5 para 1 no corpo, 3 para 1 no display e no título.
 
 As duas cores de conteúdo são as únicas que o tema empresta além do acento, e a direção diz o que cada uma significa neste deck. Um slide que gaste uma cor que a direção não declarou reprova a construção — uma figura pintada com ela, e também um gráfico, que o palco desenha nas duas sem ninguém escrever cor nenhuma. É assim que a mesma cor marca a mesma coisa do primeiro slide ao último.
 

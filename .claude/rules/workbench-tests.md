@@ -9,7 +9,7 @@ Esta suíte é a **checagem de invocação da skill, rodada por quem a mantém**
 
 ## A forma do andaime
 
-Nenhum `workbench/` está vivo hoje: o da `panlabs-aws-diagrams` saiu no #235, e o da `panlabs-presentation-builder` antiga no #273, junto com a skill que testava. A suíte que nascer aqui escreve o andaime de novo, nesta forma, sem copiar de árvore aposentada.
+O `workbench/` da `panlabs-aws-diagrams` saiu no #235, e o da `panlabs-presentation-builder` antiga no #273, junto com a skill que testava. O da skill nova renasceu no #274 nesta forma, sem copiar de árvore aposentada, e é o único vivo: as quatro asserções moram em `workbench/panlabs-presentation-builder/tests/proof_driver.cjs`. A suíte que nascer para outra skill escreve o andaime de novo, na mesma forma.
 
 - **A ordem das camadas é carga.** O cabeçalho de `run.sh` declara cada camada e por que uma falha invalida as seguintes. Um `passo` novo entra no **fim** da camada a que pertence — registro append-only, nunca no meio.
 - **Toda régua nasce com a prova ao lado.** `check-<x>` mede e `check-<x>.proof` planta o defeito, com quatro asserções — plantado, vermelho, mensagem que nomeia o conserto, verde contra o corpus real. As quatro asserções moram escritas uma vez num driver que cada prova importa: importe, não copie. O cabeçalho de cada `check-*` diz o que mede e o que deliberadamente não mede.

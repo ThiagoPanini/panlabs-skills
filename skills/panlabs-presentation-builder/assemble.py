@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""The assembler (#274, from the #269 prototype): one deck source in, one offline HTML file out.
+
+    python3 assemble.py <deck>/source.html               writes <deck>/deck.html
+    python3 assemble.py <deck>/source.html --fragment    writes <deck>/deck.fragment.html
+
+The source is an HTML fragment: a <title> with the deck's name and one
+<section class="slide"> per slide, in order. The assembler writes the header strip and the
+page counter, inlines every icon cited by name, moves each presenter note to the notes
+panel, and joins the embedded fonts, the kit's CSS and the stage runtime into a single file
+saved beside the source. --fragment writes the same deck without doctype, html, head or
+body, for a host page that supplies its own shell.
+
+It validates no vocabulary and refuses no markup. What it cannot do -- an icon name the
+skill does not carry, a chart, which nothing draws yet -- it prints as a warning and leaves
+visible on the slide, and the assembly still finishes. Everything it reads lives inside
+this skill, found from this file's own folder.
+"""
+import base64
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent
+KIT = SKILL / 'kit'
+FONTS = KIT / 'fonts'
+ICONS = KIT / 'icons' / 'lucide-icon-nodes.json'
+
+ARROW_MARKER = (
+    '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
+    '<marker id="kit-arrow" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible">'
+    '<path d="M0 0 L4 2 L0 4 Z" style="stroke:none;fill:#8F8F8F;fill:context-stroke"></path></marker>'
+    '</defs></svg>'
+)
+FLOW_ARROW = (
+    '<svg width="40" height="12" viewBox="0 0 40 12" aria-hidden="true" style="fill:none;stroke:currentColor;'
+    'stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M1 6H34"></path>'
+    '<path d="M33 2.5L39 6L33 9.5Z" style="fill:currentColor;stroke:none"></path></svg>'
+)
+# The key list is deck text, so it is written in the deck's language.
+HELP = '\n'.join([
+    '→ ↓ espaço   avança',
+    '← ↑ ⌫        volta',
+    'início fim   primeiro e último',
+    'o            visão geral',
+    'n            notas de quem apresenta',
+    'f            tela cheia',
+    '?            esta lista',
+])
+# What the assembler could not do stays on the slide as a dashed, labelled box in the
+# mono face -- seen in the photo and on the projector, never silently dropped.
+WARNING_CSS = (
+    '.assembly-warning{display:inline-flex;align-items:center;justify-content:center;gap:8px;'
+    'padding:6px 10px;border:1px dashed var(--rule-strong);border-radius:4px;'
+    'font-family:var(--mono);font-size:13px;letter-spacing:0.04em;color:var(--mute)}'
+    'span.assembly-warning{align-self:flex-start}'
+    'figure.assembly-warning{display:flex;box-sizing:border-box;max-width:100%}'
+)
+
+warnings = []
+_icon_nodes = None
+
+
+def attr(tag, name):
+    found = re.search(r'\b%s="([^"]*)"' % re.escape(name), tag)
+    return found.group(1) if found else None
+
+
+def icon_nodes():
+    global _icon_nodes
+    if _icon_nodes is None:
+        _icon_nodes = json.loads(ICONS.read_text(encoding='utf-8'))
+    return _icon_nodes
+
+
+def inline_icon(tag, number):
+    name, size = attr(tag, 'data-icon') or '', attr(tag, 'data-size') or '24'
+    nodes = icon_nodes().get(name)
+    if nodes is None:
+        warnings.append('slide %d: unknown icon: %s' % (number, name))
+        return '<span class="assembly-warning">ícone desconhecido: %s</span>' % html.escape(name)
+    body = ''.join(
+        '<%s%s></%s>' % (element, ''.join(' %s="%s"' % (key, html.escape(str(value), quote=True)) for key, value in attrs.items()), element)
+        for element, attrs in nodes
+    )
+    return '<svg class="icon" width="%s" height="%s" viewBox="0 0 24 24" aria-hidden="true">%s</svg>' % (
+        html.escape(size, quote=True), html.escape(size, quote=True), body)
+
+
+def mark_chart(extra, raw, number):
+    """A declared chart is not drawn yet: its place stays marked at the size it declared."""
+    try:
+        spec = json.loads(raw)
+    except json.JSONDecodeError as error:
+        spec = {}
+        warnings.append('slide %d: chart not drawn, and its spec is not JSON: %s' % (number, error))
+    else:
+        warnings.append('slide %d: chart not drawn (form: %s) -- the assembler does not draw charts yet' % (number, spec.get('form')))
+    size = ''
+    if isinstance(spec.get('width'), (int, float)) and isinstance(spec.get('height'), (int, float)):
+        size = ' style="width:%dpx;height:%dpx"' % (spec['width'], spec['height'])
+    form = spec.get('form') if isinstance(spec.get('form'), str) else 'sem forma'
+    return '<figure class="chart assembly-warning"%s%s>gráfico declarado, ainda não desenhado · %s</figure>' % (
+        extra, size, html.escape(form))
+
+
+def font_faces():
+    manifest = json.loads((FONTS / 'faces.json').read_text(encoding='utf-8'))
+    rules = []
+    for face in manifest['faces']:
+        data = base64.b64encode((FONTS / face['file']).read_bytes()).decode('ascii')
+        rules.append(
+            "@font-face{font-family:'%s';src:url(data:font/woff2;base64,%s) format('woff2');"
+            "font-weight:%s;font-style:%s;font-display:block}" % (face['family'], data, face['weight'], face['style'])
+        )
+    return '\n'.join(rules)
+
+
+def build_slide(section, number, total, notes):
+    opening = re.match(r'<section\b[^>]*>', section).group(0)
+    inner = section[len(opening):-len('</section>')]
+
+    # Presenter notes leave the slide: they are spoken, not shown.
+    def take_note(match):
+        notes.append('<p data-note-for="%d" hidden><b>%02d / %02d</b>%s</p>' % (number, number, total, match.group(1).strip()))
+        return ''
+    inner, taken = re.subn(r'<aside class="notes">(.*?)</aside>', take_note, inner, flags=re.S)
+    if not taken:
+        warnings.append('slide %d: no presenter note' % number)
+    if 'class="head"' not in inner and attr(opening, 'data-head') != 'none':
+        left = attr(opening, 'data-head') or ''
+        right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
+        inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
+    inner = re.sub(r'<figure class="chart"([^>]*)>\s*<script type="application/json">(.*?)</script>\s*</figure>',
+                   lambda m: mark_chart(m.group(1), m.group(2), number), inner, flags=re.S)
+    inner = re.sub(r'<i\b[^>]*\bdata-icon="[^"]*"[^>]*>\s*</i>', lambda m: inline_icon(m.group(0), number), inner)
+    inner = re.sub(r'<i class="to">\s*</i>', '<i class="to">%s</i>' % FLOW_ARROW, inner)
+    return '%s%s</section>' % (opening, inner)
+
+
+def assemble(source, fragment=False):
+    title = re.search(r'<title>(.*?)</title>', source, re.S)
+    title = title.group(1).strip() if title else 'Deck'
+    sections = re.findall(r'<section\b[^>]*>.*?</section>', source, re.S)
+    if not sections:
+        raise SystemExit('no <section class="slide"> in the source: write one section per slide')
+    notes = []
+    slides = [build_slide(section, number, len(sections), notes) for number, section in enumerate(sections, 1)]
+
+    kit_css = (KIT / 'kit.css').read_text(encoding='utf-8')
+    stage_css = (KIT / 'stage.css').read_text(encoding='utf-8')
+    stage_js = (KIT / 'stage.js').read_text(encoding='utf-8')
+    fonts = font_faces()
+    body = [
+        ARROW_MARKER,
+        '<main class="stage">', '\n'.join(slides), '</main>',
+        '<aside class="stage-notes" hidden>', '\n'.join(notes), '</aside>',
+        '<pre class="stage-help" hidden>%s</pre>' % HELP,
+        '<div class="stage-tip" hidden></div>',
+        '<script>', stage_js, '</script>',
+    ]
+    if fragment:
+        # The host wraps the page in its own shell and may pin a light colour scheme.
+        return '\n'.join(['<title>%s</title>' % html.escape(title),
+                          '<style>', ':root{color-scheme:dark}', fonts, kit_css, stage_css, WARNING_CSS, '</style>']
+                         + body + ['']), len(sections)
+    return '\n'.join([
+        '<!doctype html>',
+        '<html lang="pt-BR">',
+        '<head>',
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<title>%s</title>' % html.escape(title),
+        '<style>', fonts, kit_css, stage_css, WARNING_CSS, '</style>',
+        '</head>',
+        '<body>',
+    ] + body + ['</body>', '</html>', '']), len(sections)
+
+
+def main(argv):
+    fragment = '--fragment' in argv
+    args = [a for a in argv if a != '--fragment']
+    if len(args) != 1:
+        raise SystemExit(__doc__)
+    source_path = Path(args[0])
+    out_path = source_path.with_name('deck.fragment.html' if fragment else 'deck.html')
+    page, total = assemble(source_path.read_text(encoding='utf-8'), fragment)
+    out_path.write_text(page, encoding='utf-8')
+    print('%s: %d slides, %.1f kB' % (out_path, total, len(page.encode()) / 1000))
+    for warning in warnings:
+        print('warning: %s' % warning)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

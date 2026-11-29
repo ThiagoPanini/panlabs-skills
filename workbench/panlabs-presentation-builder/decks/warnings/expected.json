@@ -1,0 +1,8 @@
+{
+  "slides": 2,
+  "background": "#0A0A0A",
+  "backgrounds": {},
+  "icons": { "1": 1 },
+  "marks": { "1": 1, "2": 1 },
+  "warnings": ["unknown icon: no-such-icon", "chart not drawn"]
+}

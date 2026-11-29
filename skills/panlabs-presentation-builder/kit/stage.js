@@ -1,0 +1,155 @@
+// The stage runtime (drawn in the #269 prototype, carried whole by #274): scales the 1280 × 720 slides to the window,
+// moves the deck by keyboard, reveals steps, opens the overview and the presenter notes,
+// and shows the chart tooltip. No dependency. Rewritten small from the old skill's runtime
+// (compiler/stage.html) -- same keys, same rule that a slide behind is shown whole.
+(function () {
+  var stage = document.querySelector('.stage');
+  var slides = [].slice.call(stage.querySelectorAll(':scope > .slide'));
+  var notes = document.querySelector('.stage-notes');
+  var help = document.querySelector('.stage-help');
+  var tip = document.querySelector('.stage-tip');
+  var here = 0, step = 0, overview = false, focus = 0;
+
+  // ?still freezes entrance motion and reveals every step: it is how the render check
+  // photographs a slide in its final state.
+  if (/[?&]still\b/.test(location.search)) stage.classList.add('is-still');
+
+  var steps = slides.map(function (slide) {
+    var top = 0;
+    [].forEach.call(slide.querySelectorAll('[data-step]'), function (el) {
+      top = Math.max(top, Number(el.getAttribute('data-step')) || 1);
+    });
+    return top;
+  });
+
+  function fit() {
+    if (overview) return layoutOverview();
+    stage.style.setProperty('--scale', String(Math.min(innerWidth / 1280, innerHeight / 720)));
+  }
+
+  function paintSteps() {
+    slides.forEach(function (slide, i) {
+      var upto = i < here ? Infinity : (i === here ? step : 0);
+      [].forEach.call(slide.querySelectorAll('[data-step]'), function (el) {
+        el.classList.toggle('is-on', (Number(el.getAttribute('data-step')) || 1) <= upto);
+      });
+    });
+  }
+
+  function paintNotes() {
+    [].forEach.call(notes.querySelectorAll('[data-note-for]'), function (el) {
+      el.hidden = Number(el.getAttribute('data-note-for')) !== here + 1;
+    });
+  }
+
+  function show(n, atStep) {
+    here = Math.max(0, Math.min(slides.length - 1, n));
+    step = Math.max(0, Math.min(steps[here], atStep || 0));
+    slides.forEach(function (slide, i) { slide.classList.toggle('is-current', i === here); });
+    paintSteps();
+    paintNotes();
+    tip.hidden = true;
+    try { history.replaceState(null, '', location.search + '#' + (here + 1)); } catch (e) { /* file:// in some shells */ }
+  }
+
+  function next() {
+    if (step < steps[here]) show(here, step + 1);
+    else if (here < slides.length - 1) show(here + 1, 0);
+  }
+
+  function prev() {
+    if (step > 0) show(here, step - 1);
+    else if (here > 0) show(here - 1, steps[here - 1]);
+  }
+
+  function layoutOverview() {
+    var cols = Math.max(1, Math.ceil(Math.sqrt(slides.length * (innerWidth / innerHeight) * (720 / 1280))));
+    var gap = 18;
+    var tile = (innerWidth - gap * (cols + 1)) / cols;
+    var scale = tile / 1280;
+    slides.forEach(function (slide, i) {
+      var x = gap + (i % cols) * (tile + gap);
+      var y = gap + Math.floor(i / cols) * (720 * scale + gap);
+      slide.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+      slide.classList.toggle('is-focus', i === focus);
+    });
+    return cols;
+  }
+
+  function setOverview(on, jumpTo) {
+    overview = on;
+    stage.classList.toggle('is-overview', on);
+    if (on) { focus = here; layoutOverview(); return; }
+    slides.forEach(function (slide) { slide.style.transform = ''; slide.classList.remove('is-focus'); });
+    fit();
+    show(typeof jumpTo === 'number' ? jumpTo : here, typeof jumpTo === 'number' ? 0 : step);
+  }
+
+  function toggle(panel) { panel.hidden = !panel.hidden; }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (overview) {
+      var cols = layoutOverview();
+      if (k === 'ArrowRight') focus = Math.min(slides.length - 1, focus + 1);
+      else if (k === 'ArrowLeft') focus = Math.max(0, focus - 1);
+      else if (k === 'ArrowDown') focus = Math.min(slides.length - 1, focus + cols);
+      else if (k === 'ArrowUp') focus = Math.max(0, focus - cols);
+      else if (k === 'Enter' || k === ' ') return setOverview(false, focus), e.preventDefault();
+      else if (k === 'Escape' || k === 'o') return setOverview(false), e.preventDefault();
+      else return;
+      layoutOverview();
+      return e.preventDefault();
+    }
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === ' ' || k === 'PageDown') next();
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'Backspace' || k === 'PageUp') prev();
+    else if (k === 'Home') show(0, 0);
+    else if (k === 'End') show(slides.length - 1, 0);
+    else if (k === 'o') setOverview(true);
+    else if (k === 'n') toggle(notes);
+    else if (k === '?' || k === 'h') toggle(help);
+    else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+    else if (k === 'Escape') { notes.hidden = true; help.hidden = true; }
+    else return;
+    e.preventDefault();
+  });
+
+  // A click moves the deck like a clicker does: the left quarter goes back, the rest goes on.
+  // It also gives the page keyboard focus when it is shown inside a frame.
+  stage.addEventListener('click', function (e) {
+    if (overview) {
+      var slide = e.target.closest('.slide');
+      if (slide) setOverview(false, slides.indexOf(slide));
+      return;
+    }
+    if (String(getSelection())) return;
+    if (e.clientX < innerWidth / 4) prev(); else next();
+  });
+
+  // The tooltip follows the mouse over a data mark; a parked cursor disappears.
+  var idle;
+  document.addEventListener('mousemove', function (e) {
+    stage.classList.remove('is-idle');
+    clearTimeout(idle);
+    idle = setTimeout(function () { stage.classList.add('is-idle'); tip.hidden = true; }, 2500);
+    var mark = e.target.closest && e.target.closest('[data-tip]');
+    if (!mark || overview) { tip.hidden = true; return; }
+    tip.innerHTML = '';
+    tip.appendChild(document.createTextNode(mark.getAttribute('data-tip')));
+    var context = mark.getAttribute('data-tip-context');
+    if (context) { var small = document.createElement('small'); small.textContent = context; tip.appendChild(small); }
+    tip.hidden = false;
+    var box = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - box.width - 8, e.clientX + 14)) + 'px';
+    tip.style.top = Math.max(8, e.clientY - box.height - 14) + 'px';
+  });
+
+  addEventListener('resize', fit);
+  addEventListener('hashchange', function () { var n = parseInt(location.hash.slice(1), 10); if (n && n - 1 !== here) show(n - 1, 0); });
+  window.deck = { show: show, count: slides.length, steps: steps, at: function () { return here; } };
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1, 0);
+  // With every step revealed, the frozen stage shows each slide as its last beat.
+  if (stage.classList.contains('is-still')) [].forEach.call(document.querySelectorAll('[data-step]'), function (el) { el.classList.add('is-on'); });
+})();

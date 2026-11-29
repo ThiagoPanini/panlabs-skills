@@ -7,7 +7,8 @@
 //
 // The corpus is charts/source.html, beside this folder: the 40 specs of the #269
 // prototype, one declared chart per slide, named in data-spec -- 12 from the approved
-// slides (s*) and 28 stress cases (x-*). Any deck source can be measured: the smoke deck
+// slides (s*) and 28 stress cases (x-*) -- and a 41st, x-bars-suffix (#282), which pins
+// the glued suffix through data-expect-text. Any deck source can be measured: the smoke deck
 // carries the same chart on the dark, the orange and the white ground, and a figure that
 // already holds an <svg> is measured as it stands.
 //
@@ -26,7 +27,11 @@
 //     the orange or the white ground repaints the chart through its tokens;
 //   - every data mark that paints stands apart from the slide's ground: its colour, laid
 //     over the ground at its opacity, moves some channel by 40 or more of 255. A token the
-//     orange or the white ground forgot to redefine paints a mark the eye cannot see.
+//     orange or the white ground forgot to redefine paints a mark the eye cannot see;
+//   - no text is set under 12 px in the slide's own px -- its font size times the scale
+//     the svg is laid out at (#282). A small box drew its sub-labels at 11;
+//   - every text a figure names in data-expect-text ("125k", several split by |) is painted
+//     as a whole text of its chart: how the corpus pins the spelling of a value (#282).
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: how far the width charts.py estimates is from the
 // painted one when nothing leaves or touches, the look of each form (the photos and the
@@ -52,12 +57,18 @@ function measureCharts() {
   return [...slide.querySelectorAll('figure.chart > svg')].map((svg, k) => {
     const W = svg.viewBox.baseVal.width || svg.width.baseVal.value;
     const H = svg.viewBox.baseVal.height || svg.height.baseVal.value;
+    // One viewBox unit in the slide's own px: the svg as laid out, over the stage's scale.
+    const sr = slide.getBoundingClientRect();
+    const unit = (svg.getBoundingClientRect().width / W) / (sr.width / slide.offsetWidth);
     const texts = [...svg.querySelectorAll('text')].map((t) => {
       const b = t.getBBox();
       const fs = parseFloat(t.getAttribute('font-size')) || parseFloat(getComputedStyle(t).fontSize);
       const y = t.hasAttribute('y') ? parseFloat(t.getAttribute('y')) : b.y + 0.76 * fs;
-      return { s: t.textContent, x0: b.x, x1: b.x + b.width, y0: y - 0.76 * fs, y1: y + 0.22 * fs };
+      return { s: t.textContent, px: Math.round(fs * unit * 100) / 100, x0: b.x, x1: b.x + b.width, y0: y - 0.76 * fs, y1: y + 0.22 * fs };
     });
+    const small = texts.filter((t) => t.px < 12).map((t) => `"${t.s}" at ${t.px} px`);
+    const expected = (svg.parentElement.dataset.expectText || '').split('|').map((s) => s.trim()).filter(Boolean);
+    const missing = expected.filter((want) => !texts.some((t) => t.s.trim() === want));
     const span = (a, b) => `${Math.round(a * 10) / 10} to ${Math.round(b * 10) / 10}`;
     const outside = texts.filter((t) => t.x0 < -1 || t.x1 > W + 1 || t.y0 < -1 || t.y1 > H + 1)
       .map((t) => `"${t.s}" spans x ${span(t.x0, t.x1)}, y ${span(t.y0, t.y1)}`);
@@ -100,7 +111,7 @@ function measureCharts() {
     }
     return {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
-      W, H, texts: texts.length, outside, touching, literals: [...new Set(literals)], faint,
+      W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
       marks: marks.length,
       bare: marks.filter((m) => !m.getAttribute('data-tip').trim() || !(m.getAttribute('data-tip-context') || '').trim()).length,
     };
@@ -120,6 +131,16 @@ function judge(chart, n) {
     red(`${where}: the texts ${pair} touch`,
       'make charts.py move, shrink, clip or drop one of the two so they no longer touch -- its width estimate (ADVANCES) may be short of what the browser paints');
   }
+  for (const s of chart.small) {
+    ok = false;
+    red(`${where}: the text ${s}, under the 12 px floor`,
+      'keep every chart text at 12 px or more: give the chart a larger box, or raise that size\'s floor in charts.py (TYPE) and drop the secondary label it no longer fits');
+  }
+  for (const want of chart.missing) {
+    ok = false;
+    red(`${where}: no text reads "${want}", which data-expect-text asks for`,
+      'make charts.py spell the value as the declaration does -- the number, the suffix glued to it, then the unit');
+  }
   if (!chart.marks || chart.bare) {
     ok = false;
     red(`${where}: ${chart.marks ? `${chart.bare} of ${chart.marks} data mark(s) lack` : 'no data mark carries'} a value and a context line`,
@@ -135,7 +156,7 @@ function judge(chart, n) {
     red(`${where}: a literal colour, ${l}`,
       'write every colour in charts.py as var(--token): the orange and the white slides repaint a chart only through the tokens');
   }
-  if (ok) pass(`${where}: ${chart.texts} text(s) inside and apart, ${chart.marks} mark(s) with value and context, seen on the ground, colours by token`);
+  if (ok) pass(`${where}: ${chart.texts} text(s) inside, apart and 12 px or more, ${chart.marks} mark(s) with value and context, seen on the ground, colours by token`);
 }
 
 async function main() {

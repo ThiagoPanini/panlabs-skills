@@ -21,7 +21,10 @@
 #   * Colours only through the page's custom properties, inside `style`.
 #   * No <style>, no id: two charts can live in the same document.
 #   * Inter is inherited from the page; mono is `font-family:var(--mono)`.
-#   * Numbers are written in Brazilian Portuguese (1.234,5).
+#   * Numbers are written in Brazilian Portuguese (1.234,5); a declared suffix
+#     is glued to the number before the unit, so 125 with "k" is "125k" (#282).
+#   * Every size in TYPE floors at 12 px or more (#282); only crowding -- many
+#     labels in a narrow box -- still shrinks a label to 11.
 #   * Text never leaves the SVG box nor touches other text. There is no
 #     browser at draw time, so width is estimated from measured advances
 #     (see ADVANCES below) and collisions are solved here: a label is moved,
@@ -66,7 +69,7 @@ TYPE = {
     "value": (20, 13),    # a value at a mark, mono
     "tick": (15, 12),     # an axis tick, mono
     "cap": (14, 12),      # a column header, a reference caption, mono
-    "note": (13, 11),     # a sub-label, mono
+    "note": (13, 12),     # a sub-label, mono; floor 12, as every size here (#282)
     "small": (16, 12),    # a sub-label, Inter
     "hero": (72, 30),     # the one number the chart exists to deliver
 }
@@ -485,6 +488,7 @@ class Plan:
         self.W, self.H = canvas.w, canvas.h
         self.t = _clamp((min(self.W / 640.0, self.H / 330.0) - 0.6) / 0.4, 0.0, 1.0)
         self.unit = str(spec.get("unit") or "")
+        self.suffix = str(spec.get("suffix") or "")
         self.accent_on = spec.get("accent", True) is not False
         hl = spec.get("highlight")
         if hl is None or hl == "":
@@ -509,7 +513,7 @@ class Plan:
         d = self.decimals if self.decimals is not None else min(self._seen, 3)
         if decimals is not None:
             d = decimals
-        s = format_number(v, int(d))
+        s = format_number(v, int(d)) + self.suffix
         return with_unit(s, self.unit) if unit else s
 
     def fmt_ref(self, v, unit=True):
@@ -1820,6 +1824,7 @@ FIELDS = frozenset((
     "form", "width", "height", "highlight", "accent", "unit", "decimals", "about", "data",
     "reference", "references", "values", "series", "x", "ticks", "area", "highlight_point",
     "highlight_label", "groups", "axes", "from_zero", "columns", "total", "start", "sides",
+    "suffix",
 ))
 
 

@@ -71,11 +71,12 @@
 #                        this layer measures, ?still and deck.show(), so when both go red,
 #                        read this layer's red first.
 #
-#   5  THE CHART CORPUS  check-charts proves it measures (a corpus copy with one label
-#                        painted past its box must go red and say how the drawer keeps a
-#                        text inside), then the 40 specs of charts/source.html are drawn by
-#                        the assembler and measured in the browser -- no text out of its box,
-#                        none touching another, every mark with value and context, colours
+#   5  THE CHART CORPUS  check-charts proves it measures (corpus copies with one label
+#                        painted past its box, one set at 11 px and one value misspelt must
+#                        each go red and say how the drawer fixes it), then the 41 specs of
+#                        charts/source.html are drawn by the assembler and measured in the
+#                        browser -- no text out of its box, none touching another, none under
+#                        12 px, every mark with value and context, colours
 #                        by token -- and so is the smoke deck's chart on the dark, the orange
 #                        and the white ground. It stands on layer 2: the browser client and
 #                        the assembled single file are what it measures through.
@@ -223,9 +224,9 @@ end_layer 4
 echo
 echo "════ layer 5 · the chart corpus ════"
 step "check-charts proves it measures" node "$HERE/check-charts.proof.cjs"
-step "charts/ · the 40 specs" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source.html"
+step "charts/ · the 41 specs" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source.html"
 step "decks/smoke · the chart on three grounds" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/smoke/source.html"
-step "decks/gabarito · the eight declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/gabarito/source.html"
+step "decks/gabarito · the eleven declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/gabarito/source.html"
 step "decks/context-economy · the three declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 5
 

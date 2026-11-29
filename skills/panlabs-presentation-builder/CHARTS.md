@@ -28,11 +28,16 @@ Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --
 - `highlight`: o rótulo da categoria, ou o nome da série, que leva o acento. Tem de ser igual a um rótulo do dado. Uma lista destaca mais de um: o primeiro leva o acento, os outros ficam em branco, o resto em cinza.
 - `accent`: `false` quando o acento do slide já foi gasto fora do gráfico. O destaque passa a ser branco.
 - `unit`: a unidade, escrita uma vez. `"%"`, `"×"` e `"°"` colam no número, `"R$"` vem antes, o resto vem depois com espaço (`"kB"`, `"h"`).
+- `suffix`: o sufixo que cola no número, sem espaço, antes da unidade: `125` com `"suffix": "k"` sai «125k», e com `"unit": "R$"` sai «R$ 125k». O valor do dado continua escrito sem o sufixo.
 - `decimals`: casas decimais. Sem ele valem as do valor escrito com mais casas (`17.0` conta uma).
 - `about`: o que o gráfico mede, em poucas palavras. Não é desenhado: entra no `aria-label`, junto com o dado.
 - Uma linha de `data` é `["rótulo", valor]` ou `{"label": "rótulo", "value": valor}`. A forma longa é a que aceita `note` e `text`.
 
 Número sai em português (1.234,5). Não escreva `→ ← ≠ ≤ ≥` num rótulo: as fontes embutidas não têm esses sinais.
+
+Uma grafia de unidade por deck: o gráfico escreve o número como a prosa do deck o escreve. Se o texto diz «125k», o gráfico declara `"suffix": "k"`; se diz «125 mil», declara `"unit": "mil"`. Nunca as duas no mesmo deck.
+
+Nenhum tamanho do desenhador tem piso abaixo de 12 px: caixa pequena desce até ele e para. Só o aperto de muitas categorias numa caixa estreita ainda encolhe um rótulo a 11, e texto abaixo de 12 px é acusado; a saída é uma caixa maior, ou menos categorias.
 
 Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três.
 

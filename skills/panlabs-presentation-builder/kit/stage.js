@@ -136,18 +136,27 @@
     if (e.clientX < innerWidth / 4) prev(); else next();
   });
 
-  // The tooltip follows the mouse over a data mark; a parked cursor disappears.
+  // The tooltip follows the mouse over a chart mark (#281): the label, the value and one
+  // line of context the designer wrote on the mark, one line each. A pointer that cannot
+  // hover gets none. A parked cursor disappears, and .is-idle lets go of every highlight
+  // kit.css raises under the mouse.
   var idle;
+  var hovers = window.matchMedia ? matchMedia('(hover: hover)') : { matches: true };
   document.addEventListener('mousemove', function (e) {
     stage.classList.remove('is-idle');
     clearTimeout(idle);
     idle = setTimeout(function () { stage.classList.add('is-idle'); tip.hidden = true; }, 2500);
     var mark = e.target.closest && e.target.closest('[data-tip]');
-    if (!mark || overview) { tip.hidden = true; return; }
+    if (!mark || overview || !hovers.matches) { tip.hidden = true; return; }
     tip.innerHTML = '';
-    tip.appendChild(document.createTextNode(mark.getAttribute('data-tip')));
-    var context = mark.getAttribute('data-tip-context');
-    if (context) { var small = document.createElement('small'); small.textContent = context; tip.appendChild(small); }
+    [['data-tip-label', 'stage-tip-label'], ['data-tip', 'stage-tip-value'], ['data-tip-context', 'stage-tip-context']].forEach(function (line) {
+      var text = mark.getAttribute(line[0]);
+      if (!text) return;
+      var el = document.createElement('span');
+      el.className = line[1];
+      el.textContent = text;
+      tip.appendChild(el);
+    });
     tip.hidden = false;
     var box = tip.getBoundingClientRect();
     tip.style.left = Math.max(8, Math.min(innerWidth - box.width - 8, e.clientX + 14)) + 'px';

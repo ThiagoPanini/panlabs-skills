@@ -14,7 +14,7 @@ O kit é aberto: você escreve HTML comum e compõe a área de conteúdo como o 
 
 ## Tokens
 
-`--bg` fundo · `--ink` tinta · `--mute` texto de apoio, rótulo e eixo · `--data-2` segundo tom · `--accent` acento · `--on-accent` texto sobre o acento · `--rule`, `--rule-weak`, `--rule-strong` fios · `--surface` superfície de card · `--surface-up` um degrau acima (linha destacada, hover) · `--bar` marca de dado neutra · `--sans`, `--mono` fontes.
+`--bg` fundo · `--ink` tinta · `--mute` texto de apoio, rótulo e eixo · `--data-2` segundo tom · `--accent` acento · `--on-accent` texto sobre o acento · `--rule`, `--rule-weak`, `--rule-strong` fios · `--surface` superfície de card · `--surface-up` um degrau acima (linha destacada, hover) · `--bar` marca de dado neutra · `--accent-up`, `--bar-up` o acento e a marca um degrau acima (hover) · `--sans`, `--mono` fontes.
 
 ## Papéis de texto
 
@@ -42,7 +42,12 @@ O kit é aberto: você escreve HTML comum e compõe a área de conteúdo como o 
 </script></figure>
 ```
 
-## Passos e reação ao mouse
+## Passos
 
 - `data-step="1"`, `data-step="2"` num bloco fazem o slide se revelar aos poucos, a cada avanço. `data-step-in="acende"` mantém o bloco à vista, apagado, até a vez dele. É exceção: use só onde a história pede que a plateia veja uma coisa antes da outra.
-- Card, nó e linha sobem um degrau de superfície sob o mouse, sozinhos. Nenhum fato de que o argumento dependa mora no hover.
+
+## Reação ao mouse
+
+- **Quatro peças reagem, sozinhas:** card, nó de diagrama, linha de `.rows` e marca de gráfico. Sob o mouse a peça sobe um degrau: o bloco vai para `--surface-up`, o bloco de acento para `--accent-up` (`#F98F6C`), a marca para o tom de cima do que a pinta. A borda não muda e os vizinhos não se apagam. Não é decisão por slide: não escreva hover, nem regra que mexa nele.
+- **A tooltip do gráfico** mostra rótulo, valor e uma linha de contexto, presa à marca sob o mouse, e lê da marca `data-tip-label`, `data-tip` e `data-tip-context`. A linha de contexto só faz conta sobre o dado do próprio slide, como a razão para o total ou a diferença para a média; nunca traz fato novo.
+- **Nenhum fato de que o argumento depende mora no hover.** Quem apresenta com passador não tem mouse: num dispositivo sem ponteiro que paire nada reage, o cursor parado some depois de 2,5 s e leva o destaque junto, e com movimento reduzido no sistema o destaque troca sem transição.

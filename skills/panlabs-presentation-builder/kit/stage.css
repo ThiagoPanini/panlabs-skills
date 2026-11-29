@@ -1,6 +1,7 @@
 /* The stage (drawn in the #269 prototype, carried whole by #274): what turns a pile of 1280 × 720 sections into a deck
    on a screen of any size. A slide is never reflowed -- it is scaled whole, so what the
-   render check measures at 1280 × 720 is what every projector shows. */
+   render check measures at 1280 × 720 is what every projector shows. Printed (#277), it is
+   one slide per 1280 × 720 page. */
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .stage { position: fixed; inset: 0; background: #000; }
 .stage > .slide {
@@ -51,4 +52,21 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .stage > .slide.is-current > * { animation: none !important; }
   [data-step] { transition: none; }
+}
+
+/* Print and export (#277): every slide whole and unscaled, one per 1280 × 720 page, every
+   step revealed, and nothing of the stage around it -- whatever the deck showed when the
+   print was asked for. */
+@page { size: 1280px 720px; margin: 0; }
+@media print {
+  html, body { height: auto; overflow: visible; background: none; }
+  .stage { position: static; background: none; }
+  .stage > .slide, .stage.is-overview > .slide {
+    position: relative; left: auto; top: auto; margin: 0; transform: none !important; visibility: visible;
+    outline: none; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  .stage > .slide + .slide { break-before: page; }
+  .stage > .slide > * { animation: none !important; }
+  .stage [data-step] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .stage-notes, .stage-help, .stage-tip { display: none !important; }
 }

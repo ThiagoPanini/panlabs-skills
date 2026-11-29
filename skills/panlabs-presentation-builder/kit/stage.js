@@ -2,6 +2,8 @@
 // moves the deck by keyboard, reveals steps, opens the overview and the presenter notes,
 // and shows the chart tooltip. No dependency. Rewritten small from the old skill's runtime
 // (compiler/stage.html) -- same keys, same rule that a slide behind is shown whole.
+// Every command here is driven by script in the maintainer's suite since #277, which also
+// made the overview fit the window in both directions.
 (function () {
   var stage = document.querySelector('.stage');
   var slides = [].slice.call(stage.querySelectorAll(':scope > .slide'));
@@ -62,14 +64,21 @@
     else if (here > 0) show(here - 1, steps[here - 1]);
   }
 
+  // The overview shows every slide whole inside the window (#277): of every column count,
+  // the one whose tile is largest while the rows still fit the height, the grid centred.
   function layoutOverview() {
-    var cols = Math.max(1, Math.ceil(Math.sqrt(slides.length * (innerWidth / innerHeight) * (720 / 1280))));
-    var gap = 18;
-    var tile = (innerWidth - gap * (cols + 1)) / cols;
-    var scale = tile / 1280;
+    var gap = 18, best = null;
+    for (var c = 1; c <= slides.length; c++) {
+      var r = Math.ceil(slides.length / c);
+      var w = Math.min((innerWidth - gap * (c + 1)) / c, (innerHeight - gap * (r + 1)) / r * 1280 / 720);
+      if (!best || w > best.tile) best = { cols: c, rows: r, tile: w };
+    }
+    var cols = best.cols, tile = best.tile, scale = tile / 1280, high = 720 * scale;
+    var left = (innerWidth - cols * tile - gap * (cols - 1)) / 2;
+    var top = (innerHeight - best.rows * high - gap * (best.rows - 1)) / 2;
     slides.forEach(function (slide, i) {
-      var x = gap + (i % cols) * (tile + gap);
-      var y = gap + Math.floor(i / cols) * (720 * scale + gap);
+      var x = left + (i % cols) * (tile + gap);
+      var y = top + Math.floor(i / cols) * (high + gap);
       slide.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
       slide.classList.toggle('is-focus', i === focus);
     });

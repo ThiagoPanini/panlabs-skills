@@ -59,6 +59,18 @@
 #                        because the registry is append-only --, so check-extract.cjs may
 #                        also be run by itself, beside a suite that renders.
 #
+#   4  THE STAGE         check-stage proves it measures (a copy of the skill with one
+#                        behaviour switched off -- a key, the click, the notes, the
+#                        overview, the key list, full screen, ?still, the scale, print --
+#                        goes red on the step that drives it, naming the repair), then the
+#                        smoke deck's single file is driven by script: scale in 16:9 and
+#                        16:10 with no reflow, every key, the click, notes, overview, key
+#                        list, full screen, the still mode the render check photographs
+#                        through, and print one slide per page. Appended after the last
+#                        layer, as the registry asks; the render check leans on two things
+#                        this layer measures, ?still and deck.show(), so when both go red,
+#                        read this layer's red first.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -163,5 +175,11 @@ echo "════ layer 3 · the material reader ════"
 step "check-extract proves it measures" node "$HERE/check-extract.proof.cjs"
 step "material/" node "$HERE/check-extract.cjs" "$SKILL/extract.py"
 end_layer 3
+
+echo
+echo "════ layer 4 · the stage ════"
+step "check-stage proves it measures" node "$HERE/check-stage.proof.cjs"
+step "decks/smoke" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/smoke/source.html"
+end_layer 4
 
 printf '\n════ green -- every layer measured, nothing red\n'

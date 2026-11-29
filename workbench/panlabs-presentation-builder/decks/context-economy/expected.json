@@ -1,0 +1,9 @@
+{
+  "slides": 12,
+  "background": "#0A0A0A",
+  "backgrounds": { "12": "#F77C55" },
+  "icons": { "11": 3 },
+  "marks": {},
+  "charts": { "4": 1, "7": 1, "8": 1 },
+  "warnings": []
+}

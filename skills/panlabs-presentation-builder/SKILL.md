@@ -34,6 +34,7 @@ Um arquivo `source.html` por deck, numa pasta só dele: o nome do deck num `<tit
 - **Conteúdo.** HTML comum sobre o kit: tokens, casco, papéis de texto e peças estão em [kit/KIT.md](kit/KIT.md), junto com as regras do slide. Estilo inline vale para a geometria do que é único; cor e fonte vêm dos tokens.
 - **Ícone.** `<i data-icon="search" data-size="40"></i>`, com o nome do ícone no Lucide. O montador embute só os usados.
 - **Gráfico.** Nunca é digitado: um `<figure class="chart">` declara dado, forma e destaque num JSON, e o montador desenha o SVG. As nove formas, os campos e os limites estão em [CHARTS.md](CHARTS.md). Declaração que não dá para desenhar vira aviso e fica marcada no slide.
+- **Exemplos.** Os 46 slides do deck aprovado estão em `kit/examples/`, um por arquivo, agrupados por modelo no [índice](kit/examples/INDEX.md). Olhe a folha de contato do modelo antes de abrir a fonte dele; copie o casco e o arranjo, e troque o conteúdo.
 
 ## Montar
 
@@ -72,3 +73,4 @@ Nos casos `3` e `4` o deck sai declarado como **não revisto**, o que não é re
 - `kit/fonts/`: os subconjuntos da Inter e da Paper Mono, com [faces.json](kit/fonts/faces.json) e a licença [OFL](kit/fonts/OFL.txt).
 - `kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](kit/icons/LICENSE).
 - `charts.py`: o desenhador de gráficos que o montador chama, Python só com a biblioteca padrão, com o guia das nove formas em [CHARTS.md](CHARTS.md).
+- `kit/examples/`: os 46 slides aprovados, um por arquivo, com o [índice por modelo](kit/examples/INDEX.md) e as seis folhas de contato.

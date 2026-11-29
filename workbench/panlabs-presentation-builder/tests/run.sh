@@ -80,6 +80,18 @@
 #                        and the white ground. It stands on layer 2: the browser client and
 #                        the assembled single file are what it measures through.
 #
+#   6  THE REFERENCE     check-reference proves it measures (a token's colour swapped on
+#                        one slide of a copy must go red naming that slide, the share of
+#                        its area and the box; a ceiling with no reason, or one kept for a
+#                        slide that matches exactly, must go red), then the two decks the
+#                        owner approved on screen are photographed and compared slide by
+#                        slide with their approved captures, 24 of 255 per channel, each
+#                        slide held to the ceiling ceilings.json registers with its reason.
+#                        The gabarito has no tracked source: at the end of layer 1,
+#                        compose-gabarito joins the skill's kit/examples/ into a scratch
+#                        deck, and every later step measures that. It stands on layers 1
+#                        and 2: a deck that is not built clean has nothing to compare.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -156,6 +168,9 @@ echo "════ layer 1 · the single file ════"
 step "check-deck proves it measures" node "$HERE/check-deck.proof.cjs"
 step "decks/smoke" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/warnings" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/warnings/source.html"
+step "decks/gabarito · composed from the kit's examples" node "$HERE/compose-gabarito.cjs" "$OUTPUT_DIR/gabarito"
+step "decks/gabarito" node "$HERE/check-deck.cjs" "$OUTPUT_DIR/gabarito/source.html"
+step "decks/context-economy" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 1
 
 echo
@@ -177,6 +192,8 @@ for proof in "$HERE"/rulers/*.proof.cjs; do
 done
 step "decks/smoke" node "$HERE/check-render.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/source.html"
+step "decks/gabarito" node "$HERE/check-render.cjs" "$OUTPUT_DIR/gabarito/source.html"
+step "decks/context-economy" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 2
 
 echo
@@ -196,6 +213,15 @@ echo "════ layer 5 · the chart corpus ════"
 step "check-charts proves it measures" node "$HERE/check-charts.proof.cjs"
 step "charts/ · the 40 specs" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source.html"
 step "decks/smoke · the chart on three grounds" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/smoke/source.html"
+step "decks/gabarito · the eight declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/gabarito/source.html"
+step "decks/context-economy · the three declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 5
+
+echo
+echo "════ layer 6 · the reference ════"
+step "check-reference proves it measures" node "$HERE/check-reference.proof.cjs"
+step "decks/gabarito" node "$HERE/check-reference.cjs" "$OUTPUT_DIR/gabarito/source.html" "$WORKBENCH/decks/gabarito/approved"
+step "decks/context-economy" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy/source.html"
+end_layer 6
 
 printf '\n════ green -- every layer measured, nothing red\n'

@@ -1,6 +1,6 @@
 # Narrativa e escrita
 
-Leia este arquivo depois de escrever a mensagem central e antes do primeiro título. As seções seguem a ordem em que o deck se decide, e a última é a lista que a releitura confere antes da entrega. Os slides citados por número são do gabarito, o deck de 46 slides aprovado que apresenta esta skill.
+Leia este arquivo depois de escrever a mensagem central e antes do primeiro título. As seções seguem a ordem em que o deck se decide, e a última é a lista que a releitura confere antes da entrega. Os slides citados por número são do gabarito, o deck de 46 slides aprovado que apresenta esta skill; cada um está em `kit/examples/`, com o número no começo do nome do arquivo, e o [índice](kit/examples/INDEX.md) os agrupa por modelo.
 
 ## 1. A mensagem central
 

@@ -35,7 +35,6 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const zlib = require('zlib');
 
 const SKILL = path.resolve(__dirname, '..', '..', '..', 'skills', 'panlabs-presentation-builder');
 const ASSEMBLE = path.join(SKILL, 'assemble.py');
@@ -55,46 +54,7 @@ function run(command, args) {
 }
 const tail = (text) => text.trim().split('\n').slice(-3).join(' | ');
 
-// A PNG reader small enough to keep the suite free of npm: 8-bit RGB or RGBA, the five
-// scanline filters, nothing else -- which is all Page.captureScreenshot ever writes.
-function readPng(file) {
-  const buf = fs.readFileSync(file);
-  let pos = 8; let width = 0; let height = 0; let depth = 0; let colorType = 0;
-  const idat = [];
-  while (pos < buf.length) {
-    const length = buf.readUInt32BE(pos);
-    const type = buf.toString('ascii', pos + 4, pos + 8);
-    const data = buf.subarray(pos + 8, pos + 8 + length);
-    if (type === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); depth = data[8]; colorType = data[9]; }
-    else if (type === 'IDAT') idat.push(data);
-    else if (type === 'IEND') break;
-    pos += 12 + length;
-  }
-  const channels = { 2: 3, 6: 4 }[colorType];
-  if (depth !== 8 || !channels) return { width, height, pixel: null };
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  const px = Buffer.alloc(stride * height);
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= channels ? px[y * stride + x - channels] : 0;
-      const b = y > 0 ? px[(y - 1) * stride + x] : 0;
-      const c = x >= channels && y > 0 ? px[(y - 1) * stride + x - channels] : 0;
-      let v = line[x];
-      if (filter === 1) v += a;
-      else if (filter === 2) v += b;
-      else if (filter === 3) v += (a + b) >> 1;
-      else if (filter === 4) {
-        const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      px[y * stride + x] = v & 0xff;
-    }
-  }
-  return { width, height, pixel: (x, y) => { const i = y * stride + x * channels; return [px[i], px[i + 1], px[i + 2]]; } };
-}
+const { readPng } = require('./png.cjs');
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const far = (p, q, t) => Math.max(...p.map((v, i) => Math.abs(v - q[i]))) > t;

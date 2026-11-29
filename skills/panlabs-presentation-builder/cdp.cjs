@@ -63,6 +63,14 @@ function shortTmp() {
   throw new Error(`TMPDIR is ${inherited.length} characters long and /tmp is not writable: Chrome cannot make its socket under a path that long -- run with TMPDIR pointing at a short writable folder`);
 }
 
+// Chromium's headless shell keeps its own font defaults (#280): whole-pixel glyph advances,
+// which is how the approved reference captures of the maintainer's suite were taken. These
+// two flags would turn the shell to sub-pixel glyph positions, and every line of text would
+// drift from those captures; the full browser keeps them as it always had them.
+function fontFlags(bin) {
+  return path.basename(bin) === 'chrome-headless-shell' ? [] : ['--disable-lcd-text', '--font-render-hinting=none'];
+}
+
 // `flags` are more of Chrome's own command-line switches. What the protocol cannot change
 // after launch goes there -- a headless Chrome has no pointer that hovers, and its media
 // emulation ignores hover, so a mouse is given with --blink-settings (#281).
@@ -74,8 +82,7 @@ async function launch({ width = 1600, height = 900, flags = [] } = {}) {
   const proc = spawn(bin, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
     '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
-    '--force-device-scale-factor=1', '--disable-lcd-text',
-    '--font-render-hinting=none', ...flags,
+    '--force-device-scale-factor=1', ...fontFlags(bin), ...flags,
     `--window-size=${width},${height}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TMPDIR: base } });
   // Read stderr as it comes: an unread pipe fills, and Chrome blocks writing to it.

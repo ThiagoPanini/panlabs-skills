@@ -46,19 +46,28 @@ O arquivo sai ao lado da fonte e carrega tudo de que precisa: as duas fontes, o 
 
 O montador não recusa marcação. O que ele não consegue fazer, como um ícone de nome desconhecido ou um gráfico declarado, sai como `warning:` no terminal e fica à vista no slide como uma caixa tracejada, e a montagem termina normalmente. Leia os avisos antes de entregar.
 
-## Fotografar
+## Checar o render
 
 ```bash
-node photograph.cjs <pasta>/deck.html                 # grava <pasta>/photos/01.png, 02.png, …
-node photograph.cjs <pasta>/deck.html <saída>
+node check.cjs <pasta>/deck.html                 # grava em <pasta>/photos/ as fotos, as folhas de contato e o check.json
+node check.cjs <pasta>/deck.html <saída>
 ```
 
-O fotógrafo abre o deck no Chrome ou Chromium da máquina, em 1280 × 720, no modo parado do palco (sem movimento de entrada e com todos os passos revelados), e grava um PNG por slide e um `photos.json` com o que viu. Olhe as fotos antes de entregar o deck: elas são o que a plateia vai ver. Ele procura o navegador em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, ele para e diz como instalar um. Precisa de Node 22 ou mais novo, sem dependência npm.
+A checagem abre o deck no Chrome ou Chromium da máquina, em 1280 × 720, no modo parado do palco (sem movimento de entrada e com todos os passos revelados). Ela grava um PNG por slide e monta as folhas de contato, nove slides numerados por folha. Depois passa sobre o que o navegador pintou cada régua da pasta `rulers/`. Ela nunca edita o deck. O veredito tem duas saídas: a **reprovação** impede que o slide seja entregue como pronto, e o **indício** só aponta o slide e o lugar para a auto-revisão julgar. O terminal e o `check.json` trazem as entradas por slide, cada uma com a régua, o lugar e a medida, e o conserto de cada régua. Olhe as folhas de contato antes de entregar o deck: elas são o que a plateia vai ver.
+
+O código de saída é o veredito:
+
+- `0`: nenhuma reprovação, com ou sem indício.
+- `1`: houve reprovação.
+- `3`: não há navegador na máquina.
+- `4`: a própria checagem quebrou.
+
+Nos casos `3` e `4` o deck sai declarado como **não revisto**, o que não é reprovação. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer. Sem nenhum, a checagem diz onde procurou e como instalar um. Precisa de Node 22 ou mais novo, sem dependência npm.
 
 ## O que vem dentro
 
 - `assemble.py`: o montador, Python só com a biblioteca padrão.
-- `photograph.cjs` e `cdp.cjs`: o fotógrafo e o cliente de navegador que ele usa.
+- `check.cjs` e `cdp.cjs`: a checagem de render e o cliente de navegador que ela usa. As réguas ficam em `rulers/`, uma por arquivo, e a checagem as acha listando a pasta.
 - `kit/kit.css`, `kit/stage.css` e `kit/stage.js`: o kit e o palco que vão dentro de cada deck.
 - `kit/fonts/`: os subconjuntos da Inter e da Paper Mono, com [faces.json](kit/fonts/faces.json) e a licença [OFL](kit/fonts/OFL.txt).
 - `kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](kit/icons/LICENSE).

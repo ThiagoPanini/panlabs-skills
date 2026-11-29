@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+// The render check (#275, grown from #274's photographer): opens an assembled deck in
+// the machine's Chrome or Chromium at 1280 x 720, photographs every slide, lets every
+// ruler measure, lays the photos out on contact sheets, and returns a verdict.
+//
+//   node check.cjs <deck>/deck.html [<out-dir>]    default <deck>/photos/
+//
+// TWO OUTPUTS. A FAILURE keeps its slide from being handed over as ready. A HINT only
+// points at a slide and a place, and the self-review judges it. A hint never moves the
+// exit code:
+//   0  no failure, hints or not
+//   1  at least one failure
+//   2  usage: no deck at that path
+//   3  NOT REVIEWED: no Chrome or Chromium on this machine. It is not a failure -- the
+//      deck goes out declared as not reviewed, and the message says what was missing
+//   4  NOT REVIEWED: the check itself broke (Chrome died, a ruler threw)
+//
+// THE CHECK NEVER EDITS THE DECK. It reads deck.html and writes only into <out-dir>:
+// NN.png per slide, sheet-N.png contact sheets (nine slides each, numbered, the label
+// red on a slide with a failure and amber on one with a hint), and check.json -- per
+// slide its failures and its hints, every entry naming the ruler, the slide, the place
+// and the measure, plus `document` for what belongs to no single slide.
+//
+// A RULER IS ONE FILE in the rulers folder beside this one, found by listing that
+// folder: adding a ruler adds a file and touches nothing shared. A ruler exports
+//   output   'failure' or 'hint' -- the one list it speaks in
+//   repair   one imperative line, printed under its entries: how to fix what it found
+//   inSlide  optional, a plain function the check runs IN THE PAGE once per slide as
+//            inSlide(slideElement, n), after the slide settles; it returns JSON
+//   judge    (seen) => [{ slide, place, measure }], with seen =
+//            { count, slides: [{ n, measured }], requests: [{ url, slide }],
+//              errors: [{ text, place, slide }] }
+//            `measured` is what this ruler's inSlide returned on that slide. `slide` on
+//            a request or an error is the slide on screen when it happened -- for an
+//            error thrown while the deck loads, the slide whose <section> holds the
+//            line that threw -- and null when no slide owns it; an entry with slide null
+//            belongs to the deck as a whole.
+//
+// The deck opens with ?still, the stage's frozen mode: no entrance motion and every step
+// revealed, so each photo is the slide's final state. Every request outside data: is
+// recorded, and every one that would leave the machine is blocked first: measuring a
+// deck never touches the network.
+const fs = require('fs');
+const path = require('path');
+const { launch, findChrome } = require('./cdp.cjs');
+
+const WIDTH = 1280;
+const HEIGHT = 720;
+const RULERS = path.join(__dirname, 'rulers');
+const BLOCKED = ['http://*', 'https://*', 'ws://*', 'wss://*', 'ftp://*'];
+const SHEET = { per: 9, cols: 3, tileW: 640, tileH: 360, gap: 12 };
+
+class NotReviewed extends Error {}
+
+function loadRulers() {
+  const names = fs.existsSync(RULERS) ? fs.readdirSync(RULERS).filter((f) => f.endsWith('.cjs')).sort() : [];
+  return names.map((file) => {
+    const name = path.basename(file, '.cjs');
+    const ruler = require(path.join(RULERS, file));
+    if (!['failure', 'hint'].includes(ruler.output) || typeof ruler.judge !== 'function' || typeof ruler.repair !== 'string') {
+      throw new NotReviewed(`the ruler ${name} must export output ('failure' or 'hint'), repair (one line) and judge(seen)`);
+    }
+    return { name, ...ruler };
+  });
+}
+
+// A ruler's inSlide, as an expression the page can call. Method shorthand
+// (`inSlide(slide) {}`) is not an expression, so it gets the `function` keyword.
+function pageCall(fn, n) {
+  const src = fn.toString();
+  const expr = /^(async\s+)?(function\b|\(|[\w$]+\s*=>)/.test(src) ? src : `function ${src}`;
+  return `() => (${expr})(document.querySelector('.stage > .slide.is-current'), ${n})`;
+}
+
+// Runs in the page: what the current slide laid out, in viewport pixels.
+function measureSlide() {
+  const slide = document.querySelector('.stage > .slide.is-current');
+  const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+  return {
+    icons: [...slide.querySelectorAll('svg.icon')].map(box),
+    warnings: [...slide.querySelectorAll('.assembly-warning')].map(box),
+  };
+}
+
+// Runs in a blank page: one contact sheet, drawn on a canvas, returned as base64 PNG.
+function drawSheet(tiles, { cols, tileW, tileH, gap }) {
+  return (async () => {
+    const rows = Math.ceil(tiles.length / cols);
+    const canvas = document.createElement('canvas');
+    canvas.width = gap + cols * (tileW + gap);
+    canvas.height = gap + rows * (tileH + gap);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#3a3a3a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < tiles.length; i++) {
+      const img = new Image();
+      img.src = `data:image/png;base64,${tiles[i].b64}`;
+      await img.decode();
+      const x = gap + (i % cols) * (tileW + gap);
+      const y = gap + Math.floor(i / cols) * (tileH + gap);
+      ctx.drawImage(img, x, y, tileW, tileH);
+      ctx.font = '16px monospace';
+      const w = ctx.measureText(tiles[i].label).width + 12;
+      ctx.fillStyle = tiles[i].tone;
+      ctx.fillRect(x, y + tileH - 24, w, 24);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(tiles[i].label, x + 6, y + tileH - 7);
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  })();
+}
+
+// A script that throws while the deck loads runs from somewhere in the file: the slide
+// whose <section> holds that line is the one the error belongs to. Lines are 0-based, as
+// the protocol reports them.
+function slideOfLine(deck, count) {
+  const text = fs.readFileSync(deck, 'utf8');
+  const lineAt = (index) => text.slice(0, index).split('\n').length - 1;
+  const spans = [...text.matchAll(/<section class="slide\b[^>]*>[\s\S]*?<\/section>/g)]
+    .map((m) => [lineAt(m.index), lineAt(m.index + m[0].length)]);
+  if (spans.length !== count) return () => null;
+  return (line) => {
+    const i = spans.findIndex(([from, to]) => line >= from && line <= to);
+    return i < 0 ? null : i + 1;
+  };
+}
+
+function where(url, line, col) {
+  if (!url) return 'the console';
+  const name = url.startsWith('file:') ? path.basename(url.split(/[?#]/)[0]) : url.slice(0, 80);
+  return line === undefined ? name : `${name}:${line + 1}:${(col || 0) + 1}`;
+}
+
+async function check(deckPath, outDir) {
+  const deck = path.resolve(deckPath);
+  const page = `file://${deck}`;
+  const rulers = loadRulers();
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const old of fs.readdirSync(outDir)) {
+    if (/^\d+\.png$/.test(old) || /^sheet-\d+\.png$/.test(old) || old === 'check.json') fs.rmSync(path.join(outDir, old));
+  }
+
+  const browser = await launch({ width: WIDTH, height: HEIGHT });
+  const requests = [];
+  const errors = [];
+  let watching = true;
+  let current = null;
+  try {
+    browser.onAny(({ method, params }) => {
+      if (!watching) return;
+      if (method === 'Network.requestWillBeSent') {
+        const { url } = params.request;
+        if (!url.startsWith('data:') && url.split(/[?#]/)[0] !== page) requests.push({ url, slide: current });
+      } else if (method === 'Runtime.exceptionThrown') {
+        const d = params.exceptionDetails;
+        const text = ((d.exception && d.exception.description) || d.text || 'uncaught exception').split('\n')[0];
+        const inDeck = d.url && d.url.split(/[?#]/)[0] === page;
+        errors.push({ text, place: where(d.url, d.lineNumber, d.columnNumber), slide: current, line: inDeck ? d.lineNumber : undefined });
+      } else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'assert')) {
+        const text = params.args.map((a) => (a.value !== undefined ? String(a.value) : a.description || a.type)).join(' ');
+        const frame = params.stackTrace && params.stackTrace.callFrames[0];
+        const inDeck = frame && frame.url.split(/[?#]/)[0] === page;
+        errors.push({ text: `console.${params.type}: ${text}`, place: frame ? where(frame.url, frame.lineNumber, frame.columnNumber) : 'the console', slide: current, line: inDeck ? frame.lineNumber : undefined });
+      } else if (method === 'Log.entryAdded' && params.entry.level === 'error') {
+        const { entry } = params;
+        // The requests this check blocked are its own doing; the remote-request ruler
+        // reports the request itself.
+        if (/ERR_BLOCKED_BY_CLIENT/.test(entry.text)) return;
+        errors.push({ text: entry.text, place: where(entry.url, entry.lineNumber), slide: current });
+      }
+    });
+    await browser.send('Network.enable');
+    await browser.send('Network.setBlockedURLs', { urls: BLOCKED });
+    await browser.send('Log.enable');
+    await browser.goto(`${page}?still#1`);
+
+    const count = await browser.evaluate("() => window.deck ? window.deck.count : document.querySelectorAll('.stage > .slide').length");
+    const slides = [];
+    const measured = Object.fromEntries(rulers.map((r) => [r.name, []]));
+    for (let i = 0; i < count; i++) {
+      const n = i + 1;
+      current = n;
+      await browser.evaluate(`() => new Promise((done) => { if (window.deck) window.deck.show(${i}, 0); requestAnimationFrame(() => requestAnimationFrame(done)); })`);
+      for (const r of rulers) {
+        if (typeof r.inSlide !== 'function') continue;
+        try {
+          measured[r.name].push({ n, measured: await browser.evaluate(pageCall(r.inSlide, n)) });
+        } catch (error) {
+          throw new NotReviewed(`the ruler ${r.name} broke measuring slide ${n}: ${error.message}`);
+        }
+      }
+      const boxes = await browser.evaluate(measureSlide.toString());
+      const png = `${String(n).padStart(2, '0')}.png`;
+      fs.writeFileSync(path.join(outDir, png), Buffer.from(await browser.shot(), 'base64'));
+      slides.push({ n, png, failures: [], hints: [], ...boxes });
+    }
+    const fonts = await browser.evaluate("() => [...document.fonts].map((f) => ({ family: f.family.replace(/[\"']/g, ''), weight: f.weight, status: f.status }))");
+    watching = false;
+    const lineToSlide = slideOfLine(deck, count);
+    for (const e of errors) {
+      if (e.slide === null && e.line !== undefined) e.slide = lineToSlide(e.line);
+      delete e.line;
+    }
+
+    const document = { failures: [], hints: [] };
+    for (const r of rulers) {
+      const seen = { count, slides: measured[r.name].length ? measured[r.name] : slides.map(({ n }) => ({ n, measured: null })), requests, errors };
+      let found;
+      try {
+        found = r.judge(seen) || [];
+      } catch (error) {
+        throw new NotReviewed(`the ruler ${r.name} broke judging: ${error.message}`);
+      }
+      const list = r.output === 'failure' ? 'failures' : 'hints';
+      for (const e of found) {
+        const slide = Number.isInteger(e.slide) && e.slide >= 1 && e.slide <= count ? e.slide : null;
+        const entry = { ruler: r.name, slide, place: String(e.place || 'the slide'), measure: e.measure };
+        (slide ? slides[slide - 1] : document)[list].push(entry);
+      }
+    }
+
+    const sheets = [];
+    await browser.goto('about:blank');
+    for (let start = 0; start < count; start += SHEET.per) {
+      const tiles = slides.slice(start, start + SHEET.per).map((s) => ({
+        b64: fs.readFileSync(path.join(outDir, s.png)).toString('base64'),
+        label: `${s.n}${s.failures.length ? ` · ${s.failures.length} failure(s)` : ''}${s.hints.length ? ` · ${s.hints.length} hint(s)` : ''}`,
+        tone: s.failures.length ? '#b3261e' : s.hints.length ? '#9a6700' : '#000',
+      }));
+      const name = `sheet-${sheets.length + 1}.png`;
+      const b64 = await browser.evaluate(`() => (${drawSheet.toString()})(${JSON.stringify(tiles)}, ${JSON.stringify(SHEET)})`);
+      fs.writeFileSync(path.join(outDir, name), Buffer.from(b64, 'base64'));
+      sheets.push(name);
+    }
+
+    const all = (list) => [...document[list], ...slides.flatMap((s) => s[list])];
+    const result = {
+      deck, width: WIDTH, height: HEIGHT, count,
+      verdict: { failures: all('failures').length, hints: all('hints').length },
+      rulers: rulers.map((r) => ({ name: r.name, output: r.output, repair: r.repair })),
+      document, slides, sheets, requests, errors, fonts,
+    };
+    fs.writeFileSync(path.join(outDir, 'check.json'), `${JSON.stringify(result, null, 2)}\n`);
+    return result;
+  } finally {
+    await browser.close();
+  }
+}
+
+function report(result, outDir) {
+  console.log(`${outDir}: ${result.count} slides photographed at ${WIDTH} x ${HEIGHT}, ${result.sheets.length} contact sheet(s), ${result.rulers.length} ruler(s)`);
+  for (const list of ['failures', 'hints']) {
+    const entries = [...result.document[list], ...result.slides.flatMap((s) => s[list])];
+    for (const r of result.rulers) {
+      const mine = entries.filter((e) => e.ruler === r.name);
+      if (!mine.length) continue;
+      for (const e of mine) console.log(`${list === 'failures' ? 'failure' : 'hint'} · ${e.ruler} · ${e.slide ? `slide ${e.slide}` : 'the deck'} · ${e.place} · ${e.measure}`);
+      console.log(`  → ${r.repair}`);
+    }
+  }
+  const { failures, hints } = result.verdict;
+  console.log(failures
+    ? `verdict: ${failures} failure(s), ${hints} hint(s) -- a slide with a failure is not ready to hand over; check.json lists each by slide`
+    : `verdict: no failure, ${hints} hint(s) -- look at the contact sheets before handing the deck over`);
+}
+
+async function main() {
+  const [deckPath, outArg] = process.argv.slice(2);
+  if (!deckPath || !fs.existsSync(deckPath)) {
+    console.error('usage: node check.cjs <deck>/deck.html [<out-dir>] -- name an assembled deck that exists');
+    process.exit(2);
+  }
+  if (!findChrome()) {
+    console.error('not reviewed: no Chrome or Chromium on this machine. Looked at CHROME_BIN '
+      + `(${process.env.CHROME_BIN ? `${process.env.CHROME_BIN}, not an executable` : 'unset'}), at google-chrome, chromium and chrome on the PATH, `
+      + 'and in the Playwright and Puppeteer caches under ~/.cache. Install one (npx playwright install chromium) or point CHROME_BIN at its binary; '
+      + 'until then the deck goes out declared as not reviewed');
+    process.exit(3);
+  }
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(signal === 'SIGINT' ? 130 : 143));
+  const outDir = path.resolve(outArg || path.join(path.dirname(deckPath), 'photos'));
+  const result = await check(deckPath, outDir);
+  report(result, outDir);
+  process.exit(result.verdict.failures ? 1 : 0);
+}
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(`not reviewed: the check could not run -- ${error.message}`);
+    process.exit(error.code === 'NO_CHROME' ? 3 : 4);
+  });
+}
+
+module.exports = { check };

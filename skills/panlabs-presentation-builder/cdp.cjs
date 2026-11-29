@@ -1,4 +1,4 @@
-// The browser client the photographer drives (#274): a minimal Chrome DevTools
+// The browser client the render check drives (#274, #275): a minimal Chrome DevTools
 // Protocol client with zero npm dependencies. Node >= 22 ships a global
 // WebSocket and a global fetch, so the only thing it needs is a Chrome or
 // Chromium binary on the machine, never a node_modules tree.
@@ -51,17 +51,36 @@ function findChrome() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Chrome puts its singleton socket under TMPDIR, and a Unix socket path holds at most
+// 107 bytes: under a long TMPDIR -- a session's scratch folder is 120 characters --
+// Chrome never opens its debugging port (#275). The profile and Chrome's TMPDIR go under
+// a short base instead: the inherited one when it is short, else /tmp.
+const SHORT_TMP = 48;
+function shortTmp() {
+  const inherited = os.tmpdir();
+  if (inherited.length <= SHORT_TMP) return inherited;
+  try { fs.accessSync('/tmp', fs.constants.W_OK); return '/tmp'; } catch (_) { /* no /tmp */ }
+  throw new Error(`TMPDIR is ${inherited.length} characters long and /tmp is not writable: Chrome cannot make its socket under a path that long -- run with TMPDIR pointing at a short writable folder`);
+}
+
 async function launch({ width = 1600, height = 900 } = {}) {
   const bin = findChrome();
   if (!bin) throw Object.assign(new Error('no-chrome'), { code: 'NO_CHROME' });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panlabs-presentation-builder-'));
+  const base = shortTmp();
+  const dir = fs.mkdtempSync(path.join(base, 'panlabs-presentation-builder-'));
   const proc = spawn(bin, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
     '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
     '--force-device-scale-factor=1', '--disable-lcd-text',
     '--font-render-hinting=none',
     `--window-size=${width},${height}`, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TMPDIR: base } });
+  // Read stderr as it comes: an unread pipe fills, and Chrome blocks writing to it.
+  let stderr = '';
+  proc.stderr.on('data', (chunk) => { stderr = `${stderr}${chunk}`.slice(-2000); });
+  // A Chrome outliving its caller keeps rendering beside the next one; reap it on exit.
+  const reap = () => { try { proc.kill('SIGKILL'); } catch (_) { /* already gone */ } };
+  process.once('exit', reap);
 
   let port = null;
   const portFile = path.join(dir, 'DevToolsActivePort');
@@ -72,7 +91,11 @@ async function launch({ width = 1600, height = 900 } = {}) {
       if (line && line.trim()) port = Number(line.trim());
     }
   }
-  if (!port) { proc.kill('SIGKILL'); throw new Error('chrome did not open a debugging port'); }
+  if (!port) {
+    reap();
+    const said = stderr.trim().split('\n').filter((l) => /error|fatal/i.test(l)).slice(-2).join(' | ');
+    throw new Error(`chrome (${bin}) did not open a debugging port within 10 s${said ? `: ${said}` : ''}`);
+  }
 
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const target = list.find((t) => t.type === 'page');
@@ -125,7 +148,11 @@ async function launch({ width = 1600, height = 900 } = {}) {
     async goto(fileUrl) {
       const loaded = once('Page.loadEventFired');
       await send('Page.navigate', { url: fileUrl });
-      await Promise.race([loaded, sleep(15000)]);
+      // The timer is cleared once the load fires: left armed, it held every caller's
+      // process alive 15 s past its last line (#275).
+      let timer;
+      await Promise.race([loaded, new Promise((r) => { timer = setTimeout(r, 15000); })]);
+      clearTimeout(timer);
       // Measuring before the embedded font decodes measures the fallback
       // face on a page nobody will ever see rendered that way (#99).
       await send('Runtime.evaluate', { expression: 'document.fonts.ready', awaitPromise: true });
@@ -163,7 +190,8 @@ async function launch({ width = 1600, height = 900 } = {}) {
     },
     async close() {
       try { ws.close(); } catch (_) { /* already closed */ }
-      proc.kill('SIGKILL');
+      reap();
+      process.removeListener('exit', reap);
       await sleep(80);
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ }
     },

@@ -1,0 +1,54 @@
+{
+  "ata.docx": {
+    "first": "Ata da retrospectiva de outubro",
+    "last": "Próxima revisão em 12 de novembro.",
+    "contains": [
+      "A fila de deploy parou na terça-feira por 3 horas, e ninguém tinha a manhã livre.",
+      "Decisão: dois revisores por pull request.",
+      "Equipe | Antes | Depois",
+      "Cartografia | 9 | 3",
+      "Correnteza | 14 | 5"
+    ]
+  },
+  "fila.xlsx": {
+    "first": "## Espera",
+    "last": "A meta de dezembro é 2 dias de espera.",
+    "contains": [
+      "## Notas",
+      "Equipe | Mês | Antes | Depois | Ganho",
+      "Cartografia | 2026-10-01 | 9 | 3 | 6",
+      "Correnteza | 2026-10-01 | 14 | 5 | 9",
+      "Farol | 2026-10-01 | 12.5 | 4.25 | 8.25",
+      "Total |  | 35.5 | 12.25"
+    ]
+  },
+  "folheto.pdf": {
+    "first": "O folheto da campanha de novembro",
+    "last": "[page 2 of 2 has no text: it is an image, and this reader does not read images]",
+    "contains": [
+      "O custo por atendimento caiu 38%, de R$ 42,10 para R$ 26,10.",
+      "A segunda página traz o gráfico das quatro regiões."
+    ]
+  },
+  "escaneado.pdf": {
+    "exit": 3,
+    "says": "has no text layer"
+  },
+  "reuniao.vtt": {
+    "first": "Ana Souza: Bom dia. Vamos começar pela fila de deploy.",
+    "last": "Bruno Lima: E a meta de dezembro é chegar a 2 dias.",
+    "contains": [
+      "Em outubro a espera média caiu de 14 para 5 dias."
+    ],
+    "absent": ["3f1c9a2e", "-->", "00:00", "WEBVTT", "NOTE", "<v"]
+  },
+  "aula.srt": {
+    "first": "Nesta aula vamos medir a fila",
+    "last": "O segundo é o custo por atendimento.",
+    "contains": [
+      "de ponta a ponta.",
+      "O primeiro número é a espera: 38% menor."
+    ],
+    "absent": ["-->", "00:00", "<i>"]
+  }
+}

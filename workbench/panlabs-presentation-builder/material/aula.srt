@@ -1,0 +1,12 @@
+1
+00:00:00,500 --> 00:00:03,000
+Nesta aula vamos medir a fila
+de ponta a ponta.
+
+2
+00:00:03,500 --> 00:00:06,000
+O primeiro número é a espera: 38% menor.
+
+3
+00:00:06,200 --> 00:00:08,900
+<i>O segundo é o custo por atendimento.</i>

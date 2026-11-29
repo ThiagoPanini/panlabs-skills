@@ -7,10 +7,12 @@ paths:
 
 Esta suíte é a **checagem de invocação da skill, rodada por quem a mantém**: nenhum servidor a roda, e `.github/workflows/skills.yml` não sabe que ela existe. Ela aponta **para dentro** de `skills/<skill>/`, nunca o inverso — instalar a skill não instala o workbench.
 
-## O andaime já existe — clone dele
+## A forma do andaime
+
+Nenhum `workbench/` está vivo hoje: o da `panlabs-aws-diagrams` saiu no #235, e o da `panlabs-presentation-builder` antiga no #273, junto com a skill que testava. A suíte que nascer aqui escreve o andaime de novo, nesta forma, sem copiar de árvore aposentada.
 
 - **A ordem das camadas é carga.** O cabeçalho de `run.sh` declara cada camada e por que uma falha invalida as seguintes. Um `passo` novo entra no **fim** da camada a que pertence — registro append-only, nunca no meio.
-- **Toda régua nasce com a prova ao lado, e cada suíte tem a sua forma.** Na `panlabs-presentation-builder`, `check-<x>.py` mede e `check-<x>.proof.py` planta o defeito; as quatro asserções — plantado, vermelho, mensagem que nomeia o conserto, verde contra o corpus real — estão escritas uma vez em `proof_driver.py` e `proof_driver.cjs`: importe, não copie. Na `panlabs-aws-diagrams`, cada `check-<x>.cjs` planta o próprio defeito dentro de si, e o cabeçalho dele diz o que mede e o que deliberadamente não mede.
+- **Toda régua nasce com a prova ao lado.** `check-<x>` mede e `check-<x>.proof` planta o defeito, com quatro asserções — plantado, vermelho, mensagem que nomeia o conserto, verde contra o corpus real. As quatro asserções moram escritas uma vez num driver que cada prova importa: importe, não copie. O cabeçalho de cada `check-*` diz o que mede e o que deliberadamente não mede.
 - **O vermelho nomeia o próprio conserto, no imperativo.** `exit 1` não nomeia nada, e um vermelho que não diz o que fazer é um vermelho que se aprende a ignorar.
 - **O vizinho mais próximo é o `check-*` irmão da mesma camada.** Abra um, clone a forma, e não leia os outros.
 

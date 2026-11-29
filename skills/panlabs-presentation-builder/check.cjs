@@ -79,6 +79,12 @@ function measureSlide() {
   return {
     icons: [...slide.querySelectorAll('svg.icon')].map(box),
     warnings: [...slide.querySelectorAll('.assembly-warning')].map(box),
+    // A drawn chart, and how many of its data marks carry what the tooltip reads.
+    charts: [...slide.querySelectorAll('figure.chart > svg')].map((svg) => {
+      const marks = [...svg.querySelectorAll('[data-tip]')];
+      const told = marks.filter((m) => m.getAttribute('data-tip').trim() && (m.getAttribute('data-tip-context') || '').trim());
+      return { ...box(svg), marks: marks.length, told: told.length };
+    }),
   };
 }
 

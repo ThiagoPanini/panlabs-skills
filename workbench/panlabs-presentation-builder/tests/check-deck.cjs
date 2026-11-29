@@ -11,6 +11,7 @@
 //   background    the slide colour, and backgrounds {n: colour} for the exception slides
 //   icons         {n: count} of drawn icons per slide (every other slide expects none)
 //   marks         {n: count} of visible warning marks per slide (every other slide none)
+//   charts        {n: count} of charts drawn per slide (every other slide none)
 //   warnings      substrings of the warnings the assembler must print, one per warning
 //
 // WHAT IT MEASURES, on the photographs and on what the browser reports it laid out:
@@ -20,13 +21,16 @@
 //   - each photo's background, sampled on the PNG, is the colour expected.json names;
 //   - every icon and every warning mark expected on a slide is laid out inside the slide
 //     and has ink in the photo;
+//   - every chart expected on a slide is drawn as an svg inside the slide, has ink in the
+//     photo, and each of its data marks carries a value and a context line (#278);
 //   - deck.html copied ALONE to an empty folder asks for nothing outside itself, loads both
 //     embedded faces and paints byte-identical photos;
 //   - the fragment mode has no doctype and no body element, and still paints every slide.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: layout, overflow, collisions, the writing rules
 // and the contact sheets -- the render check's rulers and check-render (#275) own those --,
-// the stage's keys and steps (#277), and charts, which nothing draws before #278.
+// the stage's keys and steps (#277), and how a chart is laid out inside its own box --
+// check-charts (#278) measures that.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -144,14 +148,16 @@ function judgePhotos(manifest, out, expected) {
       red(`slide ${n} paints ${hexOf(off)} at its edge where expected.json asks ${want}`,
         `give slide ${n} the background expected.json names (class="slide on-accent" or "slide on-white" for an exception), or correct expected.json`);
     } else pass(`slide ${n} background ${want}`);
-    for (const [kind, key, what] of [['icons', 'icons', 'icon'], ['marks', 'warnings', 'warning mark']]) {
+    for (const [kind, key, what] of [['icons', 'icons', 'icon'], ['marks', 'warnings', 'warning mark'], ['charts', 'charts', 'chart']]) {
       const boxes = slide[key] || [];
       const count = (expected[kind] || {})[n] || 0;
       if (boxes.length !== count) {
         red(`slide ${n} lays out ${boxes.length} ${what}(s), expected ${count}`,
-          kind === 'icons'
-            ? `cite each icon as <i data-icon="name"> with a Lucide name the skill carries, or correct "icons" in expected.json`
-            : `make the assembler leave one visible mark per thing it could not do, or correct "marks" in expected.json`);
+          {
+            icons: 'cite each icon as <i data-icon="name"> with a Lucide name the skill carries, or correct "icons" in expected.json',
+            marks: 'make the assembler leave one visible mark per thing it could not do, or correct "marks" in expected.json',
+            charts: 'declare each chart as <figure class="chart"><script type="application/json">{...}</script></figure> with a form charts.py draws, or correct "charts" in expected.json',
+          }[kind]);
         continue;
       }
       boxes.forEach((box, j) => {
@@ -160,7 +166,10 @@ function judgePhotos(manifest, out, expected) {
         if (!inside || drawn < MIN_INK) {
           red(`slide ${n} ${what} ${j + 1} is ${inside ? `blank in the photo (${drawn} px of ink)` : 'outside the slide'}`,
             `make the ${what} paint inside the 1280 x 720 slide, visible against its ground`);
-        } else if (count) pass(`slide ${n} ${what} ${j + 1} painted (${drawn} px of ink)`);
+        } else if (kind === 'charts' && (!box.marks || box.told !== box.marks)) {
+          red(`slide ${n} chart ${j + 1} has ${box.marks} data mark(s), ${box.told} of them with a value and a context line`,
+            'make charts.py give every data mark data-tip and data-tip-context: the stage\'s tooltip reads them');
+        } else if (count) pass(`slide ${n} ${what} ${j + 1} painted (${drawn} px of ink)${kind === 'charts' ? `, ${box.marks} mark(s) with value and context` : ''}`);
       });
       if (!count && !boxes.length) assertions++;
     }

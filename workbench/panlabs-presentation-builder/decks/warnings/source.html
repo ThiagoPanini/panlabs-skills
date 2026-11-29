@@ -11,11 +11,25 @@
 </section>
 
 <section class="slide" data-head="Gráfico">
-<h2 class="title">Um gráfico declarado.</h2>
-<p class="subtitle">O montador ainda não desenha gráfico, e o lugar dele fica marcado.</p>
+<h2 class="title">Duas declarações que não dá para desenhar.</h2>
+<p class="subtitle">Uma pede uma forma que não existe, a outra destaca um rótulo que o dado não tem.</p>
+<div class="body grid cols-2">
+<figure class="chart"><script type="application/json">
+{ "form": "pizza", "width": 520, "height": 300, "data": [["Um", 12], ["Dois", 48], ["Três", 7]] }
+</script></figure>
+<figure class="chart"><script type="application/json">
+{ "form": "bars", "width": 520, "height": 300, "highlight": "Quatro", "data": [["Um", 12], ["Dois", 48], ["Três", 7]] }
+</script></figure>
+</div>
+<aside class="notes">Fala de teste.</aside>
+</section>
+
+<section class="slide" data-head="Cor">
+<h2 class="title">Uma declaração com cor.</h2>
+<p class="subtitle">O gráfico sai desenhado com as cores do kit, e o campo de cor vira aviso.</p>
 <div class="body center">
 <figure class="chart"><script type="application/json">
-{ "form": "bars", "width": 1152, "height": 360, "data": [["Um", 12], ["Dois", 48], ["Três", 7]] }
+{ "form": "bars", "width": 1152, "height": 360, "highlight": "Dois", "color": "#FF0000", "data": [["Um", 12], ["Dois", 48], ["Três", 7]] }
 </script></figure>
 </div>
 <aside class="notes">Fala de teste.</aside>

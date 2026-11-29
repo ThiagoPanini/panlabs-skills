@@ -1,0 +1,157 @@
+# Gráficos
+
+Gráfico nunca é digitado. Na fonte do deck você declara **dado, forma e destaque** num JSON dentro de um `<figure class="chart">`, e o montador chama o `charts.py`, que desenha o SVG: escala, posição de rótulo e colisão de texto são dele. Na declaração não entra coordenada, tamanho de fonte nem cor.
+
+```html
+<figure class="chart"><script type="application/json">
+{"form": "columns", "width": 720, "height": 400, "unit": "mil", "highlight": "com subagente", "data": [["sem subagente", 142], ["com subagente", 217]]}
+</script></figure>
+```
+
+O SVG sai estático dentro do arquivo único, sem biblioteca de gráfico. Cada marca de dado carrega o valor e a linha de contexto em `data-tip` e `data-tip-context`, que é o que a tooltip do palco lê.
+
+Declaração que não dá para desenhar (forma que não existe, destaque que não casa com nenhum rótulo, campo obrigatório faltando) não para a montagem: sai um `warning:` que diz o que trocar, e o lugar do gráfico fica marcado no slide, no tamanho declarado. Campo que nenhuma forma lê, como `color` ou `x0`, também vira aviso: o gráfico sai desenhado e o campo é ignorado.
+
+Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --check < spec.json` imprime o SVG e audita o desenho pela largura estimada (texto fora da caixa, texto encostado em outro). Declaração que não dá para desenhar sai com código 2 e uma linha dizendo o que trocar.
+
+## Cor e destaque
+
+- A cor vem só dos tokens do kit. Num slide `on-accent` ou `on-white` o gráfico acompanha o fundo: o destaque, as marcas neutras, os fios e os rótulos mudam com ele.
+- Uma série, ou uma categoria, leva o acento; o resto sai em branco e cinza.
+- Quando o acento do slide já foi gasto fora do gráfico, num número grande ao lado, por exemplo, declare `"accent": false`, e o destaque sai branco.
+- Rótulo direto, sem legenda. Título e fonte do dado são do slide, não do gráfico.
+
+## Campos comuns
+
+- `form`: uma das nove formas abaixo.
+- `width`, `height`: a caixa, em px. O padrão é 1152 × 400, a área de conteúdo inteira de um slide (`spark`: 320 × 80). O gráfico ocupa a caixa toda, e o tipo encolhe sozinho em caixa pequena.
+- `highlight`: o rótulo da categoria, ou o nome da série, que leva o acento. Tem de ser igual a um rótulo do dado. Uma lista destaca mais de um: o primeiro leva o acento, os outros ficam em branco, o resto em cinza.
+- `accent`: `false` quando o acento do slide já foi gasto fora do gráfico. O destaque passa a ser branco.
+- `unit`: a unidade, escrita uma vez. `"%"`, `"×"` e `"°"` colam no número, `"R$"` vem antes, o resto vem depois com espaço (`"kB"`, `"h"`).
+- `decimals`: casas decimais. Sem ele valem as do valor escrito com mais casas (`17.0` conta uma).
+- `about`: o que o gráfico mede, em poucas palavras. Não é desenhado: entra no `aria-label`, junto com o dado.
+- Uma linha de `data` é `["rótulo", valor]` ou `{"label": "rótulo", "value": valor}`. A forma longa é a que aceita `note` e `text`.
+
+Número sai em português (1.234,5). Não escreva `→ ← ≠ ≤ ≥` num rótulo: as fontes embutidas não têm esses sinais.
+
+Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três.
+
+## Limites conhecidos
+
+- **Caixa mínima.** Abaixo de 380 × 230 px o gráfico desenha, mas não lê no palco.
+- **`share` com mais de cinco partes pede `bars`.** Com muitas partes os rótulos não cabem sobre as pequenas e são ligados por um fio quase horizontal.
+- **`line` não tem eixo y com escala.** Uma série longa sem `references` e sem `highlight` fica sem número nenhum na tela.
+- **`line` com muitas séries.** Os nomes vão para a ponta direita, ligados por um fio, e um nome longo é cortado, porque a coluna de nomes não passa de 24% da largura.
+- **`spark` não cresce.** O número é limitado a 44 px; numa caixa grande sobra espaço.
+- **Nome longo em caixa pequena.** Em 560 × 300 um nome de quatro palavras é cortado no `slope` e no `diverging`. O desenho não quebra, mas o rótulo perde sentido: encurte-o.
+- **`slope` com pontos juntos.** Os rótulos se afastam na vertical, sem fio de ligação; a ordem de cima para baixo é mantida.
+
+## `bars` — barras horizontais
+
+Para comparar categorias, principalmente com nome longo ou mais de seis linhas.
+
+- `data`: as linhas, na ordem em que aparecem. Valor negativo vai para a esquerda do zero.
+- `reference`: `{"value": 109, "label": "um deck inteiro"}` desenha a linha tracejada de referência, com o rótulo no alto.
+- Nome longo ou caixa estreita: o nome sobe para cima da barra e o valor vai para a direita, sozinho.
+
+```json
+{"form": "bars", "unit": "kB", "highlight": "SVG próprio da skill", "data": [["SVG próprio da skill", 0], ["uPlot", 51], ["Chart.js", 213], ["Highcharts", 280], ["ECharts", 1122], ["Plotly", 4821]], "reference": {"value": 109, "label": "um deck inteiro"}}
+```
+
+## `columns` — colunas
+
+Para duas a seis categorias de nome curto. Com até três, o valor de cada coluna vira o número grande.
+
+- `data`: as colunas. Valor negativo desce do eixo.
+
+```json
+{"form": "columns", "width": 780, "height": 404, "highlight": "slide de afirmação e prova", "data": [["slide comum, com tópicos", 41.5], ["slide de afirmação e prova", 21.2]]}
+```
+
+## `line` — linha, área e várias séries
+
+Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque ganha o número grande; acima disso só o destaque é escrito.
+
+- `values`: uma série. `series`: várias, cada uma `{"name": "…", "values": […]}`; `"reference": true` numa série a desenha tracejada.
+- `x`: o rótulo de cada ponto. `ticks: false` esconde esses rótulos sem tirar o nome dos pontos.
+- `area`: `true` preenche sob a linha.
+- `highlight`: com uma série, o rótulo de `x` do ponto em destaque; com várias, o nome da série. `highlight_point` marca um ponto da série em destaque, pelo rótulo de `x`. `highlight_label` troca o texto escrito ao lado do ponto.
+- `references`: `[{"value": 41.5, "label": "slide comum, no estudo"}]`, linhas horizontais tracejadas; o valor é escrito depois do rótulo.
+- `groups`: `[{"label": "01 · o problema", "count": 8}, …]` divide o eixo em trechos, no lugar dos rótulos de `x`; os `count` somam o número de pontos.
+- `axes`: `{"x": "tempo", "y": "fim"}` nomeia os eixos.
+- `from_zero`: `false` aproxima a escala do dado. O padrão começa no zero.
+
+```json
+{"form": "line", "unit": "%", "area": true, "x": ["2023", "2024", "2025", "2026"], "values": [18, 23, 34, 44], "highlight": "2026"}
+```
+
+```json
+{"form": "line", "width": 380, "height": 230, "unit": "%", "x": ["0%", "20%", "40%", "60%", "80%", "100%"], "series": [{"name": "curva do kit", "values": [0, 75, 93, 99, 100, 100]}, {"name": "linear", "values": [0, 20, 40, 60, 80, 100], "reference": true}], "highlight": "curva do kit", "highlight_point": "20%", "axes": {"x": "tempo", "y": "fim"}, "ticks": false}
+```
+
+## `share` — participação
+
+Para as partes de um todo, até cinco. Acima disso use `bars`.
+
+- `data`: as partes, na ordem da barra. O número grande é o valor, e o percentual é calculado; com `unit: "%"` o valor já é o percentual.
+
+```json
+{"form": "share", "height": 268, "accent": false, "highlight": "modelos de slide", "data": [["modelos de slide", 21], ["diagramas", 14], ["gráficos", 10]]}
+```
+
+## `slope` — inclinação
+
+Para o antes e o depois de poucas séries, quando o que importa é quem subiu e quem desceu.
+
+- `columns`: o nome dos dois momentos.
+- `data`: `{"label": "…", "values": [antes, depois]}` ou `["rótulo", antes, depois]`.
+- `reference`: `{"value": 4.5, "label": "mínimo para texto"}`, uma linha tracejada entre os dois momentos.
+
+```json
+{"form": "slope", "height": 396, "columns": ["Tema antigo · fundo #141414", "Paleta nova · fundo #0A0A0A"], "data": [{"label": "Tinta", "values": [17.0, 19.8]}, {"label": "Apoio", "values": [7.2, 6.1]}, {"label": "Acento", "values": [7.0, 7.5]}], "highlight": ["Acento", "Tinta"], "reference": {"value": 4.5, "label": "mínimo para texto"}}
+```
+
+## `waterfall` — cascata
+
+Para mostrar de que parcelas um total é feito, ou o que levou de um valor a outro.
+
+- `data`: as parcelas, em ordem. Parcela negativa desce.
+- `total`: o nome da coluna de fechamento, somada pelo desenhador (padrão `"Total"`); `false` a tira.
+- `start`: `{"label": "Receita", "value": 1200}`, uma coluna de partida antes das parcelas.
+
+```json
+{"form": "waterfall", "height": 396, "unit": "kB", "data": [["Fontes", 34.1], ["Tema", 17.7], ["Palco", 4.3], ["Slides", 53.2]], "total": "Total", "highlight": "Slides"}
+```
+
+## `diverging` — divergente
+
+Para dois lados opostos por categoria: a favor e contra, ganho e perda.
+
+- `sides`: o nome do lado esquerdo e o do direito.
+- `data`: `{"label": "…", "note": "…", "values": [esquerda, direita]}`, os dois sem sinal; ou `{"label": "…", "value": -12}`, um número com sinal, que vai para o lado dele. `note` é a linha de apoio sob o nome.
+
+```json
+{"form": "diverging", "height": 404, "sides": ["contra", "a favor"], "data": [{"label": "Coerência", "note": "cortar o acessório", "values": [1, 18]}, {"label": "Sinalização", "note": "destacar o essencial", "values": [2, 26]}, {"label": "Redundância", "note": "não repetir a fala na tela", "values": [4, 8]}], "highlight": "Sinalização"}
+```
+
+## `range` — faixas
+
+Para intervalos numa mesma escala: estimativas, mínimo e máximo, prazo.
+
+- `data`: `{"label": "…", "from": 1, "to": 8}` para uma faixa, `{"label": "…", "value": 80}` para um ponto. `note` é a linha de apoio sob o nome, e `text` troca o que é escrito ao lado da marca (`"45 min a 2 h"`).
+- A linha em destaque ganha o número grande.
+
+```json
+{"form": "range", "unit": "h", "decimals": 0, "data": [{"label": "Com modelo pronto", "note": "Venngage", "from": 0.75, "to": 2, "text": "45 min a 2 h"}, {"label": "Do zero, por um designer", "note": "Venngage", "from": 1, "to": 8}, {"label": "Deck de 20 slides para uma hora de fala", "note": "Carmen Simon", "value": 80}], "highlight": "Deck de 20 slides para uma hora de fala"}
+```
+
+## `spark` — minigráfico
+
+Para a forma de uma série ao lado de um número ou dentro de uma célula, sem eixo.
+
+- `values`: a série. `x` é opcional e só nomeia os pontos na tooltip.
+- `highlight`: `"last"` (padrão), `"first"`, `"max"`, `"min"` ou um rótulo de `x`. O ponto ganha o acento e o valor é escrito à direita.
+
+```json
+{"form": "spark", "width": 190, "height": 40, "values": [12, 15, 11, 17, 14, 19, 16, 21, 18, 24]}
+```

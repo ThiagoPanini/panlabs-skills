@@ -6,27 +6,34 @@
 
 The source is an HTML fragment: a <title> with the deck's name and one
 <section class="slide"> per slide, in order. The assembler writes the header strip and the
-page counter, inlines every icon cited by name, moves each presenter note to the notes
-panel, and joins the embedded fonts, the kit's CSS and the stage runtime into a single file
-saved beside the source. --fragment writes the same deck without doctype, html, head or
-body, for a host page that supplies its own shell.
+page counter, inlines every icon cited by name, draws every declared chart with charts.py
+(#278), moves each presenter note to the notes panel, and joins the embedded fonts, the
+kit's CSS and the stage runtime into a single file saved beside the source. --fragment
+writes the same deck without doctype, html, head or body, for a host page that supplies
+its own shell.
 
 It validates no vocabulary and refuses no markup. What it cannot do -- an icon name the
-skill does not carry, a chart, which nothing draws yet -- it prints as a warning and leaves
-visible on the slide, and the assembly still finishes. Everything it reads lives inside
-this skill, found from this file's own folder.
+skill does not carry, a chart declaration the drawer cannot draw -- it prints as a warning
+that says what to change and leaves visible on the slide, and the assembly still finishes.
+Everything it reads lives inside this skill, found from this file's own folder.
 """
 import base64
 import html
 import json
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent
 KIT = SKILL / 'kit'
 FONTS = KIT / 'fonts'
 ICONS = KIT / 'icons' / 'lucide-icon-nodes.json'
+
+# The chart drawer sits beside this file. Importing it must leave no __pycache__ in the skill.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL))
+import charts  # noqa: E402
 
 ARROW_MARKER = (
     '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
@@ -89,20 +96,33 @@ def inline_icon(tag, number):
         html.escape(size, quote=True), html.escape(size, quote=True), body)
 
 
-def mark_chart(extra, raw, number):
-    """A declared chart is not drawn yet: its place stays marked at the size it declared."""
+def draw_chart(extra, raw, number):
+    """A declared chart is drawn by charts.py into its own figure. One that cannot be drawn
+    stays marked at the size it declared, and the warning says what to change."""
     try:
-        spec = json.loads(raw)
+        spec = json.loads(raw, parse_float=Decimal)
     except json.JSONDecodeError as error:
-        spec = {}
-        warnings.append('slide %d: chart not drawn, and its spec is not JSON: %s' % (number, error))
+        spec, reason = {}, 'its spec is not JSON: %s -- write the declaration as one JSON object' % error
     else:
-        warnings.append('slide %d: chart not drawn (form: %s) -- the assembler does not draw charts yet' % (number, spec.get('form')))
+        try:
+            svg = charts.draw(spec)
+        except charts.SpecError as error:  # the drawer's message names what to change
+            reason = str(error)
+        except Exception as error:  # a drawer defect must not stop the deck: it stays visible
+            reason = 'the drawer broke (%s: %s) -- declare the chart another way, or report it' % (type(error).__name__, error)
+        else:
+            ignored = charts.unread(spec)
+            if ignored:
+                warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
+                                'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
+            return '<figure class="chart"%s>%s</figure>' % (extra, svg)
+    spec = spec if isinstance(spec, dict) else {}
+    warnings.append('slide %d: chart not drawn (form: %s): %s' % (number, spec.get('form'), reason))
     size = ''
-    if isinstance(spec.get('width'), (int, float)) and isinstance(spec.get('height'), (int, float)):
+    if isinstance(spec.get('width'), (int, float, Decimal)) and isinstance(spec.get('height'), (int, float, Decimal)):
         size = ' style="width:%dpx;height:%dpx"' % (spec['width'], spec['height'])
     form = spec.get('form') if isinstance(spec.get('form'), str) else 'sem forma'
-    return '<figure class="chart assembly-warning"%s%s>gráfico declarado, ainda não desenhado · %s</figure>' % (
+    return '<figure class="chart assembly-warning"%s%s>gráfico não desenhado · %s</figure>' % (
         extra, size, html.escape(form))
 
 
@@ -134,7 +154,7 @@ def build_slide(section, number, total, notes):
         right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
         inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
     inner = re.sub(r'<figure class="chart"([^>]*)>\s*<script type="application/json">(.*?)</script>\s*</figure>',
-                   lambda m: mark_chart(m.group(1), m.group(2), number), inner, flags=re.S)
+                   lambda m: draw_chart(m.group(1), m.group(2), number), inner, flags=re.S)
     inner = re.sub(r'<i\b[^>]*\bdata-icon="[^"]*"[^>]*>\s*</i>', lambda m: inline_icon(m.group(0), number), inner)
     inner = re.sub(r'<i class="to">\s*</i>', '<i class="to">%s</i>' % FLOW_ARROW, inner)
     return '%s%s</section>' % (opening, inner)

@@ -20,5 +20,5 @@ prove({
     fs.copyFileSync(path.join(SMOKE, 'expected.json'), path.join(dir, 'expected.json'));
     return planted;
   },
-  fix: /painted 7 slide\(s\), expected 8[\s\S]*put back the <section class="slide">/,
+  fix: /painted 10 slide\(s\), expected 11[\s\S]*put back the <section class="slide">/,
 });

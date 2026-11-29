@@ -1,8 +1,14 @@
 {
-  "slides": 2,
+  "slides": 3,
   "background": "#0A0A0A",
   "backgrounds": {},
   "icons": { "1": 1 },
-  "marks": { "1": 1, "2": 1 },
-  "warnings": ["unknown icon: no-such-icon", "chart not drawn"]
+  "marks": { "1": 1, "2": 2 },
+  "charts": { "3": 1 },
+  "warnings": [
+    "unknown icon: no-such-icon",
+    "slide 2: chart not drawn (form: pizza): unknown form 'pizza'; the forms are: bars, columns, line",
+    "slide 2: chart not drawn (form: bars): highlight \"Quatro\" matches no label; the labels are: \"Um\", \"Dois\", \"Três\"",
+    "slide 3: chart drawn, but no form reads color -- drop it"
+  ]
 }

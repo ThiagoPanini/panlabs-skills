@@ -33,7 +33,7 @@ Um arquivo `source.html` por deck, numa pasta só dele: o nome do deck num `<tit
 - **Fala.** `<aside class="notes">` sai do slide e vai para o painel de notas (tecla `n`). Todo slide tem a sua; o que não tem gera aviso.
 - **Conteúdo.** HTML comum sobre o kit: tokens, casco, papéis de texto e peças estão em [kit/KIT.md](kit/KIT.md), junto com as regras do slide. Estilo inline vale para a geometria do que é único; cor e fonte vêm dos tokens.
 - **Ícone.** `<i data-icon="search" data-size="40"></i>`, com o nome do ícone no Lucide. O montador embute só os usados.
-- **Gráfico.** Ainda não é desenhado: um `<figure class="chart">` declarado vira aviso, e o lugar dele fica marcado no slide.
+- **Gráfico.** Nunca é digitado: um `<figure class="chart">` declara dado, forma e destaque num JSON, e o montador desenha o SVG. As nove formas, os campos e os limites estão em [CHARTS.md](CHARTS.md). Declaração que não dá para desenhar vira aviso e fica marcada no slide.
 
 ## Montar
 
@@ -44,7 +44,7 @@ python3 assemble.py <pasta>/source.html --fragment    # grava <pasta>/deck.fragm
 
 O arquivo sai ao lado da fonte e carrega tudo de que precisa: as duas fontes, o CSS do kit, os ícones usados e o palco. Copiado sozinho para qualquer pasta, ele pinta os mesmos slides. O modo `--fragment` sai sem doctype, `html`, `head` e `body`, para publicar o deck dentro de uma página que já tem a sua casca, como um artifact.
 
-O montador não recusa marcação. O que ele não consegue fazer, como um ícone de nome desconhecido ou um gráfico declarado, sai como `warning:` no terminal e fica à vista no slide como uma caixa tracejada, e a montagem termina normalmente. Leia os avisos antes de entregar.
+O montador não recusa marcação. O que ele não consegue fazer, como um ícone de nome desconhecido ou um gráfico que não dá para desenhar, sai como `warning:` no terminal e fica à vista no slide como uma caixa tracejada, e a montagem termina normalmente. Leia os avisos antes de entregar.
 
 ## Checar o render
 
@@ -71,3 +71,4 @@ Nos casos `3` e `4` o deck sai declarado como **não revisto**, o que não é re
 - `kit/kit.css`, `kit/stage.css` e `kit/stage.js`: o kit e o palco que vão dentro de cada deck.
 - `kit/fonts/`: os subconjuntos da Inter e da Paper Mono, com [faces.json](kit/fonts/faces.json) e a licença [OFL](kit/fonts/OFL.txt).
 - `kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](kit/icons/LICENSE).
+- `charts.py`: o desenhador de gráficos que o montador chama, Python só com a biblioteca padrão, com o guia das nove formas em [CHARTS.md](CHARTS.md).

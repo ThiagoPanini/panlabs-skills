@@ -34,7 +34,7 @@ O kit é aberto: você escreve HTML comum e compõe a área de conteúdo como o 
 - **Nó** `.node`: a caixa de um diagrama. `.is-accent`, `.is-ghost` (tracejado) e `.decision` (losango). `<small>` dentro dele é a segunda linha.
 - **Diagrama regular** `.flow`: cadeia de `.node` com `<i class="to"></i>` entre eles (o montador desenha a seta); `.flow.down` é vertical. Linha do tempo, camadas, raias, funil e matriz se montam com flex ou grid.
 - **Diagrama irregular** `.diagram`: fluxo com decisão, ciclo, centro e satélites, arquitetura. Um hospedeiro de tamanho fixo (`style="width:1152px;height:400px"`), cada `.node` com `left`, `top`, `width` e `height` em px, e **um** `<svg class="wires">` por cima, nas coordenadas do hospedeiro, com um `<path>` por ligação. `class="to"` põe a ponta de seta; `.is-accent` e `.dashed` existem. Rótulo de ligação é um `.label` posicionado. `.zone` é o contorno tracejado de um agrupamento. Faça a conta: a ligação sai da borda de um nó e chega à borda do outro, e não atravessa nó nem texto.
-- **Gráfico**: nunca digite coordenada. Declare dado, forma e destaque. O montador ainda não desenha gráfico: o declarado vira aviso, e o lugar dele fica marcado no tamanho que a declaração pede.
+- **Gráfico**: nunca digite coordenada, tamanho de fonte nem cor. Declare dado, forma e destaque, e o montador desenha o SVG nas cores do fundo do slide. As nove formas, os campos de cada uma e os limites conhecidos estão em [CHARTS.md](../CHARTS.md). Declaração que não dá para desenhar vira aviso, e o lugar dele fica marcado no tamanho que a declaração pede.
 
 ```html
 <figure class="chart"><script type="application/json">

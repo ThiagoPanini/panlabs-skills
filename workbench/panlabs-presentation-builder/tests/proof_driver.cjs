@@ -16,6 +16,13 @@
 //   3 named     the red output names its own fix (matches `fix`)
 //   4 green     the ruler exits zero on the real corpus
 //
+// Two options serve a ruler whose corpus is the skill itself, not a deck (check-stage,
+// #277): args (target) => the ruler's argv, default [target], so the target can be a
+// file of a scratch copy of the skill and the ruler run on that copy; and green: false,
+// which leaves assertion 4 to one case when a proof plants several defects with the same
+// real corpus. proofCase(opts) makes the assertions and returns what failed; prove(opts)
+// makes them and exits with the verdict.
+//
 // THE RENDER CHECK'S RULERS (#275) live in the skill, one file each under its rulers/
 // folder, and each one's proof lives here, tests/rulers/<name>.proof.cjs, with the same
 // name. A ruler proof plants through the seam the skill itself uses -- assemble the
@@ -50,12 +57,12 @@ const path = require('path');
 const SKILL = path.resolve(__dirname, '..', '..', '..', 'skills', 'panlabs-presentation-builder');
 const SMOKE = path.resolve(__dirname, '..', 'decks', 'smoke', 'source.html');
 
-function runRuler(ruler, target) {
-  const r = spawnSync('node', [ruler, target], { encoding: 'utf8', env: process.env });
+function runRuler(ruler, args) {
+  const r = spawnSync('node', [ruler, ...args], { encoding: 'utf8', env: process.env });
   return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
 
-function prove({ ruler, real, defect, plant, fix }) {
+function proofCase({ ruler, real, defect, plant, fix, args = (target) => [target], green = true }) {
   const name = path.basename(ruler, '.cjs');
   const dir = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${name}-proof-`));
   const failures = [];
@@ -69,22 +76,23 @@ function prove({ ruler, real, defect, plant, fix }) {
   const planted = plant(dir);
   const differs = fs.existsSync(planted) && !fs.readFileSync(planted).equals(fs.readFileSync(real));
   if (check(differs, 'planted: the copy carries the defect', `make the plant in ${name}.proof.cjs change the copy it writes`)) {
-    const reddened = runRuler(ruler, planted);
+    const reddened = runRuler(ruler, args(planted));
     if (check(reddened.code !== 0 && reddened.code !== null, `red: ${name} fails on the planted copy (exit ${reddened.code})`,
       `make ${name} fail when ${defect}`)) {
       check(fix.test(reddened.out), `named: the red says how to repair it (${fix})`,
         `make ${name}'s red message match ${fix}, naming the repair in the imperative`);
     }
   }
-  const green = runRuler(ruler, real);
-  check(green.code === 0, `green: ${name} passes on the real corpus (exit ${green.code})`,
-    `make ${name} pass on ${path.basename(path.dirname(real))}/${path.basename(real)}: ${green.out.trim().split('\n').filter((l) => l.includes('✗')).join(' | ')}`);
-
-  if (failures.length) {
-    console.log(`${name}.proof: RED -- the ruler does not measure what it claims (${failures.length} failed)`);
-    process.exit(1);
+  if (green) {
+    const clean = runRuler(ruler, args(real));
+    check(clean.code === 0, `green: ${name} passes on the real corpus (exit ${clean.code})`,
+      `make ${name} pass on ${path.basename(path.dirname(real))}/${path.basename(real)}: ${clean.out.trim().split('\n').filter((l) => l.includes('✗')).join(' | ')}`);
   }
-  console.log(`${name}.proof: green -- the ruler measures`);
+  return failures;
+}
+
+function prove(opts) {
+  conclude(path.basename(opts.ruler, '.cjs'), proofCase(opts));
 }
 
 // Assembles <dir>/source.html with the skill's assembler, then runs the skill's render
@@ -186,4 +194,4 @@ function proveRuler(opts) {
   conclude(opts.ruler, rulerCase(opts));
 }
 
-module.exports = { prove, proveRuler, rulerCase, conclude, renderCheck, entriesOf, plantInSlide, SKILL, SMOKE };
+module.exports = { prove, proofCase, proveRuler, rulerCase, conclude, renderCheck, entriesOf, plantInSlide, SKILL, SMOKE };

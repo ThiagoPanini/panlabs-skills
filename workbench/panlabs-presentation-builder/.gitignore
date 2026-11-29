@@ -1,0 +1,4 @@
+# What assemble.py and photograph.cjs write beside a tracked deck when run by hand.
+decks/*/deck.html
+decks/*/deck.fragment.html
+decks/*/photos/

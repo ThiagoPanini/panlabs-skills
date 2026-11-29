@@ -1,0 +1,191 @@
+/* The kit, drawn in the #269 prototype and carried into the skill whole by #274: the tokens, the slide shell, the type roles and
+   the few pieces the approved meta-presentation repeats. Every value here was measured on
+   the 46 approved slides (1,310 inline styles); nothing is new design. A slide may still
+   carry inline style for what is unique to it -- but colour and font always come from the
+   tokens below, never as a literal. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg: #0A0A0A;
+  --ink: #FFFFFF;
+  --mute: #8F8F8F;            /* supporting text, labels, axes */
+  --data-2: #7D7D7D;          /* the second tone of a two-tone statement, a second data mark */
+  --dim: #6B6B6B;
+  --accent: #F77C55;          /* once per slide, on the point that matters */
+  --on-accent: #0A0A0A;
+  --rule: rgba(255,255,255,0.14);
+  --rule-weak: rgba(255,255,255,0.07);
+  --rule-strong: rgba(255,255,255,0.28);
+  --surface: rgba(255,255,255,0.03);
+  --surface-up: rgba(255,255,255,0.07);   /* one step up: hover, a highlighted row */
+  --bar: rgba(255,255,255,0.3);           /* the neutral data mark */
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'Paper Mono', ui-monospace, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* ── Shell: one <section class="slide"> per slide, 1280 × 720, never resized ─────────── */
+.slide {
+  width: 1280px; height: 720px; box-sizing: border-box; padding: 44px 64px 48px;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-feature-settings: 'cv02','cv03','cv04','cv11';
+  -webkit-font-smoothing: antialiased;
+}
+.slide a { color: inherit; text-decoration: none; }
+.slide p, .slide h1, .slide h2, .slide h3, .slide ol, .slide ul, .slide figure { margin: 0; }
+.slide ol, .slide ul { list-style: none; padding: 0; }
+
+/* The two transition grounds. They redefine the tokens, so every piece follows. */
+.slide.on-accent {
+  --bg: #F77C55; --ink: #0A0A0A; --mute: #0A0A0A; --data-2: rgba(10,10,10,0.62);
+  --rule: rgba(10,10,10,0.3); --rule-strong: rgba(10,10,10,0.3); --accent: #0A0A0A;
+}
+.slide.on-white {
+  --bg: #FFFFFF; --ink: #0A0A0A; --mute: #6B6B6B; --data-2: rgba(10,10,10,0.62);
+  --rule: rgba(10,10,10,0.2); --rule-strong: rgba(10,10,10,0.3);
+}
+
+/* The header strip is written by the assembler from data-head; the counter is computed. */
+.head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding-bottom: 16px; border-bottom: 1px solid var(--rule);
+  font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--mute);
+}
+/* The owner's rule: a one-line title, a one-line subtitle, both at the top. */
+.title { margin: 26px 0 0 !important; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+.subtitle { margin: 10px 0 0 !important; font-size: 22px; line-height: 1.3; color: var(--mute); white-space: nowrap; }
+/* The content area: 1152 px wide, about 448 px tall under title and subtitle (417 with a
+   source line). It starts right under the subtitle and is filled; never a small block at
+   the foot. .body is only the area: say how it is arranged -- .center (one figure, centred
+   in the height), .spread, .row, or a .grid. */
+.body { flex: 1; min-height: 0; margin-top: 30px; }
+.body.center { display: flex; flex-direction: column; justify-content: center; }
+.body.spread { display: flex; flex-direction: column; justify-content: space-between; }
+.body.row { display: flex; align-items: stretch; gap: 48px; }
+/* A slide with no title (cover, statement, quote, transition, closing): the phrase is the slide. */
+.body.bare { margin-top: 0; }
+.source { margin-top: 14px !important; font-family: var(--mono); font-size: 14px; letter-spacing: 0.04em; color: var(--mute); white-space: nowrap; }
+.foot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--rule); }
+.foot > * { padding: 18px 24px 0; border-left: 1px solid var(--rule); }
+.foot > :first-child { padding-left: 0; border-left: 0; }
+.notes { display: none; }
+
+/* ── Type roles (Inter; weight never above 600; no italic) ───────────────────────────── */
+.t-cover { font-size: 196px; line-height: 0.88; font-weight: 600; letter-spacing: -0.055em; }
+.t-part { font-size: 232px; line-height: 0.86; font-weight: 600; letter-spacing: -0.06em; }
+.t-close { font-size: 112px; line-height: 0.96; font-weight: 600; letter-spacing: -0.05em; }
+.t-statement { font-size: 92px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; }
+.t-quote { font-size: 84px; line-height: 1.02; font-weight: 600; letter-spacing: -0.04em; }
+.t-num-xl { font-size: 208px; line-height: 0.9; font-weight: 600; letter-spacing: -0.06em; }   /* 150 to 208 */
+.t-num { font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.04em; }
+.t-40 { font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.t-34 { font-size: 34px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.t-26 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; }
+.t-24 { font-size: 24px; line-height: 1.2; font-weight: 600; }
+.t-22 { font-size: 22px; line-height: 1.25; font-weight: 500; }
+.t-20 { font-size: 20px; line-height: 1.2; font-weight: 500; }
+.t-18 { font-size: 18px; line-height: 1.2; font-weight: 600; }
+.lead { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: -0.015em; }
+.p-24 { font-size: 24px; line-height: 1.35; }
+.p-22 { font-size: 22px; line-height: 1.3; }
+.p-20 { font-size: 20px; line-height: 1.3; }
+.p-17 { font-size: 17px; line-height: 1.35; }
+.mute { color: var(--mute); }
+.tone-2 { color: var(--data-2); }
+.accent { color: var(--accent); }
+.nowrap { white-space: nowrap; }
+
+/* Paper Mono: labels and metadata only, 12 to 15 px. */
+.mono { font-family: var(--mono); }
+.label { font-family: var(--mono); font-size: 13px; letter-spacing: 0.04em; color: var(--mute); }
+.label-caps { font-family: var(--mono); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.kicker { font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.meta { font-family: var(--mono); font-size: 14px; letter-spacing: 0.04em; color: var(--mute); }
+.tag { display: inline-block; padding: 3px 7px; border-radius: 3px; background: var(--accent); color: var(--on-accent); font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* ── Pieces ─────────────────────────────────────────────────────────────────────────── */
+/* Grid helpers: fill the content area, rows share the height. */
+.grid { display: grid; gap: 16px; grid-auto-rows: minmax(0, 1fr); }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stack { display: flex; flex-direction: column; }
+.gap-8 { gap: 8px; } .gap-16 { gap: 16px; } .gap-24 { gap: 24px; } .gap-48 { gap: 48px; }
+.fill { flex: 1; min-width: 0; min-height: 0; }
+
+/* Card: a surface one step above the ground, a hairline, content pinned top and bottom. */
+.card {
+  box-sizing: border-box; padding: 26px 28px 24px; display: flex; flex-direction: column;
+  justify-content: space-between; border: 1px solid var(--rule); border-radius: 8px;
+  background: var(--surface);
+}
+.card { transition: background 200ms var(--ease); }
+.card.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; }
+.panel { box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+
+/* Rows separated by a hairline: agenda, list, table, comparison. The rows share the height. */
+.rows { display: flex; flex-direction: column; }
+.rows > * { flex: 1; display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--rule); transition: background 200ms var(--ease); }
+.rows > :last-child { border-bottom: 1px solid var(--rule); }
+.rows.open > :last-child { border-bottom: 0; }
+.rows > .is-key { background: var(--surface-up); }
+
+/* A strip of big numbers with a vertical hairline between them. */
+.figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; }
+.figures > * { padding: 0 44px; border-left: 1px solid var(--rule); }
+.figures > :first-child { padding-left: 0; border-left: 0; }
+
+/* Code and prompt panel. */
+.code { box-sizing: border-box; padding: 28px 32px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); font-family: var(--mono); font-size: 21px; line-height: 1.65; white-space: pre; }
+.code .ln { display: inline-block; width: 26px; margin-right: 36px; text-align: right; color: var(--data-2); }
+.code .hl { display: block; margin: 0 -32px; padding: 0 32px; background: var(--surface-up); }
+
+/* Icons: Lucide, 1.5 px stroke, beside the text, never framed. Written by the assembler
+   from <i data-icon="name" data-size="40"></i>. */
+.icon { flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dot { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 14px; font-weight: 600; }
+
+/* Charts are drawn by the assembler into <figure class="chart">; see CHARTS.md. */
+.chart { display: block; }
+.chart > svg { display: block; overflow: visible; }
+
+/* ── Diagrams ───────────────────────────────────────────────────────────────────────── */
+/* A regular diagram is laid out by the browser. .flow: a chain of nodes with an arrow
+   between them (the assembler draws the arrow for every <i class="to"></i>). */
+.flow { display: flex; align-items: stretch; gap: 0; }
+.flow.down { flex-direction: column; }
+.flow > .node { flex: 1; }
+.to { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; color: var(--mute); }
+.flow.down > .to { width: auto; height: 36px; }
+.flow.down > .to > svg { transform: rotate(90deg); }
+
+/* Node: the box of a diagram. Label 20 to 22 px, weight 500. */
+.node {
+  box-sizing: border-box; padding: 12px 18px; display: flex; flex-direction: column; justify-content: center;
+  border: 1px solid var(--rule-strong); border-radius: 6px;
+  font-size: 21px; line-height: 1.2; font-weight: 500;
+}
+.node { background: var(--bg); transition: background 200ms var(--ease); }
+.node.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; font-weight: 600; }
+.node.is-ghost { border-style: dashed; color: var(--mute); }
+.node.decision { border: 0; padding: 0 64px; align-items: center; text-align: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(255,255,255,0.1); font-size: 19px; font-weight: 600; }
+.node small, .card small { display: block; margin-top: 6px; font-size: 16px; line-height: 1.3; font-weight: 400; }
+.zone { box-sizing: border-box; border: 1px dashed var(--rule-strong); border-radius: 8px; }
+
+/* An irregular diagram (decision flow, cycle, hub and satellites, architecture) is placed
+   by hand: a host of fixed size, every node absolute inside it, and ONE <svg class="wires">
+   over the host, in the host's own pixel coordinates, carrying every connector as a path.
+   A path with class "to" ends in an arrowhead. */
+.diagram { position: relative; flex: none; }
+.diagram > .node, .diagram > .zone, .diagram > .label, .diagram > .at { position: absolute; }
+.wires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--mute); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wires .to { marker-end: url(#kit-arrow); }
+.wires .is-accent { stroke: var(--accent); }
+.wires .dashed { stroke-dasharray: 4 5; }
+
+/* ── Reaction to the mouse (ticket #267): the surface goes one step up, nothing else ──── */
+@media (hover: hover) {
+  .card:not(.is-accent):hover, .node:not(.is-accent):not(.decision):hover, .rows > :hover { background: var(--surface-up); }
+}

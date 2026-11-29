@@ -37,31 +37,16 @@ skills/panlabs-aws-diagrams/output/
 .claude/settings.local.json
 tmp/
 
-# O bytecode do Python. Entrou junto com a `panlabs-presentation-builder`, que
-# é a primeira skill da casa cujo motor é Python: rodar o construtor uma vez
-# deixa `engine/__pycache__/` na árvore, e ele estava sendo apanhado por um
-# `git add` de diretório.
+# O bytecode do Python. Entrou junto com a `panlabs-presentation-builder` antiga,
+# a primeira skill da casa cujo motor era Python: rodar o construtor uma vez
+# deixava `engine/__pycache__/` na árvore, e ele estava sendo apanhado por um
+# `git add` de diretório. A skill saiu no #273 e a regra ficou: ela vale para
+# qualquer Python que rodar nesta árvore.
 __pycache__/
 *.pyc
 
 .agents/skills/
 .claude/skills/
-
-# Onde `workbench/panlabs-presentation-builder/tools/render-examples.sh` deixa o
-# que ele constrói: um `.html`, um storyboard e uma folha de contato por exemplo
-# — eram dois quando esta entrada nasceu, e o #220 levou o corpus a três.
-# Derivado dos `.deck.html` da skill, e determinístico — o
-# `SKILL.md` promete que duas construções da mesma fonte não diferem em um byte.
-#
-# ⚠️ O #219 CONSIDEROU VERSIONAR AS FOLHAS DE CONTATO E NÃO VERSIONOU, pela
-# medição do #62 que este mesmo arquivo já registra na entrada da
-# `panlabs-aws-diagrams`: quatro de quatro artefatos renderizados e commitados
-# divergiam do que o gerador produzia, e nenhuma régua comparava os dois. Render
-# versionado que ninguém compara não é evidência. O que o ticket pede —
-# "derivado se regenera: um comando refaz os dois HTMLs e as folhas de contato"
-# — é o comando, e ele existe; o que prova que o corpus renderiza é a camada 2
-# da suíte, rodando.
-workbench/panlabs-presentation-builder/renders/
 
 # O lock de tarefas agendadas do harness. Estado de runtime de UMA sessão — ele
 # carrega `sessionId`, `pid` e o instante em que a sessão pegou o lock, e some

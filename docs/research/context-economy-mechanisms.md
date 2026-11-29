@@ -5,6 +5,8 @@
 > Data da pesquisa: 2026-09-12. Claude Code local: `2.1.269`. Citações em inglês são texto literal da página; o resto é leitura minha.
 >
 > **O retrato da árvore citado abaixo é o do dia da pesquisa, antes do [#247](https://github.com/ThiagoPanini/panlabs-skills/issues/247) aterrissar.** Foi o #247 que, a partir do que esta pesquisa confirmou, reescreveu o `CLAUDE.md` como mapa por seção, criou `.claude/rules/` com `paths:` para `skills/**` e `workbench/**/tests/**`, e escreveu `.claude/context-economy-protocol.md` — o marker que liga os dois hooks que já moravam em `~/.claude/hooks/`, fora deste repositório, e que sem ele saem calados. As frases «não há `.claude/rules/`» e «não há hooks» ficam como estavam, porque reescrever o registro para combinar com a árvore de hoje é falsificá-lo.
+>
+> **A `panlabs-presentation-builder` citada abaixo também é a do dia da pesquisa, e não existe mais.** O `SKILL.md` de 310 linhas e a fila serial que este documento nomeia são da skill antiga, que o #273 tirou de `skills/` junto com o `workbench/` dela, pelo [ADR 0002](../adr/0002-kit-aberto-no-lugar-do-dialeto-a-garantia-vai-para-o-render.md). As três skills, as três `description` e os três `SKILL.md` contados aqui viraram duas até a skill nova chegar.
 
 ---
 

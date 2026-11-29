@@ -16,10 +16,12 @@
 //   4  NOT REVIEWED: the check itself broke (Chrome died, a ruler threw)
 //
 // THE CHECK NEVER EDITS THE DECK. It reads deck.html and writes only into <out-dir>:
-// NN.png per slide, sheet-N.png contact sheets (nine slides each, numbered, the label
-// red on a slide with a failure and amber on one with a hint), and check.json -- per
-// slide its failures and its hints, every entry naming the ruler, the slide, the place
-// and the measure, plus `document` for what belongs to no single slide.
+// NN.png per slide, NN-0.png beside it for a slide built by steps (its beat zero),
+// sheet-N.png contact sheets (nine slides each, numbered, the label red on a slide with a
+// failure and amber on one with a hint), and check.json -- per slide its failures and its
+// hints, every entry naming the ruler, the slide, the place and the measure, its steps
+// and the photo of its beat zero (null without steps), plus `document` for what belongs
+// to no single slide.
 //
 // A RULER IS ONE FILE in the rulers folder beside this one, found by listing that
 // folder: adding a ruler adds a file and touches nothing shared. A ruler exports
@@ -28,16 +30,21 @@
 //   inSlide  optional, a plain function the check runs IN THE PAGE once per slide as
 //            inSlide(slideElement, n), after the slide settles; it returns JSON
 //   judge    (seen) => [{ slide, place, measure }], with seen =
-//            { count, slides: [{ n, measured }], requests: [{ url, slide }],
+//            { count, slides: [{ n, steps, measured, zero }], requests: [{ url, slide }],
 //              errors: [{ text, place, slide }] }
-//            `measured` is what this ruler's inSlide returned on that slide. `slide` on
+//            `measured` is what this ruler's inSlide returned on that slide in its final
+//            state; `steps` is how many advances the slide takes to show whole, and on a
+//            slide with steps `zero` is what inSlide returned at beat zero -- the slide
+//            as it first appears -- null otherwise. `slide` on
 //            a request or an error is the slide on screen when it happened -- for an
 //            error thrown while the deck loads, the slide whose <section> holds the
 //            line that threw -- and null when no slide owns it; an entry with slide null
 //            belongs to the deck as a whole.
 //
 // The deck opens with ?still, the stage's frozen mode: no entrance motion and every step
-// revealed, so each photo is the slide's final state. Every request outside data: is
+// revealed, so each photo is the slide's final state. A slide built by steps is measured
+// twice (#283): then the stage's deck.beat(0) puts it back at beat zero, still frozen, and
+// it is photographed and measured again. Every request outside data: is
 // recorded, and every one that would leave the machine is blocked first: measuring a
 // deck never touches the network.
 const fs = require('fs');
@@ -143,7 +150,7 @@ async function check(deckPath, outDir) {
   const rulers = loadRulers();
   fs.mkdirSync(outDir, { recursive: true });
   for (const old of fs.readdirSync(outDir)) {
-    if (/^\d+\.png$/.test(old) || /^sheet-\d+\.png$/.test(old) || old === 'check.json') fs.rmSync(path.join(outDir, old));
+    if (/^\d+(-0)?\.png$/.test(old) || /^sheet-\d+\.png$/.test(old) || old === 'check.json') fs.rmSync(path.join(outDir, old));
   }
 
   const browser = await launch({ width: WIDTH, height: HEIGHT });
@@ -181,24 +188,42 @@ async function check(deckPath, outDir) {
     await browser.goto(`${page}?still#1`);
 
     const count = await browser.evaluate("() => window.deck ? window.deck.count : document.querySelectorAll('.stage > .slide').length");
+    // How many advances each slide takes; none when the stage cannot show a beat.
+    const steps = await browser.evaluate('() => (window.deck && window.deck.steps && window.deck.beat ? window.deck.steps : [])');
     const slides = [];
     const measured = Object.fromEntries(rulers.map((r) => [r.name, []]));
-    for (let i = 0; i < count; i++) {
-      const n = i + 1;
-      current = n;
-      await browser.evaluate(`() => new Promise((done) => { if (window.deck) window.deck.show(${i}, 0); requestAnimationFrame(() => requestAnimationFrame(done)); })`);
+    const settled = (call) => `() => new Promise((done) => { if (window.deck) window.deck.${call}; requestAnimationFrame(() => requestAnimationFrame(done)); })`;
+    const measureAll = async (n) => {
+      const out = {};
       for (const r of rulers) {
         if (typeof r.inSlide !== 'function') continue;
         try {
-          measured[r.name].push({ n, measured: await browser.evaluate(pageCall(r.inSlide, n)) });
+          out[r.name] = await browser.evaluate(pageCall(r.inSlide, n));
         } catch (error) {
           throw new NotReviewed(`the ruler ${r.name} broke measuring slide ${n}: ${error.message}`);
         }
       }
+      return out;
+    };
+    for (let i = 0; i < count; i++) {
+      const n = i + 1;
+      current = n;
+      await browser.evaluate(settled(`show(${i}, 0)`));
+      const final = await measureAll(n);
       const boxes = await browser.evaluate(measureSlide.toString());
       const png = `${String(n).padStart(2, '0')}.png`;
       fs.writeFileSync(path.join(outDir, png), Buffer.from(await browser.shot(), 'base64'));
-      slides.push({ n, png, failures: [], hints: [], ...boxes });
+      const built = steps[i] || 0;
+      let zero = null;
+      let first = {};
+      if (built) {
+        await browser.evaluate(settled('beat(0)'));
+        first = await measureAll(n);
+        zero = `${String(n).padStart(2, '0')}-0.png`;
+        fs.writeFileSync(path.join(outDir, zero), Buffer.from(await browser.shot(), 'base64'));
+      }
+      for (const name of Object.keys(final)) measured[name].push({ n, measured: final[name], zero: built ? first[name] : null });
+      slides.push({ n, png, steps: built, zero, failures: [], hints: [], ...boxes });
     }
     const fonts = await browser.evaluate("() => [...document.fonts].map((f) => ({ family: f.family.replace(/[\"']/g, ''), weight: f.weight, status: f.status }))");
     watching = false;
@@ -210,7 +235,11 @@ async function check(deckPath, outDir) {
 
     const document = { failures: [], hints: [] };
     for (const r of rulers) {
-      const seen = { count, slides: measured[r.name].length ? measured[r.name] : slides.map(({ n }) => ({ n, measured: null })), requests, errors };
+      const mine = measured[r.name];
+      const seen = {
+        count, requests, errors,
+        slides: slides.map((s, i) => ({ n: s.n, steps: s.steps, measured: mine.length ? mine[i].measured : null, zero: mine.length ? mine[i].zero : null })),
+      };
       let found;
       try {
         found = r.judge(seen) || [];

@@ -44,7 +44,12 @@ O kit é aberto: você escreve HTML comum e compõe a área de conteúdo como o 
 
 ## Passos
 
-- `data-step="1"`, `data-step="2"` num bloco fazem o slide se revelar aos poucos, a cada avanço. `data-step-in="acende"` mantém o bloco à vista, apagado, até a vez dele. É exceção: use só onde a história pede que a plateia veja uma coisa antes da outra.
+- **O passo é exceção.** Entra onde o slide desenha uma sequência que a fala percorre: um fluxo, um mecanismo em etapas, um antes e depois. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide, e no máximo um slide em cada quatro com passos; a checagem aponta o que passar disso.
+- **Cada bloco diz em que passo entra:** `data-step="1"`, `data-step="2"`, `data-step="3"`. O que não tem `data-step` está no passo zero, o slide como chega. O passo zero traz sempre o título e parte do conteúdo: o slide nunca chega vazio, e a checagem reprova o slide com passos que abre sem o título à vista.
+- **Três entradas, escolhidas no bloco por `data-step-in`.** Surge, a padrão, sem atributo: o bloco espera escondido, 10 px abaixo do lugar, e sobe para ele. `data-step-in="acende"`: o bloco espera no slide como fantasma, a 22% e sem cor, e acende na vez dele; serve quando a plateia precisa ver o desenho inteiro antes de a fala percorrê-lo. `data-step-in="foco"`: o bloco entra como o Surge e se apaga a 38% quando um passo seguinte chega, de modo que só o que está sendo dito fica aceso; marque todos os blocos da sequência com `foco`. O passo leva 360 ms na curva do kit.
+- **Duas granularidades, que são só a forma de dividir os números.** Um passo por fala: os blocos que a mesma frase apresenta dividem o número (o nó, a seta que chega nele e o rótulo dele, todos em `data-step="2"`); é o ponto de partida quando o pedido não diz. Um passo por caixa: cada bloco ganha o seu número, e o slide pede um avanço por bloco; use quando a fala para em cada caixa.
+- **O acento chega no último passo.** O bloco em `is-accent` é a conclusão da sequência; posto antes, ele responde à pergunta antes de a fala fazê-la.
+- **O palco conduz.** Avançar revela o passo seguinte e voltar desfaz um; um ponto por avanço, ao lado do contador, mostra quantos passos o slide tem e em qual está. Quem chega ao slide vindo do seguinte o vê inteiro. O modo parado (`?still`), a visão geral e a impressão mostram tudo aceso, sem os pontos, e com movimento reduzido o passo troca sem transição. Um card ou nó com passo continua reagindo ao mouse.
 
 ## Reação ao mouse
 

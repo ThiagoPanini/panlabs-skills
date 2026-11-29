@@ -10,11 +10,13 @@
 //   3 NO BROWSER IS ITS OWN CONDITION. With no Chrome or Chromium findable, the check
 //     exits 3 -- not 1, it is not a failure -- writes no verdict, and names what it
 //     looked for.
+//   4 THE STEPS ARE COUNTED AS THE DECK BUILDS THEM (#283): an expected.json that names
+//     another slide built by steps reddens the deck, naming both counts.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { prove, rulerCase, conclude, plantInSlide, SKILL, SMOKE } = require('./proof_driver.cjs');
+const { prove, proofCase, rulerCase, conclude, plantInSlide, SKILL, SMOKE } = require('./proof_driver.cjs');
 
 const scratch = () => fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), 'check-render-proof-'));
 
@@ -82,5 +84,26 @@ check(built.status === 0 && blind.status === 3 && !fs.existsSync(path.join(bare,
 check(/not reviewed: no Chrome or Chromium[\s\S]*CHROME_BIN[\s\S]*PATH[\s\S]*cache/.test(said),
   'no browser: the message names what it looked for and found missing',
   `make the no-browser message name CHROME_BIN, the PATH and the browser caches it searched (it said: ${said.trim().slice(0, 160)})`);
+
+// 4 (#283) THE STEPS ARE COUNTED AS THE DECK BUILDS THEM. The smoke deck's expected.json
+// names slide 3 where the deck builds slide 5 by steps, and check-render goes red saying
+// both counts and how to correct either.
+failures.push(...proofCase({
+  ruler: path.join(__dirname, 'check-render.cjs'),
+  real: path.join(path.dirname(SMOKE), 'expected.json'),
+  defect: 'the smoke deck\'s expected.json names slide 3 built by steps, where the deck builds slide 5',
+  plant: (dir) => {
+    const deck = path.join(dir, 'smoke');
+    fs.mkdirSync(deck);
+    fs.copyFileSync(SMOKE, path.join(deck, 'source.html'));
+    const expected = JSON.parse(fs.readFileSync(path.join(path.dirname(SMOKE), 'expected.json'), 'utf8'));
+    expected.steps = { 2: 2, 3: 2 };
+    fs.writeFileSync(path.join(deck, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
+    return path.join(deck, 'expected.json');
+  },
+  args: (target) => [path.join(path.dirname(target), 'source.html')],
+  fix: /check\.json counts steps on slides 2 \(2\), 5 \(2\), expected\.json on slides 2 \(2\), 3 \(2\)[\s\S]*correct "steps" in expected\.json/,
+  green: false,
+}));
 
 conclude('check-render', failures);

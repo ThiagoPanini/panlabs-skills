@@ -1,0 +1,242 @@
+<title>Fora da janela com passos</title>
+
+<!-- 01 · Cover -->
+<section class="slide" data-head="Claude Code · economia de contexto" data-head-right="29.11.2026">
+<div class="body bare center">
+<h1 class="t-cover">Fora da<br>janela<span class="accent">.</span></h1>
+</div>
+<p class="p-24 mute" style="max-width:760px">Por que vale entregar o reconhecimento do código a um subagente antes de implementar, medido em 133 sessões de Claude Code.</p>
+<aside class="notes">Reconhecimento é tudo o que a sessão lê e decide antes de escrever. A proposta é fazer isso em outra janela e trazer só o resumo.</aside>
+</section>
+
+<!-- 02 · The cost: big number beside three supporting numbers -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">A primeira linha chega com 125k na janela.</h2>
+<p class="subtitle">Antes de editar, a sessão explora: lê arquivos, roda comandos e decide o que ler em seguida.</p>
+<div class="body row">
+<div style="width:520px;flex:none;display:flex;flex-direction:column;justify-content:center">
+<div class="t-num-xl accent nowrap">125k</div>
+<p class="p-20 mute" style="margin-top:28px;max-width:400px">tokens na janela quando a sessão escreve a primeira linha, na mediana</p>
+</div>
+<div class="rows fill">
+<div><span class="t-num nowrap" style="width:160px;flex:none">68%</span><span class="p-20 mute">das sessões passaram de 100k</span></div>
+<div><span class="t-num nowrap" style="width:160px;flex:none">54</span><span class="p-20 mute">turnos explorando até o primeiro Edit</span></div>
+<div><span class="t-num nowrap" style="width:160px;flex:none">46k</span><span class="p-20 mute">carregados antes de qualquer leitura</span></div>
+</div>
+</div>
+<p class="source">133 sessões que escreveram código num mesmo repositório · medidas em 12.09.2026 a partir dos transcripts</p>
+<aside class="notes">Ninguém pediu para a sessão gastar isso. É o caminho natural de quem explora e implementa na mesma conversa.</aside>
+</section>
+
+<!-- 03 · So what, with a 1M window: quote from the tool's own documentation -->
+<section class="slide" data-head="Fora da janela">
+<div class="body bare" style="display:flex;align-items:center">
+<p class="t-quote" style="max-width:1120px"><span class="accent">«</span>Cada requisição envia a conversa inteira.»</p>
+</div>
+<div class="foot">
+<div>
+<div class="label-caps">Claude Code · Best practices · 29.11.2026</div>
+<div class="p-22 mute" style="margin-top:8px">No original: «Every request sends the whole conversation.»</div>
+</div>
+<div>
+<div class="label-caps">Com janela de 1M</div>
+<div class="p-22 mute" style="margin-top:8px">Estourar ficou raro. O que a sessão leu para explorar segue junto em todos os turnos seguintes.</div>
+</div>
+</div>
+<aside class="notes">A doc atual trata estouro de janela como raro e mantém o conselho de sessão focada: contexto focado responde melhor e custa menos.</aside>
+</section>
+
+<!-- 04 · Where the 125k come from: share chart -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">O maior pedaço é o raciocínio de explorar.</h2>
+<p class="subtitle">Dos 125k, 47k saem dos 54 turnos gastos orquestrando a exploração; arquivo e comando dão 35k.</p>
+<div class="body center">
+<figure class="chart"><script type="application/json">
+{"form": "share", "width": 1152, "height": 396, "unit": "mil", "about": "Tokens na janela na primeira escrita, por origem", "highlight": "Raciocínio da exploração", "data": [["Baseline da sessão", 46], ["Arquivos e comandos", 35], ["Raciocínio da exploração", 47]]}
+</script></figure>
+</div>
+<p class="source">Medianas de 133 sessões, por origem do token · 12.09.2026 · as parcelas são arredondadas e somam 128k</p>
+<aside class="notes">A intuição diz que o peso está nos arquivos lidos. Eles são a menor das três parcelas.</aside>
+</section>
+
+<!-- 05 · The turn: two-tone statement -->
+<section class="slide" data-head="Fora da janela">
+<div class="body bare" style="display:flex;align-items:center">
+<p class="t-statement" style="max-width:1120px">Ler menos alcança um quarto da conta. <span class="tone-2" style="display:block">Delegar tira da janela os turnos e o raciocínio.</span></p>
+</div>
+<div class="foot">
+<div>
+<div class="label-caps">Ler menos</div>
+<div class="p-22" style="margin-top:8px">Age sobre os 35k de arquivo e comando, 28% da mediana.</div>
+</div>
+<div>
+<div class="label-caps">Delegar</div>
+<div class="p-22" style="margin-top:8px">Os turnos de exploração passam a acontecer na janela do subagente.</div>
+</div>
+</div>
+<aside class="notes">Ler a seção em vez do arquivo ajuda, e deixa intactos os turnos. Cada turno de exploração carrega o raciocínio que decide o próximo.</aside>
+</section>
+
+<!-- 06 · The mechanism: irregular diagram, two windows -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">Só o digest atravessa de volta.</h2>
+<p class="subtitle">O Explore lê, busca e raciocina na janela dele; quem implementa recebe até 2.500 tokens.</p>
+<div class="body center">
+<div class="diagram" style="width:1152px;height:400px">
+<div class="zone" style="left:0;top:0;width:1152px;height:172px"></div>
+<div data-step="1" class="zone" style="left:0;top:250px;width:1152px;height:150px"></div>
+<div class="label-caps at" style="left:24px;top:16px;line-height:16px">Janela da sessão que implementa</div>
+<div data-step="1" class="label-caps at" style="left:24px;top:264px;line-height:16px">Janela do subagente Explore</div>
+<svg class="wires" aria-hidden="true">
+<path class="to" d="M174 100 L218 100"></path>
+<path data-step="1" class="to" d="M434 100 L478 100"></path>
+<path data-step="2" class="to" d="M672 100 L716 100"></path>
+<path data-step="2" class="to" d="M900 100 L944 100"></path>
+<path data-step="1" class="to" d="M328 148 L328 294"></path>
+<path data-step="1" class="to" d="M434 338 L478 338"></path>
+<path data-step="1" class="to" d="M672 338 L716 338"></path>
+<path data-step="2" class="to" d="M810 298 L810 152"></path>
+</svg>
+<div class="node" style="left:24px;top:52px;width:150px;height:96px">Tarefa<small class="mute">o pedido</small></div>
+<div class="node" style="left:222px;top:52px;width:212px;height:96px">Agent · Explore<small class="mute">a primeira ferramenta</small></div>
+<div data-step="1" class="node is-ghost" style="left:482px;top:52px;width:190px;height:96px">Preparo<small>sem ler código</small></div>
+<div data-step="2" class="node is-accent" style="left:720px;top:52px;width:180px;height:96px">Digest<small>até 2.500 tokens</small></div>
+<div data-step="2" class="node" style="left:948px;top:52px;width:180px;height:96px">Primeiro Edit</div>
+<div data-step="1" class="node" style="left:222px;top:298px;width:212px;height:80px">Lê a árvore e os arquivos vizinhos</div>
+<div data-step="1" class="node" style="left:482px;top:298px;width:190px;height:80px">Busca regras e padrões</div>
+<div data-step="1" class="node" style="left:720px;top:298px;width:180px;height:80px">Raciocina e resume</div>
+<div data-step="1" class="label at" style="left:340px;top:203px;line-height:16px">pedido com formato e teto</div>
+<div data-step="2" class="label at" style="left:822px;top:203px;line-height:16px">só o texto final atravessa</div>
+<div data-step="1" class="mute at" style="left:948px;top:306px;width:180px;font-size:16px;line-height:1.35">Leituras, buscas e raciocínio ficam nesta janela.</div>
+</div>
+</div>
+<p class="source">No exemplo da documentação, o subagente usa 9.890 tokens na janela dele e devolve 420 · context-window · 29.11.2026</p>
+<aside class="notes">O Explore é um subagente nativo, só de leitura. A sessão principal o chama antes de qualquer outra ferramenta e não lê código enquanto ele trabalha.</aside>
+</section>
+
+<!-- 07 · The result: slope chart -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">Delegando, a mediana caiu de 145k para 104k.</h2>
+<p class="subtitle">No A/B de um repositório irmão, os turnos até a primeira escrita foram de 69 para 34.</p>
+<div class="body center">
+<figure class="chart"><script type="application/json">
+{"form": "slope", "width": 1152, "height": 396, "unit": "mil", "about": "Tokens na janela na primeira escrita, explorando na própria janela e delegando", "columns": ["Explorando na própria janela", "Delegando ao Explore"], "data": [{"label": "Mediana do A/B", "values": [145, 104]}, {"label": "Par de sessões irmãs", "values": [233, 105]}], "highlight": "Mediana do A/B"}
+</script></figure>
+</div>
+<p class="source">Tokens na janela na primeira escrita · A/B: amostra não informada no material · par: duas sessões irmãs, 80 e 48 turnos</p>
+<aside class="notes">O par de sessões irmãs é um caso só e vale como ilustração. O A/B é a medida: 41k a menos e metade dos turnos.</aside>
+</section>
+
+<!-- 08 · The trap: columns chart beside a short list -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">Subagente sem teto sai mais caro.</h2>
+<p class="subtitle">As 12 sessões que chamaram um Agent antes do primeiro Edit chegaram a 217k; as demais, a 142k.</p>
+<div class="body row">
+<figure class="chart" style="flex:none;align-self:center"><script type="application/json">
+{"form": "columns", "width": 720, "height": 400, "unit": "mil", "about": "Tokens na janela na primeira escrita, com e sem subagente", "highlight": "com subagente, sem teto", "data": [["sem subagente", 142], ["com subagente, sem teto", 217]]}
+</script></figure>
+<div class="rows fill">
+<div><span><span class="label-caps" style="display:block">A diferença</span><span class="p-20" style="display:block;margin-top:8px">75k a mais na janela, na mediana.</span></span></div>
+<div><span><span class="label-caps" style="display:block">A causa, para quem mediu</span><span class="p-20" style="display:block;margin-top:8px">O relatório volta inteiro, sem teto.</span></span></div>
+<div><span><span class="label-caps" style="display:block">O que a documentação recomenda</span><span class="p-20" style="display:block;margin-top:8px">Pedir resumos curtos de volta.</span></span></div>
+</div>
+</div>
+<p class="source">Mediana até a primeira escrita, mesmo repositório · o material não diz o recorte: a mediana das 133 sessões é 125k</p>
+<aside class="notes">O subagente devolve tudo o que achou, e o relatório entra inteiro na janela. Sem limite, ele custa mais do que a exploração que substituiu.</aside>
+</section>
+
+<!-- 09 · The request: prompt in mono beside the four fields -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">O pedido fixa o formato e o teto do digest.</h2>
+<p class="subtitle">Quatro campos e até 2.500 tokens: o bastante para a sessão escrever sem reler.</p>
+<div class="body row">
+<div class="panel mono" style="width:580px;flex:none;padding:0 44px;display:flex;flex-direction:column;justify-content:center;font-size:21px;line-height:1.6">
+<div class="mute">&gt; Agent · Explore</div>
+<div style="margin-top:30px">Reconheça o terreno desta tarefa antes de eu escrever.</div>
+<div style="margin-top:30px">Devolva um digest de até <span class="accent nowrap">2.500 tokens</span>, com estes quatro campos e nada além deles.</div>
+</div>
+<div class="fill" style="display:flex;flex-direction:column">
+<div class="label-caps" style="flex:none;padding-bottom:12px;line-height:18px">O digest devolve</div>
+<div class="rows fill">
+<div><span class="meta" style="flex:none;width:28px">01</span><span><span class="t-22" style="display:block">Arquivos relevantes</span><span class="p-17 mute" style="display:block;margin-top:4px">o caminho, e por que cada um importa</span></span></div>
+<div><span class="meta" style="flex:none;width:28px">02</span><span><span class="t-22" style="display:block">O vizinho mais próximo, na íntegra</span><span class="p-17 mute" style="display:block;margin-top:4px">o código que o novo vai espelhar</span></span></div>
+<div><span class="meta" style="flex:none;width:28px">03</span><span><span class="t-22" style="display:block">O padrão a seguir</span><span class="p-17 mute" style="display:block;margin-top:4px">e as invariantes que valem ali</span></span></div>
+<div><span class="meta" style="flex:none;width:28px">04</span><span><span class="t-22" style="display:block">Onde o teste vai falhar</span><span class="p-17 mute" style="display:block;margin-top:4px">a suíte que mede a mudança</span></span></div>
+</div>
+</div>
+</div>
+<aside class="notes">O vizinho vem inteiro porque é o código que a sessão vai copiar. Os outros arquivos vêm só pelo caminho, e ela lê a fatia que faltar.</aside>
+</section>
+
+<!-- 10 · When not to: decision flow, irregular diagram -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">Tarefa que cabe numa função segue direto.</h2>
+<p class="subtitle">Com o arquivo já nomeado e uma mudança pequena, não há reconhecimento para delegar.</p>
+<div class="body center">
+<div class="diagram" style="width:1152px;height:400px">
+<svg class="wires" aria-hidden="true">
+<path class="to" d="M230 100 L306 100"></path>
+<path data-step="1" class="to" d="M650 100 L816 100"></path>
+<path data-step="2" class="to" d="M480 200 L480 296"></path>
+<path data-step="2" class="to" d="M650 350 L816 350"></path>
+</svg>
+<div class="node" style="left:0;top:54px;width:230px;height:92px">Tarefa nova</div>
+<div class="node decision" style="left:310px;top:0;width:340px;height:200px;padding:0 72px">Arquivo nomeado e mudança que cabe numa função?</div>
+<div data-step="1" class="node is-accent" style="left:820px;top:54px;width:332px;height:92px">Siga direto ao Edit<small>sem subagente e sem digest</small></div>
+<div data-step="2" class="node" style="left:310px;top:300px;width:340px;height:100px">Delegue ao Explore<small class="mute">com formato e teto para o digest</small></div>
+<div data-step="2" class="node" style="left:820px;top:300px;width:332px;height:100px">Escreva sobre o digest<small class="mute">lendo só o que ele nomeia</small></div>
+<div data-step="1" class="label at" style="left:664px;top:74px;line-height:16px">sim</div>
+<div data-step="2" class="label at" style="left:494px;top:238px;line-height:16px">não</div>
+<div data-step="2" class="label at" style="left:650px;top:324px;width:170px;text-align:center;line-height:16px">com o digest</div>
+<div data-step="2" class="mute at" style="left:0;top:306px;width:250px;font-size:16px;line-height:1.35">Enquanto o Explore roda, a sessão não lê código: o que ela ler, ele vai trazer de novo.</div>
+</div>
+</div>
+<aside class="notes">Delegar tem custo fixo: o subagente leva uns dois minutos e gasta os tokens dele. Para mudança pequena, não compensa.</aside>
+</section>
+
+<!-- 11 · Limits and the gap: four cards, one marked as a gap -->
+<section class="slide" data-head="Fora da janela">
+<h2 class="title">O que a delegação não resolve sozinha.</h2>
+<p class="subtitle">Três limites conhecidos e uma lacuna: o gasto total, somando o subagente, ficou sem medição.</p>
+<div class="body grid cols-2">
+<div class="card">
+<i data-icon="file-x" data-size="36"></i>
+<div class="stack gap-8"><span class="t-26">O Explore começa sem o CLAUDE.md</span><span class="p-20 mute">Ele pula o arquivo para ser rápido. Copie no pedido as regras de que ele precisa.</span></div>
+</div>
+<div class="card">
+<i data-icon="rows-3" data-size="36"></i>
+<div class="stack gap-8"><span class="t-26">Leitura fatiada devolve os turnos</span><span class="p-20 mute">A primeira sessão delegada leu 76 kB em 25 turnos e chegou a 105k; a meta é perto de 48k.</span></div>
+</div>
+<div class="card">
+<i data-icon="hard-drive" data-size="36"></i>
+<div class="stack gap-8"><span class="t-26">O isolamento é só de contexto</span><span class="p-20 mute">Disco e memória são os mesmos: subagente que escreve altera os seus arquivos.</span></div>
+</div>
+<div class="card" style="border-style:dashed;border-color:var(--rule-strong)">
+<span class="tag" style="align-self:flex-start">Lacuna</span>
+<div class="stack gap-8"><span class="t-26">O gasto total não foi medido</span><span class="p-20 mute">Os tokens do subagente contam no mesmo uso, e a soma não está no material.</span></div>
+</div>
+</div>
+<aside class="notes">A doc atual lembra que subagente também gasta tokens e pode demorar mais. Quem adotar deve medir a soma, que este material não traz.</aside>
+</section>
+
+<!-- 12 · Closing: the cover's promise again, with the ask -->
+<section class="slide on-accent" data-head="Fora da janela">
+<div class="body bare" style="display:flex;align-items:center">
+<p class="t-close">Fora da janela. <span class="tone-2" style="display:block">Quanto custa a sua primeira linha?</span></p>
+</div>
+<div class="foot">
+<div>
+<div class="label-caps">01 · Meça</div>
+<div style="margin-top:6px;font-size:21px;line-height:1.35">Rode /context antes do primeiro Edit e anote o total.</div>
+</div>
+<div>
+<div class="label-caps">02 · Delegue</div>
+<div style="margin-top:6px;font-size:21px;line-height:1.35">Na próxima tarefa, comece pelo Explore, com teto no digest.</div>
+</div>
+<div>
+<div class="label-caps">03 · Compare</div>
+<div style="margin-top:6px;font-size:21px;line-height:1.35">Tokens e turnos até a primeira linha, com e sem.</div>
+</div>
+</div>
+<aside class="notes">Os números daqui são de um repositório. Meçam uma tarefa de cada jeito e tragam os de vocês.</aside>
+</section>

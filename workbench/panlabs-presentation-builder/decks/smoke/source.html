@@ -47,7 +47,7 @@
 <h2 class="title">Fluxo regular e código.</h2>
 <p class="subtitle">Cadeia de nós com seta desenhada pelo montador.</p>
 <div class="body spread">
-<div class="flow" style="height:120px"><div class="node">Ler<small class="mute">o material</small></div><i class="to"></i><div class="node">Decidir</div><i class="to"></i><div class="node is-accent">Construir</div><i class="to"></i><div class="node is-ghost">Revisar</div></div>
+<div class="flow" style="height:120px"><div class="node">Ler<small class="mute">o material</small></div><i class="to"></i><div class="node" data-step="1" data-step-in="foco">Decidir</div><i class="to"></i><div class="node is-accent" data-step="2" data-step-in="foco">Construir</div><i class="to"></i><div class="node is-ghost">Revisar</div></div>
 <div class="code"><span class="ln">1</span>.slide > * {
 <span class="hl"><span class="ln">2</span>  transition: opacity 0.9s <span class="accent">cubic-bezier(.16, 1, .3, 1)</span>;</span><span class="ln">3</span>}</div>
 </div>

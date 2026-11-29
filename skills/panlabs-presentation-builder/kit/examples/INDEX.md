@@ -52,10 +52,7 @@ Nestes o gráfico já está declarado, do jeito que o [CHARTS.md](../../CHARTS.m
 - [32-chart-bars.html](32-chart-bars.html): barras com linha de referência. [33-chart-columns-list.html](33-chart-columns-list.html): colunas, ao lado de uma lista curta.
 - [06-chart-range.html](06-chart-range.html): faixas. [35-chart-slope.html](35-chart-slope.html): inclinação. [36-chart-waterfall.html](36-chart-waterfall.html): cascata.
 - [43-chart-series-numbers.html](43-chart-series-numbers.html): várias séries num painel, ao lado de números. O botão «Repetir» do painel não faz nada no kit: não o copie.
-
-Nestes três o gráfico ainda é o digitado à mão do deck aprovado. **Copie o casco, não as barras**: declare as suas, nas formas `bars`, `diverging` e `share`.
-
-- [10-big-number-bars.html](10-big-number-bars.html): número gigante ao lado de barras. [34-chart-diverging.html](34-chart-diverging.html): divergente. [37-chart-share.html](37-chart-share.html): participação.
+- [10-big-number-bars.html](10-big-number-bars.html): barras ao lado de um número gigante; o número é do slide, e o destaque das barras sai branco (`accent: false`) porque o acento já foi gasto nele. [34-chart-diverging.html](34-chart-diverging.html): divergente. [37-chart-share.html](37-chart-share.html): participação, com as listas do slide alinhadas sob cada parte.
 
 ## Pranchas da vitrine
 

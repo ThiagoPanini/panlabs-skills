@@ -50,7 +50,9 @@ const PLANTS = [
   {
     defect: 'a quoted formula is taken for a use of it',
     plant: rewrite("bare = QUOTED.sub(' ', text)", 'bare = text'),
-    fix: /make count\.py leave these alone: ready-contrast · slide 10 · body «Não é X, é Y»[\s\S]*make count\.py count decks\/gabarito clean/,
+    // The gabarito's slide 10 quoted the formula in its body until #282 declared that chart;
+    // the label now lives in the chart's JSON, which the count never reads.
+    fix: /make count\.py leave these alone: ready-contrast · slide 10 · body «Não é X, é Y»/,
   },
   {
     defect: 'the contrast pattern takes any «… é X. … é Y», and points at the gabarito\'s slide 08',

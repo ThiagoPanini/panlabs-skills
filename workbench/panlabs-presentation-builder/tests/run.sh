@@ -50,6 +50,15 @@
 #                        the photos, the deck untouched. Whatever judges composition later
 #                        speaks through this verdict.
 #
+#   3  THE MATERIAL      check-extract proves it measures (six copies of the reader, each
+#      READER            with one defect planted, must go red naming the repair), then
+#                        every file under material/ is read by the skill's extract.py and
+#                        held to the expected.json beside it, and every damaged copy and the
+#                        pdf on a machine without pypdf must exit non-zero naming why. It
+#                        opens no browser and stands on nothing above it -- it is last only
+#                        because the registry is append-only --, so check-extract.cjs may
+#                        also be run by itself, beside a suite that renders.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -148,5 +157,11 @@ done
 step "decks/smoke" node "$HERE/check-render.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/source.html"
 end_layer 2
+
+echo
+echo "════ layer 3 · the material reader ════"
+step "check-extract proves it measures" node "$HERE/check-extract.proof.cjs"
+step "material/" node "$HERE/check-extract.cjs" "$SKILL/extract.py"
+end_layer 3
 
 printf '\n════ green -- every layer measured, nothing red\n'

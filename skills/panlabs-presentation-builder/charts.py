@@ -1,0 +1,1932 @@
+#!/usr/bin/env python3
+# charts.py -- the chart drawer of the presentation kit (#278, carried whole from the
+# #269 prototype).
+#
+# Responsibility: turn a declared chart (data, form, highlight) into one
+# self-contained <svg> element. The model that composes a deck never types a
+# coordinate, a font size or a colour: it writes a small JSON spec, and this
+# file does the arithmetic -- scales, label placement, collision handling.
+# The assembler calls draw() for every <figure class="chart"> declared in a
+# deck source; unread() names the fields a declaration carries that no form
+# reads, so the assembler can warn about them.
+#
+#   draw(spec: dict) -> str          one <svg>...</svg>, sized as requested
+#   unread(spec: dict) -> list       the spec's fields no form reads
+#   python3 charts.py < spec.json    prints the SVG
+#   python3 charts.py --check < spec.json
+#                                    also audits the drawing (text outside the
+#                                    box, text touching text) on stderr, exit 1
+#
+# Rules this file keeps:
+#   * Colours only through the page's custom properties, inside `style`.
+#   * No <style>, no id: two charts can live in the same document.
+#   * Inter is inherited from the page; mono is `font-family:var(--mono)`.
+#   * Numbers are written in Brazilian Portuguese (1.234,5).
+#   * Text never leaves the SVG box nor touches other text. There is no
+#     browser at draw time, so width is estimated from measured advances
+#     (see ADVANCES below) and collisions are solved here: a label is moved,
+#     shrunk, clipped with an ellipsis or, when it is secondary, dropped.
+#   * Every data mark carries data-tip / data-tip-context for the stage.
+#
+# Forms: bars, columns, line, share, slope, waterfall, diverging, range, spark.
+# The spec of each form is documented in CHARTS.md, next to this file.
+
+import json
+import math
+import os
+import sys
+from decimal import Decimal
+
+DEFAULT_SIZE = (1152, 400)
+# CHARTS_DEBUG=1 writes the estimated width on every text (data-est), so a
+# measurement in the browser can compare the estimate with the painted width.
+DEBUG = os.environ.get("CHARTS_DEBUG") == "1"
+FORM_SIZE = {"spark": (320, 80)}
+
+# -- tokens ------------------------------------------------------------------
+
+INK = "var(--ink)"
+MUTE = "var(--mute)"
+DATA2 = "var(--data-2)"
+DIM = "var(--dim)"
+ACCENT = "var(--accent)"
+BG = "var(--bg)"
+RULE = "var(--rule)"
+RULE_WEAK = "var(--rule-weak)"
+RULE_STRONG = "var(--rule-strong)"
+SURFACE_UP = "var(--surface-up)"
+BAR = "var(--bar)"
+
+# Type sizes, in px: (on a full 1152 x 400 box, floor on a small box).
+TYPE = {
+    "label": (22, 15),    # a category name
+    "sub": (20, 14),      # a category name under a column or a share
+    "strong": (24, 15),   # a medium-weight name or a value at a point
+    "slope": (26, 15),    # the name-and-value at each end of a slope
+    "value": (20, 13),    # a value at a mark, mono
+    "tick": (15, 12),     # an axis tick, mono
+    "cap": (14, 12),      # a column header, a reference caption, mono
+    "note": (13, 11),     # a sub-label, mono
+    "small": (16, 12),    # a sub-label, Inter
+    "hero": (72, 30),     # the one number the chart exists to deliver
+}
+
+
+class SpecError(ValueError):
+    """The spec cannot be drawn; the message says what to change."""
+
+
+# -- text width --------------------------------------------------------------
+#
+# ADVANCES: measured once in the browser, in the #269 prototype, in
+# 1/1000 em. Inter has an optical-size axis (14 to 32 px) and a linear weight
+# axis, so four corners describe every size and weight used here. Paper Mono
+# is fixed-pitch. The headless Chromium that captures the decks rounds each
+# glyph advance to a whole pixel; a desktop browser does not. The estimate is
+# the larger of the two, so it holds in both.
+
+MONO_ADVANCE = 0.6055
+_CHARS = (
+    ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNO'
+    'PQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~á'
+    'àâãäéêèíïóôõöúüçñÁÀÂÃÉÊÍÓÔÕÚÜÇÑ×·–—«»↑↓−°±…ºª€£'
+)
+_INTER = {
+    (400, 14): (
+        281, 288, 466, 633, 642, 982, 644, 300, 365, 365, 645, 662, 288, 460, 288, 360, 631, 407, 610, 618, 646, 593, 582, 566,
+        619, 582, 288, 302, 662, 662, 662, 511, 966, 690, 654, 730, 722, 601, 590, 746, 743, 269, 571, 672, 565, 903, 753, 765,
+        639, 765, 644, 642, 645, 744, 690, 985, 682, 679, 629, 365, 360, 365, 471, 490, 323, 612, 612, 571, 612, 583, 370, 613,
+        591, 242, 242, 549, 242, 876, 591, 600, 612, 612, 392, 528, 342, 591, 572, 818, 546, 572, 552, 426, 332, 426, 662, 612,
+        612, 612, 612, 613, 583, 583, 615, 242, 278, 600, 600, 600, 612, 591, 591, 571, 591, 690, 690, 690, 690, 601, 601, 269,
+        765, 765, 765, 744, 744, 730, 753, 662, 288, 500, 1000, 582, 582, 834, 834, 662, 456, 662, 864, 482, 454, 666, 611,
+    ),
+    (400, 32): (
+        250, 220, 403, 600, 614, 844, 608, 254, 299, 299, 612, 628, 220, 429, 220, 325, 613, 362, 561, 599, 618, 577, 574, 516,
+        582, 574, 220, 223, 628, 628, 628, 524, 974, 653, 638, 722, 689, 580, 554, 730, 708, 232, 535, 634, 535, 857, 710, 749,
+        612, 749, 632, 614, 610, 703, 653, 949, 646, 643, 613, 299, 325, 299, 438, 454, 241, 566, 565, 523, 565, 536, 306, 565,
+        547, 206, 206, 507, 206, 839, 547, 549, 565, 565, 313, 475, 316, 547, 521, 752, 507, 521, 479, 385, 296, 385, 628, 566,
+        566, 566, 566, 613, 536, 536, 615, 206, 278, 549, 549, 549, 612, 547, 547, 523, 547, 653, 653, 653, 653, 580, 580, 232,
+        749, 749, 749, 703, 703, 722, 710, 628, 220, 500, 1000, 523, 523, 803, 803, 628, 423, 628, 659, 446, 422, 634, 582,
+    ),
+    (600, 14): (
+        252, 321, 523, 644, 650, 1004, 663, 326, 373, 373, 664, 673, 319, 465, 319, 379, 660, 423, 623, 636, 666, 612, 604, 576,
+        640, 604, 319, 329, 673, 673, 673, 544, 999, 728, 659, 737, 722, 605, 588, 749, 746, 277, 580, 703, 565, 922, 759, 769,
+        645, 773, 652, 650, 660, 736, 728, 1020, 720, 713, 652, 373, 379, 373, 481, 515, 351, 624, 624, 583, 624, 591, 389, 626,
+        612, 262, 262, 569, 262, 900, 612, 609, 624, 624, 413, 549, 369, 612, 598, 839, 569, 600, 566, 455, 359, 455, 673, 624,
+        624, 624, 624, 675, 591, 591, 678, 262, 343, 609, 609, 609, 687, 612, 612, 583, 612, 728, 728, 728, 728, 605, 605, 277,
+        769, 769, 769, 736, 736, 737, 759, 673, 319, 500, 1000, 634, 634, 881, 881, 673, 458, 673, 956, 487, 460, 679, 629,
+    ),
+    (600, 32): (
+        226, 238, 449, 617, 640, 906, 634, 266, 321, 321, 637, 646, 236, 439, 236, 351, 638, 380, 586, 613, 644, 592, 590, 539,
+        604, 590, 236, 239, 646, 646, 646, 553, 996, 693, 643, 725, 697, 599, 572, 734, 715, 250, 553, 668, 550, 882, 720, 748,
+        625, 748, 644, 640, 627, 704, 688, 981, 680, 674, 627, 321, 351, 321, 455, 468, 277, 586, 587, 544, 587, 553, 349, 587,
+        573, 232, 233, 536, 232, 869, 573, 570, 587, 587, 353, 505, 354, 573, 553, 796, 527, 553, 508, 421, 330, 421, 646, 586,
+        586, 586, 586, 675, 553, 553, 678, 232, 343, 570, 570, 570, 687, 573, 573, 544, 573, 693, 693, 693, 693, 599, 599, 250,
+        748, 748, 748, 704, 704, 725, 720, 646, 236, 500, 1000, 586, 586, 856, 856, 646, 432, 646, 709, 459, 437, 652, 601,
+    ),
+}
+_INDEX = {ch: i for i, ch in enumerate(_CHARS)}
+_UNKNOWN = 720
+
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def text_width(text, size, weight=400, mono=False, spacing=0.0):
+    """Estimated width in px of `text`; `spacing` is letter-spacing in px."""
+    text = str(text)
+    if not text:
+        return 0.0
+    if mono:
+        advances = [MONO_ADVANCE] * len(text)
+    else:
+        fo = _clamp((size - 14) / 18.0, 0.0, 1.0)
+        fw = _clamp((weight - 400) / 200.0, 0.0, 1.0)
+        a, b, c, d = _INTER[(400, 14)], _INTER[(400, 32)], _INTER[(600, 14)], _INTER[(600, 32)]
+        advances = []
+        for ch in text:
+            i = _INDEX.get(ch)
+            if i is None:
+                advances.append(_UNKNOWN / 1000.0)
+                continue
+            light = a[i] + (b[i] - a[i]) * fo
+            heavy = c[i] + (d[i] - c[i]) * fo
+            advances.append((light + (heavy - light) * fw) / 1000.0)
+    exact = sum(advances) * size
+    if mono:
+        hinted = sum(math.floor(v * size + 0.5) for v in advances)
+    else:
+        # The hinter may push a glyph to the next whole pixel, never further.
+        hinted = sum(math.ceil(v * size - 0.05) for v in advances)
+    gaps = len(text) if spacing >= 0 else len(text) - 1
+    return max(exact, hinted) + spacing * gaps
+
+
+def clip(text, max_w, size, weight=400, mono=False, spacing=0.0):
+    """`text`, cut with an ellipsis when it is wider than `max_w`."""
+    text = str(text)
+    if text_width(text, size, weight, mono, spacing) <= max_w:
+        return text
+    while len(text) > 1 and text_width(text.rstrip() + "…", size, weight, mono, spacing) > max_w:
+        text = text[:-1]
+    return text.rstrip(" ,;:·-–") + "…"
+
+
+def wrap(text, max_w, size, weight=400, max_lines=2):
+    """Greedy word wrap into at most `max_lines` lines."""
+    words = str(text).split()
+    lines, cur = [], ""
+    for word in words:
+        trial = (cur + " " + word).strip()
+        if not cur or text_width(trial, size, weight) <= max_w:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = word
+    lines.append(cur)
+    if len(lines) > max_lines:
+        lines = lines[: max_lines - 1] + [" ".join(lines[max_lines - 1:])]
+    return lines
+
+
+def fit_lines(text, max_w, size, floor, weight=400, max_lines=2):
+    """Wrap, then shrink, then clip: returns (lines, size)."""
+    while True:
+        lines = wrap(text, max_w, size, weight, max_lines)
+        if all(text_width(line, size, weight) <= max_w for line in lines) or size <= floor:
+            break
+        size = max(floor, size - 1)
+    return [clip(line, max_w, size, weight) for line in lines], size
+
+
+# -- numbers -----------------------------------------------------------------
+
+PREFIX_UNITS = {"R$": "R$ ", "US$": "US$ ", "$": "$", "€": "€", "£": "£"}
+
+
+def _decimals_of(v):
+    if isinstance(v, bool) or isinstance(v, int):
+        return 0
+    if isinstance(v, Decimal):
+        return max(0, -v.as_tuple().exponent)
+    r = repr(float(v))
+    if "e" in r or "." not in r:
+        return 0
+    return min(3, len(r.split(".")[1]))
+
+
+def format_number(v, decimals=0):
+    """1234.5 -> '1.234,5'; the minus is the real minus sign."""
+    v = float(v)
+    s = f"{abs(v):,.{decimals}f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+    is_zero = not any(ch in "123456789" for ch in s)
+    return ("−" + s) if (v < 0 and not is_zero) else s
+
+
+def with_unit(text, unit):
+    if not unit:
+        return text
+    if unit in PREFIX_UNITS:
+        return PREFIX_UNITS[unit] + text
+    if unit[0] in "%×°":
+        return text + unit
+    return text + " " + unit
+
+
+# -- svg ---------------------------------------------------------------------
+
+def esc(s):
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def num(v):
+    s = f"{v:.1f}"
+    return s[:-2] if s.endswith(".0") else s
+
+
+def crisp(v):
+    """A coordinate that puts a 1 px line on the pixel grid."""
+    return math.floor(v) + 0.5
+
+
+def seg_hits_box(x0, y0, x1, y1, box, pad=0.0):
+    """Does the segment cross the box (Liang-Barsky)?"""
+    bx0, by0, bx1, by1 = box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - bx0), (dx, bx1 - x0), (-dy, y0 - by0), (dy, by1 - y0)):
+        if p == 0:
+            if q < 0:
+                return False
+        else:
+            r = q / p
+            if p < 0:
+                if r > t1:
+                    return False
+                t0 = max(t0, r)
+            else:
+                if r < t0:
+                    return False
+                t1 = min(t1, r)
+    return t0 <= t1
+
+
+def spread(wants, gap, lo, hi):
+    """Positions as close to `wants` as possible, `gap` apart, within lo..hi."""
+    n = len(wants)
+    if n == 0:
+        return []
+    if n > 1:
+        gap = min(gap, max(0.0, hi - lo) / (n - 1))
+    order = sorted(range(n), key=lambda i: wants[i])
+    pos = [wants[i] for i in order]
+    clusters = []
+    for k in range(n):
+        clusters.append([k, 1, pos[k]])
+        while len(clusters) > 1:
+            a, b = clusters[-2], clusters[-1]
+            if a[2] + a[1] * gap <= b[2] + 1e-9:
+                break
+            cnt = a[1] + b[1]
+            start = sum(pos[j] - (j - a[0]) * gap for j in range(a[0], a[0] + cnt)) / cnt
+            clusters[-2:] = [[a[0], cnt, start]]
+    out = [0.0] * n
+    for first, cnt, start in clusters:
+        start = _clamp(start, lo, max(lo, hi - (cnt - 1) * gap))
+        for j in range(cnt):
+            out[first + j] = start + j * gap
+    for k in range(1, n):
+        out[k] = max(out[k], out[k - 1] + gap)
+    out[-1] = min(out[-1], hi)
+    for k in range(n - 2, -1, -1):
+        out[k] = min(out[k], out[k + 1] - gap)
+    res = [0.0] * n
+    for k, i in enumerate(order):
+        res[i] = out[k]
+    return res
+
+
+def nice_ticks(lo, hi, target=4):
+    span = hi - lo
+    if span <= 0:
+        return [lo]
+    raw = span / target
+    mag = 10 ** math.floor(math.log10(raw))
+    step = mag
+    for m in (1, 2, 2.5, 5, 10):
+        step = m * mag
+        if span / step <= target + 0.5:
+            break
+    start = math.floor(lo / step + 1e-9) * step
+    ticks = []
+    v = start
+    while v <= hi + step * 1e-6:
+        ticks.append(round(v, 10))
+        v += step
+    if ticks[-1] < hi - step * 1e-6:
+        ticks.append(round(ticks[-1] + step, 10))
+    return ticks
+
+
+class Canvas:
+    """Collects the SVG pieces and remembers where every text was put."""
+
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.parts = []
+        self.boxes = []      # (x0, y0, x1, y1, text): estimated text boxes
+        self.blocks = []     # other boxes a secondary label must keep off
+
+    def add(self, s):
+        self.parts.append(s)
+
+    @staticmethod
+    def _tip(tip):
+        if not tip:
+            return ""
+        return f' data-tip="{esc(tip[0])}" data-tip-context="{esc(tip[1])}"'
+
+    def rect(self, x, y, w, h, fill, rx=0, tip=None):
+        r = f' rx="{num(rx)}"' if rx else ""
+        self.add(f'<rect x="{num(x)}" y="{num(y)}" width="{num(max(w, 0))}" height="{num(max(h, 0))}"{r}'
+                 f' style="fill:{fill}"{self._tip(tip)}></rect>')
+
+    def frame(self, x, y, w, h, stroke, width=2, opacity=None, tip=None):
+        op = f";stroke-opacity:{opacity}" if opacity is not None else ""
+        self.add(f'<rect x="{num(x)}" y="{num(y)}" width="{num(max(w, 0))}" height="{num(max(h, 0))}"'
+                 f' stroke-width="{num(width)}" style="stroke:{stroke}{op}"'
+                 f' pointer-events="all"{self._tip(tip)}></rect>')
+
+    def path(self, d, stroke=None, fill=None, width=1, dash=None, opacity=None, cap=None, tip=None):
+        style = []
+        if fill:
+            style.append(f"fill:{fill}")
+        if stroke:
+            style.append(f"stroke:{stroke}")
+        if opacity is not None:
+            style.append(f"stroke-opacity:{opacity}")
+        attrs = ""
+        if stroke and width != 1:
+            attrs += f' stroke-width="{num(width)}"'
+        if dash:
+            attrs += f' stroke-dasharray="{dash}"'
+        if cap:
+            attrs += ' stroke-linecap="round" stroke-linejoin="round"'
+        self.add(f'<path d="{d}"{attrs} style="{";".join(style)}"{self._tip(tip)}></path>')
+
+    def hline(self, x0, x1, y, stroke, dash=None, opacity=None):
+        self.path(f"M{num(x0)} {num(crisp(y))}H{num(x1)}", stroke=stroke, dash=dash, opacity=opacity)
+
+    def vline(self, x, y0, y1, stroke, dash=None, opacity=None):
+        self.path(f"M{num(crisp(x))} {num(y0)}V{num(y1)}", stroke=stroke, dash=dash, opacity=opacity)
+
+    def dot(self, cx, cy, r, fill, tip=None):
+        self.add(f'<circle cx="{num(cx)}" cy="{num(cy)}" r="{num(r)}" style="fill:{fill}"{self._tip(tip)}></circle>')
+
+    def hit(self, cx, cy, r, tip):
+        """An invisible mark: it only carries the tooltip of a point."""
+        self.add(f'<circle cx="{num(cx)}" cy="{num(cy)}" r="{num(r)}" fill="none" pointer-events="all"'
+                 f'{self._tip(tip)}></circle>')
+
+    @staticmethod
+    def box(x, y, w, size, anchor="start"):
+        if anchor == "end":
+            x0 = x - w
+        elif anchor == "middle":
+            x0 = x - w / 2.0
+        else:
+            x0 = x
+        return (x0, y - 0.76 * size, x0 + w, y + 0.22 * size)
+
+    def inside(self, box, pad=0.0):
+        return box[0] >= -pad and box[1] >= -pad and box[2] <= self.w + pad and box[3] <= self.h + pad
+
+    def free(self, box, pad=3.0):
+        """Is the box inside the canvas and clear of every text and block?"""
+        if not self.inside(box, 0.5):
+            return False
+        for b in self.boxes + self.blocks:
+            if box[0] < b[2] + pad and b[0] < box[2] + pad and box[1] < b[3] + pad and b[1] < box[3] + pad:
+                return False
+        return True
+
+    def text(self, x, y, s, size, fill, weight=400, anchor="start", mono=False, spacing=0.0, halo=False,
+             soft=False):
+        """Draw text with its baseline at y; returns the estimated box.
+
+        The last line of defence of the layout: a text wider than the canvas
+        is clipped, a text that would leave the canvas is pushed back in, and
+        a `soft` (secondary) text that would touch another one is not drawn.
+        """
+        s = str(s)
+        w = text_width(s, size, weight, mono, spacing)
+        if w > self.w - 2:
+            s = clip(s, self.w - 2, size, weight, mono, spacing)
+            w = text_width(s, size, weight, mono, spacing)
+        box = self.box(x, y, w, size, anchor)
+        dx = max(0.0, -box[0]) - max(0.0, box[2] - self.w)
+        dy = max(0.0, -box[1]) - max(0.0, box[3] - self.h)
+        if dx or dy:
+            x, y = x + dx, y + dy
+            box = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
+        if soft and not self.free(box, 2):
+            return None
+        self.boxes.append(box + (s,))
+        attrs = f' x="{num(x)}" y="{num(y)}" font-size="{num(size)}"'
+        if weight != 400:
+            attrs += f' font-weight="{weight}"'
+        if anchor != "start":
+            attrs += f' text-anchor="{anchor}"'
+        if spacing:
+            attrs += f' letter-spacing="{spacing:.2f}"'
+        style = f"fill:{fill}"
+        if mono:
+            style = "font-family:var(--mono);" + style
+        if DEBUG:
+            attrs += f' data-est="{w:.1f}"'
+        if halo:
+            attrs += ' stroke-width="7" stroke-linejoin="round" paint-order="stroke"'
+            style += f";stroke:{BG}"
+        self.add(f'<text{attrs} style="{style}">{esc(s)}</text>')
+        return box
+
+    def audit(self):
+        """Layout problems by the estimate: a list of plain sentences."""
+        problems = []
+        for i, a in enumerate(self.boxes):
+            if not self.inside(a[:4], 0.5):
+                problems.append(f'text "{a[4]}" leaves the box')
+            for b in self.boxes[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    problems.append(f'text "{a[4]}" touches "{b[4]}"')
+        return problems
+
+
+# -- the spec, read ----------------------------------------------------------
+
+def _same(a, b):
+    return str(a).strip().casefold() == str(b).strip().casefold()
+
+
+def _number(v, where):
+    if isinstance(v, bool) or not isinstance(v, (int, float, Decimal)):
+        raise SpecError(f"{where}: expected a number, got {v!r}")
+    return v
+
+
+class Plan:
+    """The common fields of a spec, and the choices every form shares."""
+
+    def __init__(self, spec, canvas):
+        self.spec = spec
+        self.c = canvas
+        self.W, self.H = canvas.w, canvas.h
+        self.t = _clamp((min(self.W / 640.0, self.H / 330.0) - 0.6) / 0.4, 0.0, 1.0)
+        self.unit = str(spec.get("unit") or "")
+        self.accent_on = spec.get("accent", True) is not False
+        hl = spec.get("highlight")
+        if hl is None or hl == "":
+            self.hl = []
+        elif isinstance(hl, (list, tuple)):
+            self.hl = [str(h) for h in hl]
+        else:
+            self.hl = [str(hl)]
+        self.decimals = spec.get("decimals")
+        self._seen = 0
+
+    def fs(self, name, factor=1.0):
+        base, floor = TYPE[name]
+        return round((floor + (base - floor) * self.t) * factor * 2) / 2.0
+
+    def learn(self, values):
+        """Decimals are the most any value was written with, unless declared."""
+        for v in values:
+            self._seen = max(self._seen, _decimals_of(v))
+
+    def fmt(self, v, unit=True, decimals=None):
+        d = self.decimals if self.decimals is not None else min(self._seen, 3)
+        if decimals is not None:
+            d = decimals
+        s = format_number(v, int(d))
+        return with_unit(s, self.unit) if unit else s
+
+    def fmt_ref(self, v, unit=True):
+        """A reference keeps its own decimals without lending them to the data."""
+        d = self.decimals if self.decimals is not None else min(max(self._seen, _decimals_of(v)), 3)
+        return self.fmt(v, unit=unit, decimals=d)
+
+    def tones(self, labels, what="label"):
+        """'first' for the highlight, 'other' for further highlights, else 'rest'."""
+        out = ["rest"] * len(labels)
+        for k, h in enumerate(self.hl):
+            hits = [i for i, lab in enumerate(labels) if _same(lab, h)]
+            if not hits:
+                known = ", ".join(f'"{lab}"' for lab in labels)
+                raise SpecError(f'highlight "{h}" matches no {what}; the {what}s are: {known}')
+            for i in hits:
+                out[i] = "first" if k == 0 else "other"
+        return out
+
+    def mark(self, tone, rest=BAR):
+        if tone == "first":
+            return ACCENT if self.accent_on else INK
+        if tone == "other":
+            return INK
+        return rest
+
+    def ink(self, tone, rest=MUTE):
+        """Text colour of a name: the highlight reads in ink."""
+        return INK if tone in ("first", "other") else rest
+
+    def tint(self, tone, rest=MUTE):
+        """Text colour of a value: the highlight reads in the accent."""
+        if tone == "first":
+            return ACCENT if self.accent_on else INK
+        if tone == "other":
+            return INK
+        return rest
+
+
+def _rows(spec, need=("value",)):
+    """`data` as a list of dicts; a row may be written [label, value...]."""
+    data = spec.get("data")
+    if not isinstance(data, list) or not data:
+        raise SpecError('"data" must be a non-empty list of rows')
+    rows = []
+    for i, item in enumerate(data):
+        where = f"data[{i}]"
+        if isinstance(item, dict):
+            row = dict(item)
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            row = {"label": item[0]}
+            rest = list(item[1:])
+            if len(rest) == 1:
+                row["value"] = rest[0]
+            else:
+                row["values"] = rest
+        else:
+            raise SpecError(f'{where}: write a row as {{"label": ..., "value": ...}} or [label, value]')
+        if "label" not in row:
+            raise SpecError(f'{where}: a row needs a "label"')
+        row["label"] = str(row["label"])
+        for key in need:
+            if key not in row:
+                raise SpecError(f'{where} ("{row["label"]}"): missing "{key}"')
+        if "value" in row:
+            _number(row["value"], where)
+        if "values" in row:
+            if not isinstance(row["values"], (list, tuple)):
+                raise SpecError(f'{where}: "values" must be a list')
+            for v in row["values"]:
+                _number(v, where)
+        rows.append(row)
+    return rows
+
+
+def _references(spec):
+    """`reference` (one) or `references` (several): [(value, label)]."""
+    refs = []
+    one = spec.get("reference")
+    many = spec.get("references") or []
+    for i, r in enumerate(([one] if one else []) + list(many)):
+        if not isinstance(r, dict) or "value" not in r:
+            raise SpecError('a reference is written {"value": number, "label": "what it is"}')
+        refs.append((_number(r["value"], "reference"), str(r.get("label") or "")))
+    return refs
+
+
+def _round_right(x, y, w, h, r):
+    r = min(r, w, h / 2.0)
+    return (f"M{num(x)} {num(y)}H{num(x + w - r)}Q{num(x + w)} {num(y)} {num(x + w)} {num(y + r)}"
+            f"V{num(y + h - r)}Q{num(x + w)} {num(y + h)} {num(x + w - r)} {num(y + h)}H{num(x)}Z")
+
+
+def _round_left(x, y, w, h, r):
+    r = min(r, w, h / 2.0)
+    return (f"M{num(x + w)} {num(y)}H{num(x + r)}Q{num(x)} {num(y)} {num(x)} {num(y + r)}"
+            f"V{num(y + h - r)}Q{num(x)} {num(y + h)} {num(x + r)} {num(y + h)}H{num(x + w)}Z")
+
+
+# -- bars --------------------------------------------------------------------
+
+def _bars(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec)
+    n = len(rows)
+    labels = [r["label"] for r in rows]
+    vals = [float(r["value"]) for r in rows]
+    refs = _references(spec)[:1]
+    P.learn([r["value"] for r in rows])
+    tones = P.tones(labels)
+    any_hl = any(t != "rest" for t in tones)
+    vtxt = [P.fmt(r["value"]) for r in rows]
+
+    f_lab, f_val, f_cap = P.fs("label"), P.fs("value"), P.fs("cap")
+    band = round(f_cap * 1.3 + 14) if refs else 0
+    area = H - band
+    lo = min([0.0] + vals + [float(r[0]) for r in refs])
+    hi = max([0.0] + vals + [float(r[0]) for r in refs])
+    if hi == lo:
+        hi = lo + 1.0
+
+    lab_w = max(text_width(lab, f_lab, 500) for lab in labels)
+    side = lab_w + 2.2 * f_lab <= 0.36 * W
+    col_max = 0.36 * W
+    if not side and area / (n * (1.25 * f_lab + 37) + (n - 1) * 10.0) < 0.85:
+        side = True          # no room for a name line over each bar
+        col_max = 0.44 * W
+
+    def name_ink(i):
+        return INK if (tones[i] != "rest" or not any_hl) else MUTE
+
+    def value_ink(i):
+        return INK if tones[i] != "rest" else MUTE
+
+    def ref_line(x0, s):
+        if not refs:
+            return
+        rv, rl = refs[0]
+        xr = x0 + (float(rv) - 0.0) * s
+        c.vline(xr, 2, H, INK, dash="3 3", opacity=0.75)
+        txt = (rl + ": " if rl else "") + P.fmt_ref(rv)
+        tw = text_width(txt, f_cap, mono=True, spacing=0.04 * f_cap)
+        if xr + 11 + tw <= W:
+            c.text(xr + 11, f_cap, clip(txt, W, f_cap, mono=True), f_cap, INK, mono=True, spacing=0.04 * f_cap)
+        else:
+            txt = clip(txt, xr - 13, f_cap, mono=True, spacing=0.04 * f_cap)
+            c.text(xr - 11, f_cap, txt, f_cap, INK, anchor="end", mono=True, spacing=0.04 * f_cap)
+
+    if side:
+        pitch = area / n
+        f_lab = max(11.0, min(f_lab, pitch / 1.3))
+        while f_lab > 15 and max(text_width(lab, f_lab, 500) for lab in labels) + 2.2 * f_lab > col_max:
+            f_lab -= 0.5
+        f_val = max(11.0, min(f_val, f_lab))
+        gap_lab = 2.2 * f_lab
+        lab_w = max(text_width(lab, f_lab, 500) for lab in labels)
+        labcol = round(min(lab_w + gap_lab, col_max))
+        shown = [clip(lab, labcol - 0.8 * f_lab, f_lab, 500) for lab in labels]
+        thick = _clamp(pitch * 0.55, 3.0, 56.0)
+        gapv = 0.7 * f_val
+        sp = 0.02 * f_val
+        vw = [text_width(t, f_val, mono=True, spacing=sp) for t in vtxt]
+        need = (max([w for v, w in zip(vals, vw) if v < 0] + [-gapv]) + gapv
+                + max([w for v, w in zip(vals, vw) if v >= 0] + [-gapv]) + gapv + 0.06 * W)
+        if labcol + need > W:
+            labcol = round(max(0.12 * W, W - need))
+            shown = [clip(lab, labcol - 0.8 * f_lab, f_lab, 500) for lab in labels]
+        avail = W - labcol
+
+        def layout(s):
+            """Where the zero sits and where each value is written, at scale s."""
+            left = max([(-v) * s + gapv + w for v, w in zip(vals, vw) if v < 0] + [0.0])
+            xr = (float(refs[0][0]) * s) if refs else None
+            spots, right = [], 0.0
+            for v, w in zip(vals, vw):
+                if v < 0:
+                    spots.append(None)
+                    continue
+                x = max(v * s, 4.0) + gapv
+                if xr is not None and x - gapv - 3 <= xr <= x + w + 6:
+                    x = xr + gapv
+                spots.append(x)
+                right = max(right, x + w)
+            if xr is not None:
+                right = max(right, xr + 2)
+            return left, right, spots
+
+        s_lo, s_hi = 0.0, avail / (hi - lo)
+        for _ in range(48):
+            mid = (s_lo + s_hi) / 2.0
+            left, right, _spots = layout(mid)
+            if left + right <= avail:
+                s_lo = mid
+            else:
+                s_hi = mid
+        s = s_lo
+        left, right, spots = layout(s)
+        x0 = math.floor(labcol + left)
+        c.vline(x0 - 1, band, H, RULE_STRONG)
+        for i in range(n):
+            cy = band + pitch * (i + 0.5)
+            tone = tones[i]
+            c.text(0, cy + 0.36 * f_lab, shown[i], f_lab, name_ink(i), weight=500 if tone != "rest" else 400)
+            length = max(abs(vals[i]) * s, 4.0)
+            tip = (vtxt[i], labels[i])
+            if vals[i] < 0:
+                c.rect(x0 - 1 - length, cy - thick / 2, length, thick, P.mark(tone), tip=tip)
+                c.text(x0 - 1 - length - gapv, cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i),
+                       anchor="end", mono=True, spacing=sp, soft=True)
+            else:
+                c.rect(x0, cy - thick / 2, length, thick, P.mark(tone), tip=tip)
+                c.text(x0 + spots[i], cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i), mono=True, spacing=sp,
+                       soft=True)
+        ref_line(x0, s)
+        return
+
+    # Stacked: the name and the value on a line, the bar under them.
+    ideal = 1.25 * f_lab + 9 + 28
+    q = min(1.0, area / (n * ideal + (n - 1) * 10.0))
+    f_lab = max(11.0, f_lab * max(q, 0.6))
+    f_val = max(11.0, min(f_val, f_lab) * (1.0 if q >= 1 else max(q, 0.7)))
+    line_h = 1.25 * f_lab
+    gap1 = max(3.0, 9 * q)
+    thick = max(4.0, min(28.0, (area - n * (line_h + gap1) - (n - 1) * 6.0 * q) / n)) if q < 1 else 28.0
+    block = line_h + gap1 + thick
+    row_gap = (area - n * block) / (n - 1) if n > 1 else 0.0
+    row_gap = max(0.0, min(row_gap, block * 0.6))
+    used = n * block + (n - 1) * row_gap
+    y = band + (area - used) / 2.0 if n == 1 else band
+    if n > 1 and used < area:
+        row_gap = (area - n * block) / (n - 1)
+        if row_gap > block * 0.6:          # few rows in a tall box: thicker bars, not a void
+            thick = min(44.0, thick + (row_gap - block * 0.6))
+            block = line_h + gap1 + thick
+            row_gap = (area - n * block) / (n - 1)
+    s = W / (hi - lo)
+    x0 = (0.0 - lo) * s
+    if lo < 0:
+        c.vline(x0, band, H, RULE_STRONG)
+    sp = 0
+    for i in range(n):
+        tone = tones[i]
+        vwid = text_width(vtxt[i], f_val, mono=True)
+        name = clip(labels[i], max(W - vwid - 16, 0.3 * W), f_lab, 500)
+        base = y + line_h * 0.5 + 0.36 * f_lab
+        c.text(0, base, name, f_lab, name_ink(i), weight=500 if tone != "rest" else 400)
+        c.text(W, base, vtxt[i], f_val, value_ink(i), anchor="end", mono=True, soft=True)
+        length = max(abs(vals[i]) * s, 4.0)
+        by = y + line_h + gap1
+        tip = (vtxt[i], labels[i])
+        if vals[i] < 0:
+            c.path(_round_left(x0 - length, by, length, thick, 4), fill=P.mark(tone), tip=tip)
+        else:
+            c.path(_round_right(x0, by, length, thick, 4), fill=P.mark(tone), tip=tip)
+        y += block + row_gap
+    ref_line(x0, s)
+
+
+# -- columns -----------------------------------------------------------------
+
+def _columns(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec)
+    n = len(rows)
+    labels = [r["label"] for r in rows]
+    vals = [float(r["value"]) for r in rows]
+    P.learn([r["value"] for r in rows])
+    tones = P.tones(labels)
+    any_hl = any(t != "rest" for t in tones)
+    vtxt = [P.fmt(r["value"]) for r in rows]
+    hero = n <= 3
+
+    pad = min(28.0, W * 0.025) if hero else min(16.0, W * 0.014)
+    g = 0.19 if hero else 0.4
+    colw = (W - 2 * pad) / (n + (n - 1) * g)
+    pitch = colw * (1 + g)
+
+    f_lab = P.fs("sub")
+    lab_room = (W - 2 * pad) if n == 1 else min(pitch - 12, colw + (pad if hero else 2 * pad))
+    fitted = [fit_lines(lab, lab_room, f_lab, 11.0) for lab in labels]
+    f_lab = min(size for _lines, size in fitted)
+    fitted = [fit_lines(lab, lab_room, f_lab, f_lab)[0] for lab in labels]
+    n_lines = max(len(lines) for lines in fitted)
+    band = 14 + n_lines * 1.3 * f_lab
+
+    if hero:
+        f_v, weight, sp_em = min(P.fs("hero"), H * 0.2), 600, -0.04
+    else:
+        f_v, weight, sp_em = P.fs("strong"), 500, 0.0
+    while f_v > 11 and max(text_width(t, f_v, weight, spacing=sp_em * f_v) for t in vtxt) > (colw if hero else pitch - 8):
+        f_v -= 1
+    vgap = (12 + 0.14 * f_v) if hero else 10.0
+    room = 0.76 * f_v + vgap + (6 if hero else 3)
+
+    lo, hi = min([0.0] + vals), max([0.0] + vals)
+    if hi == lo:
+        hi = lo + 1.0
+    top = room if hi > 0 else 2.0
+    bottom = H - band - (room if lo < 0 else 0.0)
+    s = (bottom - top) / (hi - lo)
+    zero = top + hi * s
+    c.hline(0, W, zero, RULE_STRONG)
+    order = sorted(range(n), key=lambda i: tones[i] == "rest")       # the highlight is written first
+    for i in order:
+        x = pad + i * pitch
+        tone = tones[i]
+        height = max(abs(vals[i]) * s, 2.0)
+        tip = (vtxt[i], labels[i])
+        tx, anchor = (x, "start") if hero else (x + colw / 2.0, "middle")
+        if vals[i] < 0:
+            c.rect(x, zero, colw, height, P.mark(tone), tip=tip)
+            vy = zero + height + vgap + 0.74 * f_v
+        else:
+            c.rect(x, zero - height, colw, height, P.mark(tone), tip=tip)
+            vy = zero - height - vgap
+        c.text(tx, vy, vtxt[i], f_v, P.tint(tone), weight=weight, anchor=anchor, spacing=sp_em * f_v,
+               soft=(tone == "rest"))
+        for k, line in enumerate(fitted[i]):
+            c.text(tx, H - band + 14 + (k + 0.76) * 1.3 * f_lab, line, f_lab,
+                   INK if (tone != "rest" or not any_hl) else MUTE, anchor=anchor, soft=(tone == "rest"))
+
+
+# -- line --------------------------------------------------------------------
+
+def _series(spec):
+    if "series" in spec:
+        raw = spec["series"]
+        if not isinstance(raw, list) or not raw:
+            raise SpecError('"series" must be a non-empty list')
+        out = []
+        for i, s in enumerate(raw):
+            if not isinstance(s, dict) or "values" not in s:
+                raise SpecError(f'series[{i}]: write a series as {{"name": ..., "values": [...]}}')
+            out.append({"name": str(s.get("name") or ""), "values": list(s["values"]),
+                        "reference": bool(s.get("reference"))})
+    elif "values" in spec:
+        out = [{"name": str(spec.get("name") or ""), "values": list(spec["values"]), "reference": False}]
+    else:
+        raise SpecError('a line needs "values" (one series) or "series" (several)')
+    n = len(out[0]["values"])
+    for s in out:
+        if len(s["values"]) != n:
+            raise SpecError("every series must have the same number of values")
+        for v in s["values"]:
+            _number(v, "values")
+    if n < 2:
+        raise SpecError("a line needs at least two values")
+    return out
+
+
+def _line(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    series = _series(spec)
+    m, n = len(series), len(series[0]["values"])
+    multi = m > 1
+    xs = [str(x) for x in (spec.get("x") or [])]
+    if xs and len(xs) != n:
+        raise SpecError(f'"x" has {len(xs)} labels for {n} values')
+    refs = _references(spec)
+    groups = spec.get("groups") or []
+    if groups and sum(int(g.get("count", 0)) for g in groups) != n:
+        raise SpecError(f'the "count" of the groups must add up to the {n} values')
+    axes = spec.get("axes") or {}
+    area = bool(spec.get("area"))
+    P.learn([v for s in series for v in s["values"]])
+    vals = [[float(v) for v in s["values"]] for s in series]
+    names = [s["name"] for s in series]
+
+    # What is highlighted: a series when there are several, a point when one.
+    hp = None
+    if multi:
+        tones = P.tones(names, "series")
+        point = spec.get("highlight_point")
+        if point is not None:
+            hits = [j for j, x in enumerate(xs) if _same(x, point)]
+            if not hits:
+                raise SpecError(f'highlight_point "{point}" matches no "x" label')
+            hp = hits[0]
+        hs = tones.index("first") if "first" in tones else None
+    else:
+        tones = ["rest"]
+        hs = 0
+        if P.hl:
+            if not xs:
+                raise SpecError('to highlight a point, give the "x" labels and name one of them')
+            ptones = P.tones(xs, "x label")
+            hp = ptones.index("first")
+
+    f_tick, f_pt, f_lab, f_cap = P.fs("tick"), P.fs("strong"), P.fs("label"), P.fs("note")
+    f_hero = P.fs("hero", 80 / 72.0)
+    accent = ACCENT if P.accent_on else INK
+
+    ptxt = [P.fmt(v) for v in series[0]["values"]]
+    pw = [text_width(t, f_pt, 500) for t in ptxt]
+    labeled = (not multi) and n <= 8 and max(pw) + 14 <= (W * 0.86) / (n - 1)
+
+    has_band = bool(xs) or bool(groups) or bool(axes.get("x"))
+    bottom = round(f_tick * 2.67) if has_band else 6
+    base = H - bottom
+    half_x = max([text_width(x, f_tick, mono=True) for x in xs] + [0.0]) / 2.0
+    if labeled:
+        inset_l = inset_r = max(0.07 * W, max(pw) / 2.0 + 4, half_x + 2)
+    else:
+        inset_l = inset_r = max(0.035 * W, 10.0)
+    if axes.get("y"):
+        inset_l = max(inset_l, text_width(axes["y"], f_cap, mono=True) + 12)
+        inset_r = max(0.05 * W, 12.0)
+
+    flat = [v for vs in vals for v in vs] + [float(r[0]) for r in refs]
+    lo, hi = min(flat), max(flat)
+    zero_based = spec.get("from_zero", True) is not False
+    if zero_based:
+        lo, hi = min(lo, 0.0), max(hi, 0.0)
+    if hi == lo:
+        hi = lo + 1.0
+    foot = 0.0 if zero_based else 0.12
+
+    def geom(top, gutter=0.0):
+        x0, x1 = inset_l, W - inset_r - gutter
+        X = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
+        plot_h = (base - top) * (1 - foot)
+
+        def Y(v):
+            return top + (hi - v) / (hi - lo) * plot_h
+        return X, Y
+
+    def segments(X, Y):
+        segs = []
+        for vs in vals:
+            for j in range(n - 1):
+                segs.append((X[j], Y(vs[j]), X[j + 1], Y(vs[j + 1])))
+        return segs
+
+    def clear(box, segs, pad):
+        return not any(seg_hits_box(a, b, cc, d, box, pad) for a, b, cc, d in segs)
+
+    y_cap = None
+    if axes.get("y"):
+        y_cap = (inset_l - 6, f_cap + 1, clip(str(axes["y"]), inset_l - 6, f_cap, mono=True))
+        c.blocks.append(c.box(y_cap[0], y_cap[1], text_width(y_cap[2], f_cap, mono=True), f_cap, "end"))
+
+    # -- choose the head room: the smallest that lets the highlight be written
+    hero_txt = None
+    hero_at = None
+    if labeled:
+        tops = [0.76 * f_pt + 22 + 4]
+        if hp is not None:
+            hero_txt = str(spec.get("highlight_label") or ptxt[hp])
+            hero_sp = -0.044 * f_hero
+            hero_w = text_width(hero_txt, f_hero, 600, spacing=hero_sp)
+            tops.append(0.76 * f_hero + 36)
+    elif multi:
+        tops = [max(14.0, 0.085 * H)]
+    else:
+        tops = [max(0.76 * f_lab + 30, 0.14 * H) if hp is not None else max(12.0, 0.06 * H)]
+
+    def reach(X, Y, xa, xb):
+        """Highest and lowest y the line touches between xa and xb."""
+        vs = vals[0]
+        ys = [Y(vs[j]) for j in range(n) if xa <= X[j] <= xb]
+        for xq in (xa, xb):
+            t = (_clamp(xq, X[0], X[-1]) - X[0]) / (X[1] - X[0])
+            j = min(int(t), n - 2)
+            ys.append(Y(vs[j]) + (Y(vs[j + 1]) - Y(vs[j])) * (t - j))
+        return min(ys), max(ys)
+
+    def hero_spots(X, Y, size, w):
+        """Places for the big number, best first: over the line, by the point."""
+        x, y = X[hp], Y(vals[0][hp])
+        dx, r = 30.0 * size / 80.0, 9.0 * f_pt / 24.0
+        hang = 10.0 if not any(ch in hero_txt for ch in ",;gjpqyç$") else 8 + 0.16 * size
+        found = []
+        tries = [("end", x - dx), ("middle", _clamp(x, w / 2 + 2, W - w / 2 - 2)), ("end", W - 2.0),
+                 ("start", x + dx), ("start", 2.0)]
+        for rank, (anchor, ax) in enumerate(tries):
+            b = c.box(ax, 0, w, size, anchor)
+            if b[0] < 1.5 or b[2] > W - 1.5:
+                continue
+            high, low = reach(X, Y, b[0] - 6, b[2] + 6)
+            over = b[0] - r <= x <= b[2] + r
+            by = min(high - hang, y - r - 12) if over else high - hang
+            if by - 0.76 * size >= 0 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3):
+                found.append((abs(y - by) + 6 * rank, anchor, ax, by))
+            by = (max(low + 10, y + r + 12) if over else low + 10) + 0.74 * size
+            if by + 2 <= base - 2 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3):
+                found.append((abs(by - 0.74 * size - y) + 6 * rank + 0.3 * size, anchor, ax, by))
+        return sorted(found)
+
+    top = tops[0]
+    if labeled and hp is not None:
+        for shrink in (1.0, 0.8, 0.64, 0.5):
+            size = max(f_pt * 1.2, f_hero * shrink)
+            w = text_width(hero_txt, size, 600, spacing=-0.044 * size)
+            for t in ([tops[0]] if shrink < 1 else []) + [0.76 * size + 36]:
+                found = hero_spots(*geom(t), size, w)
+                if found:
+                    top, hero_at = t, found[0][1:]
+                    f_hero, hero_sp, hero_w = size, -0.044 * size, w
+                    break
+            if hero_at:
+                break
+        if not hero_at:
+            top = 0.76 * f_hero + 36
+            X, Y = geom(top)
+            hero_at = ("middle", _clamp(X[hp], hero_w / 2 + 2, W - hero_w / 2 - 2), 0.76 * f_hero + 2)
+
+    # -- several series: where the names go decides the right gutter
+    f_ser = f_lab
+    name_w = [text_width(nm, f_ser) for nm in names] if multi else []
+    ends = None
+    if multi and any(names):
+        gutter = min(max(name_w) + 16, 0.24 * W)
+        X, Y = geom(top, gutter)
+        wants = [Y(vs[-1]) for vs in vals]
+        gap = 1.2 * f_ser
+        while gap * (m - 1) > (base - top) and f_ser > 11:
+            f_ser -= 1
+            gap = 1.2 * f_ser
+        got = spread(wants, gap, top + 0.3 * f_ser, base - 0.6 * f_ser)
+        ends = (gutter, got)
+        if m <= 4 and max(abs(a - b) for a, b in zip(got, wants)) > 0.45 * f_ser:
+            ends = None      # the ends run together: the names go inside the plot
+    gutter = ends[0] if ends else 0.0
+    X, Y = geom(top, gutter)
+    segs = segments(X, Y)
+    pitch = X[1] - X[0]
+
+    # -- frame
+    if area:
+        k = hs if hs is not None else 0
+        d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[k][j]))}" for j in range(n))
+        c.path(d + f"V{num(Y(max(lo, 0.0)) if lo < 0 else base)}H{num(X[0])}Z", fill=SURFACE_UP)
+    if axes.get("y"):
+        c.path(f"M{num(crisp(X[0]))} {num(min(top - 6, 2 * f_cap))}V{num(crisp(base))}H{num(W - inset_r + 6)}",
+               stroke=RULE_STRONG)
+    else:
+        c.hline(0, W, base, RULE_STRONG if lo >= 0 else RULE)
+    if lo < 0 < hi:
+        c.hline(X[0], X[-1], Y(0.0), RULE_STRONG)
+    bounds = []
+    if groups:
+        j = 0
+        for g in groups[:-1]:
+            j += int(g.get("count", 0))
+            bounds.append((X[j - 1] + X[j]) / 2.0)
+        for bx in bounds:
+            c.vline(bx, max(0, top - 0.1 * H), base, RULE)
+    for rv, _rl in refs:
+        c.hline(X[0], X[-1], Y(float(rv)), RULE_STRONG, dash="5 6")
+
+    # -- the lines
+    order = [i for i in range(m) if i != hs] + ([hs] if hs is not None else [])
+    for i in order:
+        d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[i][j]))}" for j in range(n))
+        if multi:
+            is_hl = tones[i] != "rest"
+            stroke = accent if tones[i] == "first" else (INK if tones[i] == "other" else DATA2)
+            c.path(d, stroke=stroke, width=3 if is_hl else 2, cap=True,
+                   dash="5 6" if series[i]["reference"] else None)
+        else:
+            c.path(d, stroke=INK, width=3 if n <= 20 else 2.5, cap=True)
+
+    ty = base + round(f_tick * 1.87)
+    if axes.get("x"):
+        c.text(W - inset_r + 6, ty - 3, str(axes["x"]), f_cap, MUTE, anchor="end", mono=True)
+    if y_cap:
+        c.text(y_cap[0], y_cap[1], y_cap[2], f_cap, MUTE, anchor="end", mono=True)
+
+    def tip_of(i, j):
+        where = xs[j] if xs else str(j + 1)
+        ctx = f"{names[i]} · {where}" if (multi and names[i]) else where
+        return (P.fmt(series[i]["values"][j]), ctx)
+
+    # -- points and what is written at them
+    if labeled:
+        k = f_pt / 24.0
+        for j in range(n):
+            y = Y(vals[0][j])
+            if j == hp:
+                c.dot(X[j], y, 9 * k, accent, tip=tip_of(0, j))
+                c.blocks.append((X[j] - 9 * k, y - 9 * k, X[j] + 9 * k, y + 9 * k))
+            else:
+                c.dot(X[j], y, 6 * k, INK, tip=tip_of(0, j))
+        if hp is not None:
+            anchor, hx, hy = hero_at
+            c.text(hx, hy, hero_txt, f_hero, accent, weight=600, anchor=anchor, spacing=hero_sp)
+        for j in range(n):
+            if j == hp:
+                continue
+            y = Y(vals[0][j])
+            for by in (y - 22 * k, y + 22 * k + 0.72 * f_pt):
+                box = c.box(X[j], by, pw[j], f_pt, "middle")
+                if box[3] <= base - 2 and c.free(box, 4) and clear(box, segs, 3):
+                    c.text(X[j], by, ptxt[j], f_pt, MUTE, weight=500, anchor="middle")
+                    break
+    else:
+        r_hit = _clamp(pitch / 2.0, 3.0, 12.0)
+        for i in range(m):
+            for j in range(n):
+                c.hit(X[j], Y(vals[i][j]), r_hit, tip_of(i, j))
+        if hp is not None and hs is not None:
+            x, y = X[hp], Y(vals[hs][hp])
+            r = 7.0 * _clamp(f_lab / 22.0, 0.75, 1.0)
+            c.dot(x, y, r, accent, tip=tip_of(hs, hp))
+            c.blocks.append((x - r - 2, y - r - 2, x + r + 2, y + r + 2))
+            keep_off = (x - r - 16, y - r - 12, x + r + 16, y + r + 12)     # only the highlight is named by the dot
+            if not multi:
+                note = str(spec.get("highlight_label") or
+                           ((xs[hp] + ": ") if xs else "") + ptxt[hp])
+                note = clip(note, W - 8, f_lab, 500)
+                w = text_width(note, f_lab, 500)
+                nx = _clamp(x, w / 2 + 2, W - w / 2 - 2)
+                spots = [(nx, y - r - 9), (nx, y + r + 9 + 0.74 * f_lab)]
+                best, fits = spots[0], False
+                for sx, sy in spots:
+                    box = c.box(sx, sy, w, f_lab, "middle")
+                    if box[1] >= 0 and box[3] <= base - 2 and clear(box, segs, 3) and c.free(box, 3):
+                        best, fits = (sx, sy), True
+                        break
+                c.text(best[0], best[1], note, f_lab, accent, weight=500, anchor="middle", halo=True, soft=not fits)
+
+    # -- names of the series
+    if multi and any(names):
+        def name_ink(i):
+            return accent if tones[i] == "first" else (INK if tones[i] == "other" else MUTE)
+
+        if ends:
+            for i in order[::-1]:
+                if not names[i]:
+                    continue
+                ly = ends[1][i]
+                txt = clip(names[i], gutter - 14, f_ser)
+                if abs(ly - Y(vals[i][-1])) > 3:
+                    c.path(f"M{num(X[-1] + 3)} {num(Y(vals[i][-1]))}L{num(X[-1] + 10)} {num(ly)}", stroke=RULE_STRONG)
+                c.text(X[-1] + 14, ly + 0.36 * f_ser, txt, f_ser, name_ink(i))
+        else:
+            # The ends run together: write each name inside the plot, where
+            # its line is farthest from the others and nothing is crossed.
+            for i in order[::-1]:
+                if not names[i]:
+                    continue
+                if i != hs and hp is not None and hs is not None and keep_off not in c.blocks:
+                    c.blocks.append(keep_off)
+                w = text_width(names[i], f_ser)
+                gap = 0.55 * f_ser
+                spots = []
+                if i == hs and hp is not None:
+                    x, y = X[hp], Y(vals[i][hp])
+                    spots += [("start", x + 14, y + 0.36 * f_ser), ("start", x + 14, y + 0.7 * f_ser),
+                              ("start", x + 16, y + 1.0 * f_ser), ("start", x + 14, y - 0.2 * f_ser),
+                              ("end", x - 14, y - 0.1 * f_ser)]
+
+                def clearance(j, i=i):
+                    return min([abs(Y(vals[i][j]) - Y(vals[o][j])) for o in range(m) if o != i] or [0.0])
+                picks = sorted(range(1, n - 1), key=lambda j: (-round(clearance(j) / 4.0), abs(j - n / 2.0)))
+                step = max(1, len(picks) // 14)
+                for j in picks[::step]:
+                    x, y = X[j], Y(vals[i][j])
+                    spots += [("start", x + gap, y + gap + 0.74 * f_ser), ("end", x - gap, y - gap),
+                              ("start", x + gap, y - gap), ("end", x - gap, y + gap + 0.74 * f_ser)]
+                for anchor, sx, sy in spots:
+                    box = c.box(sx, sy, w, f_ser, anchor)
+                    if box[3] <= base - 2 and box[1] >= 0 and c.free(box, 4) and clear(box, segs, 3):
+                        c.text(sx, sy, names[i], f_ser, name_ink(i), anchor=anchor)
+                        break
+
+    # -- reference captions: the corner where the fewest lines pass
+    for rv, rl in refs:
+        txt = (rl + ": " if rl else "") + P.fmt_ref(rv)
+        txt = clip(txt, X[-1] - X[0], f_cap, mono=True)
+        w = text_width(txt, f_cap, mono=True)
+        y = Y(float(rv))
+        spots = [("end", X[-1], y - 7), ("start", X[0], y - 7),
+                 ("end", X[-1], y + 7 + 0.74 * f_cap), ("start", X[0], y + 7 + 0.74 * f_cap)]
+        scored = []
+        for anchor, sx, sy in spots:
+            box = c.box(sx, sy, w, f_cap, anchor)
+            hits = sum(1 for a, b, cc, d in segs if seg_hits_box(a, b, cc, d, box, 2))
+            blocked = 0 if (c.free(box, 2) and box[3] <= base - 1) else 1000
+            scored.append((hits + blocked, len(scored), anchor, sx, sy))
+        score, _k, anchor, sx, sy = min(scored)
+        if score < 1000:
+            c.text(sx, sy, txt, f_cap, MUTE, anchor=anchor, mono=True, halo=True)
+
+    # -- the band under the axis
+    if groups:
+        edges = [X[0] - pitch / 2.0] + bounds + [X[-1] + pitch / 2.0]
+        for g, a, b in zip(groups, edges, edges[1:]):
+            lab = str(g.get("label") or "")
+            if not lab:
+                continue
+            a2, b2 = max(a, 0.0), min(b, float(W))
+            lab = clip(lab, b2 - a2 - 10, f_cap, mono=True)
+            box = c.box((a2 + b2) / 2.0, ty, text_width(lab, f_cap, mono=True), f_cap, "middle")
+            if len(lab) > 1 and c.free(box, 3):
+                c.text((a2 + b2) / 2.0, ty, lab, f_cap, MUTE, anchor="middle", mono=True)
+    elif xs and spec.get("ticks", True) is not False:
+        need = 2 * half_x + 14
+        step = max(1, int(math.ceil(need / pitch)))
+        # Prefer a step that lands on the last point too (0, 20, ... 100).
+        for cand in range(step, min(2 * step, n - 1) + 1):
+            if (n - 1) % cand == 0:
+                step = cand
+                break
+        picks = ([hp] if (hp is not None and not multi) else []) + list(range(0, n, step))
+        if (n - 1) % step:
+            picks.insert(1 if picks and picks[0] == hp else 0, n - 1)
+        seen = set()
+        for j in picks:
+            if j in seen:
+                continue
+            seen.add(j)
+            w = text_width(xs[j], f_tick, mono=True)
+            x = _clamp(X[j], w / 2.0 + 1, W - w / 2.0 - 1)
+            box = c.box(x, ty, w, f_tick, "middle")
+            if c.free(box, 5):
+                c.text(x, ty, xs[j], f_tick, INK if (j == hp and not multi) else MUTE, anchor="middle", mono=True)
+
+
+# -- share -------------------------------------------------------------------
+
+def _share(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec)
+    n = len(rows)
+    labels = [r["label"] for r in rows]
+    vals = [float(r["value"]) for r in rows]
+    if min(vals) < 0:
+        raise SpecError("a share takes no negative value")
+    total = sum(vals)
+    if total <= 0:
+        raise SpecError("the values of a share must add up to more than zero")
+    P.learn([r["value"] for r in rows])
+    tones = P.tones(labels)
+    in_pct = P.unit == "%"
+    big = [P.fmt(r["value"]) for r in rows]
+    pct = ["" if in_pct else format_number(v / total * 100, 1) + "%" for v in vals]
+
+    gap = 3.0
+    widths = [(W - gap * (n - 1)) * v / total for v in vals]
+    xs, x = [], 0.0
+    for w in widths:
+        xs.append(x)
+        x += w + gap
+
+    f_big, f_lab, f_pct = min(P.fs("hero"), H * 0.27), P.fs("sub"), P.fs("tick")
+    sp_pct = 0.04 * f_pct
+    pad = 18.0
+    shown = set(range(n))
+    victims = sorted(range(n), key=lambda i: (tones[i] != "rest", vals[i]))
+
+    def need(i):
+        return max(text_width(big[i], f_big, 600, spacing=-0.04 * f_big), text_width(labels[i], f_lab),
+                   text_width(pct[i], f_pct, mono=True, spacing=sp_pct))
+
+    while sum(need(i) for i in shown) + pad * (len(shown) - 1) > W:
+        if f_big > 26 or f_lab > 13:
+            f_big, f_lab = max(26.0, f_big * 0.92), max(13.0, f_lab * 0.96)
+            continue
+        victim = next((i for i in victims if i in shown), None)
+        if victim is None or len(shown) == 1:
+            break
+        shown.discard(victim)       # the smallest unhighlighted part keeps only its tooltip
+
+    def rows_y():
+        big_base = 0.76 * f_big + 1
+        lab_base = big_base + 0.136 * f_big + 8 + 1.02 * f_lab
+        bar_top = lab_base + 0.28 * f_lab + 18
+        below = 0.0 if in_pct else 14 + 1.35 * f_pct
+        return big_base, lab_base, bar_top, H - bar_top - below
+
+    big_base, lab_base, bar_top, bar_h = rows_y()
+    while bar_h < min(28.0, H * 0.18) and f_big > 20:
+        f_big -= 2
+        big_base, lab_base, bar_top, bar_h = rows_y()
+    bar_h = max(bar_h, 6.0)
+
+    idx = sorted(shown)
+    pos, cur = {}, 0.0
+    for i in idx:
+        pos[i] = max(xs[i], cur)
+        cur = pos[i] + need(i) + pad
+    limit = float(W)
+    for i in reversed(idx):
+        pos[i] = max(0.0, min(pos[i], limit - need(i)))
+        limit = pos[i] - pad
+
+    rest_fill = [DATA2, BAR, DIM]
+    k = 0
+    for i in range(n):
+        if tones[i] == "rest":
+            fill = rest_fill[k % 3]
+            k += 1
+        else:
+            fill = P.mark(tones[i])
+        tip = (big[i] + (" · " + pct[i] if pct[i] else ""), labels[i])
+        c.rect(xs[i], bar_top, max(widths[i], 1.0), bar_h, fill, tip=tip)
+    for i in idx:
+        tone = tones[i]
+        if pos[i] > xs[i] + max(widths[i], 1.0) - 4 or pos[i] < xs[i] - 4:
+            # The text could not sit over its part: a hairline ties them.
+            c.path(f"M{num(pos[i] + 1)} {num(bar_top - 13)}L{num(xs[i] + widths[i] / 2.0)} {num(bar_top - 2)}",
+                   stroke=RULE_STRONG)
+        c.text(pos[i], big_base, big[i], f_big, P.tint(tone), weight=600, spacing=-0.04 * f_big)
+        c.text(pos[i], lab_base, clip(labels[i], W - pos[i], f_lab), f_lab, P.ink(tone))
+        if pct[i]:
+            c.text(pos[i], bar_top + bar_h + 14 + 0.95 * f_pct, pct[i], f_pct, P.ink(tone), mono=True, spacing=sp_pct)
+
+
+# -- slope -------------------------------------------------------------------
+
+def _slope(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec, need=("values",))
+    n = len(rows)
+    for r in rows:
+        if len(r["values"]) != 2:
+            raise SpecError(f'slope: "{r["label"]}" needs exactly two values (before, after); use "line" for more')
+    cols = [str(x) for x in (spec.get("columns") or [])]
+    if cols and len(cols) != 2:
+        raise SpecError('"columns" names the two moments: ["before", "after"]')
+    refs = _references(spec)[:1]
+    labels = [r["label"] for r in rows]
+    tones = P.tones(labels)
+    P.learn([v for r in rows for v in r["values"]])
+    a = [float(r["values"][0]) for r in rows]
+    b = [float(r["values"][1]) for r in rows]
+
+    f, f_head = P.fs("slope"), P.fs("cap")
+    head = round(f_head + 26) if cols else 8
+    bottom = H - max(18.0, 0.06 * H)
+    top = head + 25.0 * f / 26.0
+    f = max(11.0, min(f, (bottom - top + 0.6 * f) / (n * 1.15)))
+    step = 1.5 * f if n * 1.5 * f <= (bottom - top + 0.6 * f) else 1.15 * f
+
+    cap_w = 0.34 * W
+    min_span = max(60.0, 0.16 * W)
+    named = True
+    while True:
+        left, right = [], []
+        for r, lab in zip(rows, labels):
+            va, vb = P.fmt(r["values"][0]), P.fmt(r["values"][1])
+            room = cap_w - 22 - text_width(" " + max(va, vb, key=len), f, 500)
+            short = clip(lab, max(room, 3 * f), f, 500) if named else ""
+            left.append(f"{short} {va}".strip())
+            right.append(f"{vb} {short}".strip())
+        gl = max(text_width(t, f, 500) for t in left) + 22
+        gr = max(text_width(t, f, 500) for t in right) + 22
+        if gl + gr <= W - min_span or (f <= 11 and not named):
+            break
+        if f > 11:
+            f = max(11.0, f - 1)
+        else:
+            named = False        # only the values fit; the names stay in the tooltips
+    step = 1.5 * f if n * 1.5 * f <= (bottom - top + 0.6 * f) else 1.15 * f
+    span = min(W - gl - gr, 1.5 * (bottom - head))
+    span = max(span, min(W - gl - gr, 80.0))
+    x0 = gl + (W - gl - gr - span) / 2.0
+    x1 = x0 + span
+
+    flat = a + b + [float(r[0]) for r in refs]
+    lo, hi = min(flat), max(flat)
+    if spec.get("from_zero") is True or (spec.get("from_zero") is None and 0 <= lo <= 0.35 * hi):
+        lo = 0.0
+    else:
+        lo -= 0.08 * (hi - lo)
+    if hi == lo:
+        hi = lo + 1.0
+
+    def Y(v):
+        return top + (hi - v) / (hi - lo) * (bottom - 4 - top)
+
+    c.vline(x0, head, bottom, RULE)
+    c.vline(x1, head, bottom, RULE)
+    for rv, _rl in refs:
+        c.path(f"M{num(x0)} {num(Y(float(rv)))}H{num(x1)}", stroke=RULE_STRONG, dash="5 6")
+    order = sorted(range(n), key=lambda i: {"rest": 0, "other": 1, "first": 2}[tones[i]])
+    r_dot = 6.0 * _clamp(f / 26.0, 0.6, 1.0)
+    for i in order:
+        stroke = P.mark(tones[i], rest=DATA2)
+        c.path(f"M{num(x0)} {num(Y(a[i]))}L{num(x1)} {num(Y(b[i]))}", stroke=stroke, width=3 if f >= 18 else 2, cap=True)
+    for i in order:
+        fill = P.mark(tones[i], rest=DATA2)
+        c.dot(x0, Y(a[i]), r_dot, fill, tip=(P.fmt(rows[i]["values"][0]), labels[i] + (" · " + cols[0] if cols else "")))
+        c.dot(x1, Y(b[i]), r_dot, fill, tip=(P.fmt(rows[i]["values"][1]), labels[i] + (" · " + cols[1] if cols else "")))
+
+    ya = spread([Y(v) for v in a], step, head + 0.5 * f, bottom)
+    yb = spread([Y(v) for v in b], step, head + 0.5 * f, bottom)
+    for i in sorted(range(n), key=lambda i: tones[i] == "rest"):
+        ink = P.tint(tones[i])
+        c.text(x0 - 22, ya[i] + 0.31 * f, left[i], f, ink, weight=500, anchor="end", soft=(tones[i] == "rest"))
+        c.text(x1 + 22, yb[i] + 0.31 * f, right[i], f, ink, weight=500, soft=(tones[i] == "rest"))
+
+    if cols:
+        sp = 0.057 * f_head
+        mid = (x0 + x1) / 2.0
+        heads = [clip(cols[0].upper(), mid - 12, f_head, mono=True, spacing=sp),
+                 clip(cols[1].upper(), W - mid - 12, f_head, mono=True, spacing=sp)]
+        w0 = text_width(heads[0], f_head, mono=True, spacing=sp)
+        w1 = text_width(heads[1], f_head, mono=True, spacing=sp)
+        e0 = max(w0, min(x0 + w0 / 2.0, mid - 12))
+        s1 = min(W - w1, max(x1 - w1 / 2.0, mid + 12))
+        c.text(e0, f_head + 6, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp)
+        c.text(s1, f_head + 6, heads[1], f_head, MUTE, mono=True, spacing=sp)
+
+    for rv, rl in refs:
+        txt = clip((rl + ": " if rl else "") + P.fmt_ref(rv), span - 16, f_head, mono=True)
+        w = text_width(txt, f_head, mono=True)
+        y = Y(float(rv))
+        segs = [(x0, Y(a[i]), x1, Y(b[i])) for i in range(n)]
+        mid = (x0 + x1) / 2.0
+        best = None
+        for sy in (y + 24.0 * f_head / 14.0, y - 9):
+            box = c.box(mid, sy, w, f_head, "middle")
+            hits = sum(1 for s in segs if seg_hits_box(*s, box, 2))
+            ok = c.free(box, 2) and box[3] <= H
+            score = hits + (0 if ok else 1000)
+            if best is None or score < best[0]:
+                best = (score, sy)
+        if best[0] < 1000:
+            c.text(mid, best[1], txt, f_head, MUTE, anchor="middle", mono=True, halo=True)
+
+
+# -- waterfall ---------------------------------------------------------------
+
+def _waterfall(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec)
+    P.learn([r["value"] for r in rows])
+    slots, cum = [], 0.0
+    start = spec.get("start")
+    if start:
+        if not isinstance(start, dict) or "value" not in start:
+            raise SpecError('"start" is written {"label": ..., "value": number}')
+        P.learn([_number(start["value"], "start")])
+        cum = float(start["value"])
+        slots.append({"label": str(start.get("label") or ""), "a": 0.0, "b": cum, "kind": "start", "value": cum})
+    for r in rows:
+        v = float(r["value"])
+        slots.append({"label": r["label"], "a": cum, "b": cum + v, "kind": "step", "value": v})
+        cum += v
+    total = spec.get("total", "Total")
+    if total not in (False, None, ""):
+        slots.append({"label": str(total), "a": 0.0, "b": cum, "kind": "total", "value": cum})
+    k = len(slots)
+    tones = P.tones([s["label"] for s in slots])
+    any_hl = any(t != "rest" for t in tones)
+
+    f_val, f_lab = P.fs("value", 1.1), P.fs("strong")
+    pad = 0.035 * W
+    pitch = (W - 2 * pad) / (k - 0.234)
+    colw = pitch * 0.766
+    lab_room = min(pitch - 10, colw + 2 * pad)
+    fitted = [fit_lines(s["label"], lab_room, f_lab, 11.0, weight=500) for s in slots]
+    f_lab = min(size for _l, size in fitted)
+    fitted = [fit_lines(s["label"], lab_room, f_lab, f_lab, weight=500)[0] for s in slots]
+    n_lines = max(len(lines) for lines in fitted)
+    band = round(f_lab * 2.08 + (n_lines - 1) * 1.2 * f_lab)
+
+    def said(s):
+        if s["kind"] == "step":
+            return ("+" if (s["value"] > 0 and any(o["value"] < 0 for o in slots)) else "") + P.fmt(s["value"], unit=False)
+        return P.fmt(s["value"])
+    texts = [said(s) for s in slots]
+    while f_val > 11 and max(text_width(t, f_val, mono=True) for t in texts) > pitch - 6:
+        f_val -= 1
+    lift = 15.0 * f_val / 22.0
+    top = f_val + lift + 0.062 * H
+    levels = [s["a"] for s in slots] + [s["b"] for s in slots] + [0.0]
+    lo, hi = min(levels), max(levels)
+    if hi == lo:
+        hi = lo + 1.0
+    floor_y = H - band
+    scale = (floor_y - top) / (hi - lo)
+
+    def Y(v):
+        return top + (hi - v) * scale
+
+    c.hline(0, W, Y(0.0), RULE_STRONG)
+    order = sorted(range(k), key=lambda i: (tones[i] == "rest", slots[i]["kind"] != "total"))
+    for i in order:
+        s = slots[i]
+        x = pad + i * pitch
+        y0, y1 = Y(max(s["a"], s["b"])), Y(min(s["a"], s["b"]))
+        tone = tones[i]
+        tip = (P.fmt(s["value"]), s["label"])
+        primary = tone != "rest" or s["kind"] == "total"
+        if i + 1 < k:
+            c.path(f"M{num(x + colw)} {num(Y(s['b']))}H{num(x + pitch)}", stroke=RULE_STRONG, dash="4 5")
+        if s["kind"] == "total" and tone == "rest":
+            c.frame(x + 1, y0 + 1, colw - 2, max(y1 - y0 - 2, 1), INK, width=2, opacity=0.6, tip=tip)
+        else:
+            c.rect(x, y0, colw, max(y1 - y0, 2.0), P.mark(tone, rest=BAR if s["value"] >= 0 else DATA2), tip=tip)
+        ink = P.tint(tone, rest=INK if s["kind"] == "total" else MUTE)
+        c.text(x + colw / 2.0, y0 - lift, texts[i], f_val, ink, anchor="middle", mono=True, soft=(tone == "rest"))
+        name_ink = INK if (primary or not any_hl) else MUTE
+        for j, line in enumerate(fitted[i]):
+            c.text(x + colw / 2.0, H - band + 34.0 * f_lab / 24.0 + j * 1.2 * f_lab, line, f_lab, name_ink,
+                   weight=500, anchor="middle", soft=not primary)
+
+
+# -- diverging ---------------------------------------------------------------
+
+def _diverging(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec, need=())
+    n = len(rows)
+    labels = [r["label"] for r in rows]
+    notes = [str(r.get("note") or "") for r in rows]
+    sides = [str(x) for x in (spec.get("sides") or [])]
+    if sides and len(sides) != 2:
+        raise SpecError('"sides" names the two directions: ["left", "right"]')
+    tones = P.tones(labels)
+    L, R, texts = [], [], []
+    for r in rows:
+        if "values" in r:
+            if len(r["values"]) != 2 or min(float(v) for v in r["values"]) < 0:
+                raise SpecError(f'diverging: "{r["label"]}" needs two values, left and right, neither negative')
+        elif "value" not in r:
+            raise SpecError(f'diverging: "{r["label"]}" needs "values": [left, right] or a signed "value"')
+        P.learn(r.get("values") or [r["value"]])
+    for r in rows:
+        if "values" in r:
+            lv, rv = float(r["values"][0]), float(r["values"][1])
+            texts.append(f"{P.fmt(r['values'][1])} a {P.fmt(r['values'][0])}")
+        else:
+            v = float(r["value"])
+            lv, rv = (-v, 0.0) if v < 0 else (0.0, v)
+            texts.append(("+" if v > 0 else "") + P.fmt(r["value"]))
+        L.append(lv)
+        R.append(rv)
+
+    f_lab, f_note, f_val, f_head = P.fs("strong"), P.fs("small"), P.fs("value", 0.95), P.fs("note")
+    head = round(f_head + 12) if sides else 0
+    pitch = (H - head) / n
+    with_notes = any(notes)
+    block = 1.2 * f_lab + ((2 + 1.2 * f_note) if with_notes else 0)
+    if block > pitch - 4:
+        q = (pitch - 4) / block
+        f_lab, f_note = max(12.0, f_lab * q), max(11.0, f_note * q)
+        if 1.2 * f_lab + 2 + 1.2 * f_note > pitch - 1:
+            with_notes = False
+            f_lab = max(11.0, min(f_lab / q, (pitch - 2) / 1.2))
+    f_val = min(f_val, max(11.0, f_lab))
+    bar = _clamp(pitch * 0.47, 3.0, 38.0)
+    seg = min(pitch - 2, bar * 1.74)
+
+    lab_w = max([text_width(lab, f_lab, 500) for lab in labels] +
+                [text_width(nt, f_note) for nt in notes if with_notes])
+    labcol = round(min(lab_w + 36, 0.36 * W))
+    vw = max(text_width(t, f_val, mono=True) for t in texts)
+    while f_val > 11 and W - labcol - (vw + 28) < 0.25 * W:
+        f_val -= 1
+        vw = max(text_width(t, f_val, mono=True) for t in texts)
+    written = True
+    if W - labcol - (vw + 28) < 0.25 * W:
+        labcol = round(max(0.2 * W, W - (vw + 28) - 0.25 * W))
+        if W - labcol - (vw + 28) < 0.2 * W:
+            written, vw = False, -28.0      # no room for the numbers: they stay in the tooltips
+    plot = W - labcol - (vw + 28)
+    max_l, max_r = max(L), max(R)
+    if max_l + max_r == 0:
+        max_r = 1.0
+    sp = 0.06 * f_head
+    need_l = (text_width(sides[0].upper(), f_head, mono=True, spacing=sp) + 12) if sides else 0.0
+    need_r = (text_width(sides[1].upper(), f_head, mono=True, spacing=sp) + 12) if sides else 0.0
+    scale = plot / (max_l + max_r)
+    left_w = max(max_l * scale, min(need_l, plot * 0.4))
+    scale = min(scale, (plot - left_w) / max_r if max_r else scale, left_w / max_l if max_l else scale)
+    ax = math.floor(labcol + left_w)
+
+    if sides:
+        heads = [clip(sides[0].upper(), ax - 12, f_head, mono=True, spacing=sp),
+                 clip(sides[1].upper(), W - ax - 12, f_head, mono=True, spacing=sp)]
+        if min(len(h) for h in heads) >= 3:
+            c.text(ax - 10, f_head, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp, soft=True)
+            c.text(ax + 11, f_head, heads[1], f_head, MUTE, mono=True, spacing=sp, soft=True)
+    for i in range(n):
+        cy = head + pitch * (i + 0.5)
+        tone = tones[i]
+        c.vline(ax, cy - seg / 2, cy + seg / 2, RULE_STRONG)
+        single = "value" in rows[i] and "values" not in rows[i]
+        ctx_l = labels[i] + (" · " + sides[0] if sides else "")
+        ctx_r = labels[i] + (" · " + sides[1] if sides else "")
+        if L[i] > 0:
+            fill = P.mark(tone, rest=DATA2) if single else DATA2
+            raw = rows[i]["value"] if single else rows[i]["values"][0]
+            c.rect(ax - max(L[i] * scale, 2.0), cy - bar / 2, max(L[i] * scale, 2.0), bar, fill, tip=(P.fmt(raw), ctx_l))
+        if R[i] > 0:
+            raw = rows[i]["value"] if single else rows[i]["values"][1]
+            c.rect(ax + 1, cy - bar / 2, max(R[i] * scale, 2.0), bar, P.mark(tone, rest=INK), tip=(P.fmt(raw), ctx_r))
+        name = clip(labels[i], labcol - 12, f_lab, 500)
+        if with_notes and notes[i]:
+            c.text(0, cy - 2.0 * f_lab / 24.0, name, f_lab, INK, weight=500)
+            c.text(0, cy + 1.3 * f_note, clip(notes[i], labcol - 12, f_note), f_note, MUTE)
+        else:
+            c.text(0, cy + 0.36 * f_lab, name, f_lab, INK, weight=500)
+        if written:
+            c.text(W, cy + 0.36 * f_val, texts[i], f_val, P.tint(tone, rest=INK), anchor="end", mono=True)
+
+
+# -- range -------------------------------------------------------------------
+
+def _range(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    rows = _rows(spec, need=())
+    n = len(rows)
+    labels = [r["label"] for r in rows]
+    notes = [str(r.get("note") or "") for r in rows]
+    tones = P.tones(labels)
+    spans = []
+    for r in rows:
+        if "values" in r and len(r["values"]) == 2:
+            r["from"], r["to"] = r["values"]
+        if "from" in r and "to" in r:
+            lo_v, hi_v = _number(r["from"], r["label"]), _number(r["to"], r["label"])
+            if float(lo_v) > float(hi_v):
+                lo_v, hi_v = hi_v, lo_v
+            spans.append((lo_v, hi_v))
+        elif "value" in r:
+            spans.append((r["value"], r["value"]))
+        else:
+            raise SpecError(f'range: "{r["label"]}" needs "from" and "to", or a single "value"')
+        P.learn(spans[-1])
+
+    f_lab, f_note, f_tick, f_hero = P.fs("label"), P.fs("note"), P.fs("tick"), P.fs("hero")
+    band = round(f_tick * 3.2)
+    area = H - band
+    pitch = area / n
+    with_notes = any(notes)
+    if with_notes:
+        q = pitch / (1.25 * f_lab + 1.6 * f_note + 10)
+        if q < 1:
+            f_lab, f_note = max(12.0, f_lab * q), max(10.0, f_note * q)
+            if q < 0.72:
+                with_notes = False
+    f_lab = max(11.0, min(f_lab, pitch / 1.35))
+    f_val = f_lab
+    sp_note = 0.046 * f_note
+    lab_w = max([text_width(lab, f_lab) for lab in labels] +
+                [text_width(nt, f_note, mono=True, spacing=sp_note) for nt in notes if with_notes])
+    labcol = round(min(lab_w + 2 * f_lab, 0.44 * W))
+
+    def said(i):
+        r = rows[i]
+        if r.get("text"):
+            return str(r["text"])
+        a, b = spans[i]
+        if float(a) == float(b):
+            return P.fmt(a)
+        return f"{P.fmt(a, unit=False)} a {P.fmt(b)}"
+    texts = [said(i) for i in range(n)]
+
+    lo = min(float(a) for a, _b in spans)
+    hi = max(float(b) for _a, b in spans)
+    if spec.get("from_zero") is True or (spec.get("from_zero") is None and 0 <= lo <= 0.5 * hi):
+        lo = 0.0
+    if hi == lo:
+        hi = lo + 1.0
+    ticks = nice_ticks(lo, hi, 4)
+    d0, d1 = min(ticks[0], lo), max(ticks[-1], hi)
+    tstep = ticks[1] - ticks[0] if len(ticks) > 1 else 1.0
+    tdec = 0
+    while tdec < 3 and abs(tstep * 10 ** tdec - round(tstep * 10 ** tdec)) > 1e-9:
+        tdec += 1
+    tick_txt = [P.fmt(t, unit=(t != 0), decimals=tdec) for t in ticks]
+    rp = max(text_width(tick_txt[-1], f_tick, mono=True) / 2.0 + 4, 0.028 * W)
+    x0, x1 = labcol, W - rp
+
+    def X(v):
+        return x0 + (float(v) - d0) / (d1 - d0) * (x1 - x0)
+
+    crosses = d0 < 0 < d1          # the strong rule is the zero, wherever it falls
+    for t in ticks:
+        if X(t) > x0 + 2 and not (crosses and t == 0):
+            c.vline(X(t), 0, area, RULE_WEAK)
+    for i in range(1, n):
+        c.hline(0, W, pitch * i, RULE_WEAK)
+    c.vline(X(0.0) if crosses else x0, 0, area, RULE_STRONG)
+    if crosses:
+        c.vline(x0, 0, area, RULE_WEAK)
+    c.hline(0, W, area, RULE_STRONG)
+
+    hl_ends = [float(spans[i][1]) for i in range(n) if tones[i] == "first"]
+    for t, txt in zip(ticks, tick_txt):
+        w = text_width(txt, f_tick, mono=True)
+        x = _clamp(X(t), w / 2.0, W - w / 2.0)
+        box = c.box(x, area + 1.87 * f_tick, w, f_tick, "middle")
+        if c.free(box, 4):
+            c.text(x, area + 1.87 * f_tick, txt, f_tick, INK if any(abs(t - h) < 1e-9 for h in hl_ends) else MUTE,
+                   anchor="middle", mono=True)
+
+    bar_h = _clamp(pitch * 0.32, 5.0, 28.0)
+    for i in range(n):
+        cy = pitch * (i + 0.5)
+        tone = tones[i]
+        name = clip(labels[i], labcol - 0.8 * f_lab, f_lab)
+        if with_notes and notes[i]:
+            c.text(0, cy - 4.0 * f_lab / 22.0, name, f_lab, INK)
+            c.text(0, cy + 0.3 * f_lab + 1.05 * f_note, clip(notes[i], labcol - 12, f_note, mono=True, spacing=sp_note),
+                   f_note, MUTE, mono=True, spacing=sp_note)
+        else:
+            c.text(0, cy + 0.36 * f_lab, name, f_lab, INK)
+        a, b = spans[i]
+        tip = (texts[i], labels[i])
+        fill = P.mark(tone, rest=INK)
+        if float(a) == float(b):
+            r = 11.0 * bar_h / 28.0
+            c.dot(X(a), cy, r, fill, tip=tip)
+            m0, m1 = X(a) - r, X(a) + r
+        else:
+            m0 = max(X(a), x0 + 5)
+            m1 = max(X(b), m0 + 12)
+            c.rect(m0, cy - bar_h / 2, m1 - m0, bar_h, fill, rx=3, tip=tip)
+        if tone == "first":
+            size = min(f_hero, pitch * 0.82)
+            while True:
+                sp = -0.042 * size
+                w = text_width(texts[i], size, 600, spacing=sp)
+                off = max(14.0, 19.0 * size / 72.0)
+                if m0 - off - w >= x0 + 8:
+                    c.text(m0 - off, cy + 0.36 * size, texts[i], size, P.tint(tone), weight=600, anchor="end", spacing=sp)
+                    break
+                if m1 + off + w <= W - 2:
+                    c.text(m1 + off, cy + 0.36 * size, texts[i], size, P.tint(tone), weight=600, spacing=sp)
+                    break
+                if size <= f_val:
+                    break
+                size = max(f_val, size * 0.85)
+        else:
+            w = text_width(texts[i], f_val, 500)
+            ink = INK if tone == "other" else MUTE
+            if m1 + 14 + w <= W - 2:
+                c.text(m1 + 14, cy + 0.36 * f_val, texts[i], f_val, ink, weight=500)
+            elif m0 - 14 - w >= x0 + 6:
+                c.text(m0 - 14, cy + 0.36 * f_val, texts[i], f_val, ink, weight=500, anchor="end")
+
+
+# -- spark -------------------------------------------------------------------
+
+def _spark(P):
+    c, spec, W, H = P.c, P.spec, P.W, P.H
+    series = _series(spec)
+    raw = series[0]["values"]
+    vals = [float(v) for v in raw]
+    n = len(vals)
+    P.learn(raw)
+    xs = [str(x) for x in (spec.get("x") or [])]
+    pick = (P.hl[0] if P.hl else "last").strip().casefold()
+    words = {"last": n - 1, "último": n - 1, "ultimo": n - 1, "first": 0, "primeiro": 0,
+             "max": vals.index(max(vals)), "máximo": vals.index(max(vals)),
+             "min": vals.index(min(vals)), "mínimo": vals.index(min(vals))}
+    if pick in words:
+        at = words[pick]
+    else:
+        hits = [j for j, x in enumerate(xs) if _same(x, pick)]
+        if not hits:
+            raise SpecError('spark: "highlight" is "last", "first", "max", "min" or one of the "x" labels')
+        at = hits[0]
+    accent = ACCENT if P.accent_on else INK
+    txt = P.fmt(raw[at])
+    f = _clamp(H * 0.42, 12.0, 44.0)
+    sp = -0.03 * f
+    w = text_width(txt, f, 600, spacing=sp)
+    r = _clamp(H * 0.06, 2.5, 5.0)
+    labelled = w + 14 + 4 * r <= 0.6 * W
+    x0, x1 = r + 1, (W - w - 12 - r) if labelled else (W - r - 1)
+    lo, hi = min(vals), max(vals)
+    pad = r + 2
+
+    def Y(v):
+        if hi == lo:
+            return H / 2.0
+        return pad + (hi - v) / (hi - lo) * (H - 2 * pad)
+    X = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
+    d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[j]))}" for j in range(n))
+    c.path(d, stroke=INK, width=_clamp(H * 0.03, 1.5, 2.5), cap=True)
+    r_hit = _clamp((X[1] - X[0]) / 2.0, 2.0, 10.0)
+    for j in range(n):
+        tip = (P.fmt(raw[j]), xs[j] if xs else str(j + 1))
+        if j == at:
+            c.dot(X[j], Y(vals[j]), r, accent, tip=tip)
+        else:
+            c.hit(X[j], Y(vals[j]), r_hit, tip)
+    if labelled:
+        y = Y(vals[at]) if at == n - 1 else H / 2.0
+        c.text(W, _clamp(y + 0.36 * f, 0.76 * f + 1, H - 0.22 * f - 1), txt, f, accent, weight=600, anchor="end",
+               spacing=sp)
+
+
+# -- the forms, the description, the entry points ------------------------------
+
+FORMS = {
+    "bars": (_bars, "Gráfico de barras"),
+    "columns": (_columns, "Gráfico de colunas"),
+    "line": (_line, "Gráfico de linha"),
+    "share": (_share, "Gráfico de participação"),
+    "slope": (_slope, "Gráfico de inclinação"),
+    "waterfall": (_waterfall, "Gráfico em cascata"),
+    "diverging": (_diverging, "Gráfico divergente"),
+    "range": (_range, "Gráfico de faixas"),
+    "spark": (_spark, "Minigráfico"),
+}
+
+# Every field some form reads at the top of a spec. Nothing here is a coordinate, a
+# font size or a colour: those belong to this file and to the slide's tokens.
+FIELDS = frozenset((
+    "form", "width", "height", "highlight", "accent", "unit", "decimals", "about", "data",
+    "reference", "references", "values", "series", "x", "ticks", "area", "highlight_point",
+    "highlight_label", "groups", "axes", "from_zero", "columns", "total", "start", "sides",
+))
+
+
+def unread(spec):
+    """The fields of a spec that no form reads, sorted: each one is ignored."""
+    return sorted(k for k in spec if k not in FIELDS) if isinstance(spec, dict) else []
+
+
+def describe(spec, name):
+    """The aria-label: the form, what is measured, and the data in words."""
+    unit = str(spec.get("unit") or "")
+    P = Plan(spec, Canvas(1, 1))
+    parts = []
+    try:
+        if spec.get("form") in ("line", "spark"):
+            series = _series(spec)
+            xs = [str(x) for x in (spec.get("x") or [])]
+            P.learn([v for s in series for v in s["values"]])
+            for s in series:
+                vs = s["values"]
+                if len(vs) <= 8:
+                    body = ", ".join((f"{xs[j]} " if xs else "") + P.fmt(v, unit=False) for j, v in enumerate(vs))
+                else:
+                    body = (f"{len(vs)} pontos, de {P.fmt(min(vs), unit=False)} a {P.fmt(max(vs), unit=False)}")
+                parts.append((s["name"] + ": " if s["name"] else "") + body)
+        else:
+            for r in _rows(spec, need=()):
+                nums = [r[k] for k in ("value", "from", "to") if k in r] + list(r.get("values") or [])
+                P.learn(nums)
+            for r in _rows(spec, need=()):
+                if "text" in r:
+                    body = str(r["text"])
+                elif "from" in r and "to" in r:
+                    body = f"{P.fmt(r['from'], unit=False)} a {P.fmt(r['to'], unit=False)}"
+                elif "values" in r and spec.get("form") == "slope" and len(r["values"]) == 2:
+                    body = f"de {P.fmt(r['values'][0], unit=False)} para {P.fmt(r['values'][1], unit=False)}"
+                elif "values" in r:
+                    body = " e ".join(P.fmt(v, unit=False) for v in r["values"])
+                elif "value" in r:
+                    body = P.fmt(r["value"], unit=False)
+                else:
+                    body = ""
+                parts.append(f"{r['label']} {body}".strip())
+    except SpecError:
+        raise
+    if spec.get("form") == "line" and spec.get("area"):
+        name = "Gráfico de área"
+    head = name
+    about = str(spec.get("about") or "")
+    if about:
+        head += ", " + about[0].lower() + about[1:]
+    if unit:
+        head += f", em {unit}"
+    text = head + ": " + "; ".join(parts)
+    if spec.get("form") == "waterfall" and spec.get("total", "Total") not in (False, None, ""):
+        rows = _rows(spec)
+        end = sum(float(r["value"]) for r in rows) + float((spec.get("start") or {}).get("value", 0))
+        text += f"; {spec.get('total', 'Total')} {P.fmt(end, unit=False)}"
+    for rv, rl in _references(spec):
+        text += f". Referência: {rl + ' ' if rl else ''}{P.fmt_ref(rv, unit=False)}"
+    return text
+
+
+def render(spec):
+    """Draw and return (svg, canvas); the canvas keeps the layout audit."""
+    if not isinstance(spec, dict):
+        raise SpecError("the spec must be a JSON object")
+    form = spec.get("form")
+    if form not in FORMS:
+        raise SpecError(f'unknown form {form!r}; the forms are: {", ".join(FORMS)}')
+    dw, dh = FORM_SIZE.get(form, DEFAULT_SIZE)
+    try:
+        W, H = int(spec.get("width") or dw), int(spec.get("height") or dh)
+    except (TypeError, ValueError):
+        raise SpecError('"width" and "height" must be numbers of pixels')
+    if W < 80 or H < 24:
+        raise SpecError("the box is too small to draw in")
+    fn, name = FORMS[form]
+    canvas = Canvas(W, H)
+    fn(Plan(spec, canvas))
+    aria = describe(spec, name)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" fill="none"'
+           f' role="img" aria-label="{esc(aria)}" style="display:block">' + "".join(canvas.parts) + "</svg>")
+    return svg, canvas
+
+
+def draw(spec):
+    """One <svg> element for the declared chart."""
+    return render(spec)[0]
+
+
+def main(argv):
+    check = "--check" in argv
+    try:
+        spec = json.loads(sys.stdin.read(), parse_float=Decimal)
+        svg, canvas = render(spec)
+    except (SpecError, json.JSONDecodeError) as err:
+        sys.stderr.write(f"charts.py: {err}\n")
+        return 2
+    sys.stdout.write(svg + "\n")
+    if check:
+        problems = canvas.audit()
+        for p in problems:
+            sys.stderr.write(f"charts.py: {p}\n")
+        return 1 if problems else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

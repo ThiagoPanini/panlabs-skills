@@ -1,8 +1,9 @@
 {
-  "slides": 8,
+  "slides": 11,
   "background": "#0A0A0A",
-  "backgrounds": { "7": "#F77C55", "8": "#FFFFFF" },
+  "backgrounds": { "7": "#F77C55", "8": "#FFFFFF", "10": "#F77C55", "11": "#FFFFFF" },
   "icons": { "2": 3 },
   "marks": {},
+  "charts": { "9": 1, "10": 1, "11": 1 },
   "warnings": []
 }

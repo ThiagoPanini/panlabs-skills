@@ -45,6 +45,16 @@
   --bg: #FFFFFF; --ink: #0A0A0A; --mute: #6B6B6B; --data-2: rgba(10,10,10,0.62);
   --rule: rgba(10,10,10,0.2); --rule-strong: rgba(10,10,10,0.3);
 }
+/* What a drawn chart also paints with (#278): the neutral mark, the faint rule, the dim
+   tone and the raised surface follow the ground too, or a chart on it loses its bars. */
+.slide.on-accent {
+  --dim: rgba(10,10,10,0.5); --rule-weak: rgba(10,10,10,0.15);
+  --surface-up: rgba(10,10,10,0.08); --bar: rgba(10,10,10,0.3);
+}
+.slide.on-white {
+  --dim: #8F8F8F; --rule-weak: rgba(10,10,10,0.1);
+  --surface-up: rgba(10,10,10,0.05); --bar: rgba(10,10,10,0.3);
+}
 
 /* The header strip is written by the assembler from data-head; the counter is computed. */
 .head {

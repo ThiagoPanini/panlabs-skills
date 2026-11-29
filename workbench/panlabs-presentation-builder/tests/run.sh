@@ -92,6 +92,18 @@
 #                        deck, and every later step measures that. It stands on layers 1
 #                        and 2: a deck that is not built clean has nothing to compare.
 #
+#   7  THE COUNT         check-count proves it measures (a limit that misses the long title,
+#                        the note counted as words, a quoted formula taken for a use, a hint
+#                        that moves the exit code, a count that gives up with no browser
+#                        must each go red naming the repair), then count.py reads a source
+#                        planted by hand -- a title, a subtitle and a slide over 44, 95 and
+#                        110, the ready contrast in each of the four places -- and points at
+#                        each, with its slide and excerpt, also with the browser hidden from
+#                        the process; and the gabarito and the proof deck count clean. It
+#                        opens no browser and stands on nothing above it -- it is last only
+#                        because the registry is append-only --, so check-count.cjs may also
+#                        be run by itself.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -223,5 +235,11 @@ step "check-reference proves it measures" node "$HERE/check-reference.proof.cjs"
 step "decks/gabarito" node "$HERE/check-reference.cjs" "$OUTPUT_DIR/gabarito/source.html" "$WORKBENCH/decks/gabarito/approved"
 step "decks/context-economy" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 6
+
+echo
+echo "════ layer 7 · the count without a browser ════"
+step "check-count proves it measures" node "$HERE/check-count.proof.cjs"
+step "count.py · the planted source, the gabarito, decks/context-economy" node "$HERE/check-count.cjs" "$SKILL/count.py"
+end_layer 7
 
 printf '\n════ green -- every layer measured, nothing red\n'

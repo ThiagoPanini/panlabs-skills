@@ -65,6 +65,8 @@ O código de saída é o veredito:
 
 Nos casos `3` e `4` o deck sai declarado como **não revisto**, o que não é reprovação. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer. Sem nenhum, a checagem diz onde procurou e como instalar um. Precisa de Node 22 ou mais novo, sem dependência npm.
 
+Antes de montar, ou numa máquina sem navegador, `python3 count.py <pasta>/source.html` conta na fonte o que o texto sozinho deixa contar: título acima de 44 caracteres, subtítulo acima de 95, slide acima de 110 palavras, e o contraste pronto da [NARRATIVE.md](NARRATIVE.md) § 9 («Não é X, é Y») no título, no subtítulo, no corpo ou na fala. Tudo o que ela acha é indício, com o slide e o trecho, e o código de saída é `0` com ou sem indício (`2` quando a fonte não existe, `4` quando a própria contagem quebrou). Ela grava o `count.json` ao lado da fonte, na forma do `check.json`. As palavras de um gráfico declarado ficam fora da conta, porque quem as desenha é o montador, e só a checagem de render as vê. Sem navegador, a contagem é a única checagem que roda, e o deck sai declarado como não renderizado nem revisto.
+
 ## O que vem dentro
 
 - `assemble.py`: o montador, Python só com a biblioteca padrão.
@@ -74,3 +76,4 @@ Nos casos `3` e `4` o deck sai declarado como **não revisto**, o que não é re
 - `kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](kit/icons/LICENSE).
 - `charts.py`: o desenhador de gráficos que o montador chama, Python só com a biblioteca padrão, com o guia das nove formas em [CHARTS.md](CHARTS.md).
 - `kit/examples/`: os 46 slides aprovados, um por arquivo, com o [índice por modelo](kit/examples/INDEX.md) e as seis folhas de contato.
+- `count.py`: a contagem sem navegador, que lê a fonte antes de montar, Python só com a biblioteca padrão.

@@ -16,7 +16,7 @@
 // WHAT IT MEASURES, on the photographs and on what the browser reports it laid out:
 //   - the assembler finishes, writes deck.html beside the source, and prints exactly the
 //     warnings expected.json lists;
-//   - the photographer writes one 1280 x 720 PNG per expected slide;
+//   - the render check (check.cjs) passes and writes one 1280 x 720 PNG per expected slide;
 //   - each photo's background, sampled on the PNG, is the colour expected.json names;
 //   - every icon and every warning mark expected on a slide is laid out inside the slide
 //     and has ink in the photo;
@@ -25,8 +25,8 @@
 //   - the fragment mode has no doctype and no body element, and still paints every slide.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: layout, overflow, collisions, the writing rules
-// and the contact sheets (the render check grows from the photographer in #275), the
-// stage's keys and steps (#277), and charts, which nothing draws before #278.
+// and the contact sheets -- the render check's rulers and check-render (#275) own those --,
+// the stage's keys and steps (#277), and charts, which nothing draws before #278.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -35,7 +35,7 @@ const zlib = require('zlib');
 
 const SKILL = path.resolve(__dirname, '..', '..', '..', 'skills', 'panlabs-presentation-builder');
 const ASSEMBLE = path.join(SKILL, 'assemble.py');
-const PHOTOGRAPH = path.join(SKILL, 'photograph.cjs');
+const CHECK = path.join(SKILL, 'check.cjs');
 const WIDTH = 1280;
 const HEIGHT = 720;
 const MIN_INK = 20; // pixels that stand out from the box's own ground: a drawn mark, not a blank
@@ -111,15 +111,15 @@ function ink(png, box) {
 }
 
 function photograph(deck, out) {
-  const r = run('node', [PHOTOGRAPH, deck, out]);
-  const manifestPath = path.join(out, 'photos.json');
+  const r = run('node', [CHECK, deck, out]);
+  const manifestPath = path.join(out, 'check.json');
   if (r.code !== 0 || !fs.existsSync(manifestPath)) {
-    red(`the photographer failed on ${path.basename(deck)}: ${tail(r.out)}`,
-      'make photograph.cjs open the file in a local Chrome or Chromium (or point CHROME_BIN at one) and write one PNG per slide plus photos.json');
+    red(`the render check did not pass ${path.basename(deck)} (exit ${r.code}): ${tail(r.out)}`,
+      'make check.cjs open the file in a local Chrome or Chromium (or point CHROME_BIN at one), write one PNG per slide plus check.json, and find no failure');
     return null;
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  manifest.files = fs.readdirSync(out).filter((f) => f.endsWith('.png')).sort();
+  manifest.files = fs.readdirSync(out).filter((f) => /^\d+\.png$/.test(f)).sort();
   return manifest;
 }
 
@@ -134,7 +134,7 @@ function judgePhotos(manifest, out, expected) {
     const png = readPng(path.join(out, slide.png));
     if (png.width !== WIDTH || png.height !== HEIGHT || !png.pixel) {
       red(`slide ${n} photo is ${png.width} x ${png.height}, not an 8-bit ${WIDTH} x ${HEIGHT} PNG`,
-        `make photograph.cjs open a ${WIDTH} x ${HEIGHT} viewport and capture it whole`);
+        `make check.cjs open a ${WIDTH} x ${HEIGHT} viewport and capture it whole`);
       return;
     }
     const want = (expected.backgrounds || {})[n] || expected.background;
@@ -206,7 +206,7 @@ function main() {
   fs.copyFileSync(deck, path.join(alone, 'deck.html'));
   const second = photograph(path.join(alone, 'deck.html'), path.join(work, 'alone-photos'));
   if (second) {
-    const asked = [...first.requests, ...second.requests];
+    const asked = [...first.requests, ...second.requests].map((r) => r.url);
     if (asked.length) {
       red(`the single file asks for ${asked.length} resource(s) outside itself: ${[...new Set(asked)].slice(0, 3).join(', ')}`,
         'embed every font, stylesheet, icon and script in deck.html -- nothing may be fetched by path or URL');

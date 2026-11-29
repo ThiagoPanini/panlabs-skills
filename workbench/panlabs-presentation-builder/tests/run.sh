@@ -10,13 +10,27 @@
 #
 # NO MACHINE RUNS THIS. The pipeline runs `scripts/check-skills.sh` and its proof, and
 # nothing else. This suite is session discipline: whoever lands a change under the skill
-# runs it first, against the result of the rebase, ALONE ON THE MACHINE -- two headless
-# browsers rendering at once hang each other.
+# runs it first, against the result of the rebase.
+#
+# ONE SUITE RENDERS AT A TIME ON THIS MACHINE, AND THE SUITE WAITS ITS TURN BY ITSELF
+# (#275). Two headless browsers rendering at once hang each other, and parallel sessions
+# run this suite at the same time. So the run re-enters itself under `flock -o` on one
+# machine-wide file, /tmp/panlabs-presentation-builder.render.lock, held from the first
+# line to the last: a second suite started meanwhile says it is waiting and starts when
+# the first one exits, however it exits -- the lock dies with the process, and `-o` keeps
+# a stray browser from inheriting it. Run the suite through this script, never its steps
+# by hand beside a running suite.
 #
 # Every ruler is `check-<x>.cjs` and is born with `check-<x>.proof.cjs` beside it, which
 # plants the ruler's defect in a scratch copy and asserts, through `proof_driver.cjs`:
 # planted, red, the red names its fix, green on the real corpus. Nothing is measured on the
 # generated markup: the rulers judge what the browser painted.
+#
+# THE RENDER CHECK'S RULERS (#275) live in the skill, one file each under its rulers/
+# folder, and each one's proof lives here, tests/rulers/<name>.proof.cjs, written with
+# proof_driver's proveRuler: planted, accused in the right output, named, clean on the
+# smoke deck. Layer 2 lists both folders, so a new ruler is two new files and no edit
+# here; a ruler without its proof, or a proof without its ruler, is red.
 #
 # THE ORDER OF THE LAYERS IS THE ORDER IN WHICH ONE FAILURE INVALIDATES THE ONES THAT
 # FOLLOW. A red layer stops the suite: what a later layer would measure stands on it.
@@ -27,6 +41,14 @@
 #                        photographed at 1280 x 720 and judged against the expected.json
 #                        beside it. If the file is not built, not self-contained or not
 #                        painted, there is nothing for any later layer to measure.
+#
+#   2  THE RENDER CHECK  check-render proves it measures (a deck that fails goes red; a
+#                        new ruler is found by scan and its hint leaves the exit code
+#                        alone; a machine with no browser is its own condition), then
+#                        every ruler of the skill runs its proof, then every tracked deck
+#                        is checked: no failure, one entry per slide, contact sheets beside
+#                        the photos, the deck untouched. Whatever judges composition later
+#                        speaks through this verdict.
 #
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
@@ -40,6 +62,30 @@ SKILL="$(cd "$HERE/../../../skills/panlabs-presentation-builder" && pwd)" || {
   echo "the skill tree is not where this suite expects it: run from a checkout that has skills/panlabs-presentation-builder/"
   exit 1
 }
+
+RENDER_LOCK=/tmp/panlabs-presentation-builder.render.lock
+RENDER_WAIT=1800
+if [ -z "${PANLABS_RENDER_LOCK_HELD:-}" ]; then
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "flock is missing: install util-linux -- the suite waits its turn to render with it"
+    exit 1
+  fi
+  # 75 is flock's "not mine": first try without waiting, so only a suite that really
+  # waits says so; then wait for the turn.
+  PANLABS_RENDER_LOCK_HELD=1 flock -o -n -E 75 "$RENDER_LOCK" bash "$HERE/run.sh" "$@"
+  code=$?
+  if [ "$code" -eq 75 ]; then
+    echo "another suite is rendering on this machine ($RENDER_LOCK): waiting up to ${RENDER_WAIT}s for its turn"
+    PANLABS_RENDER_LOCK_HELD=1 flock -o -w "$RENDER_WAIT" -E 75 "$RENDER_LOCK" bash "$HERE/run.sh" "$@"
+    code=$?
+    if [ "$code" -eq 75 ]; then
+      echo "waited ${RENDER_WAIT}s and $RENDER_LOCK is still held: find the holder with 'pgrep -af tests/run.sh', and let it finish, or end it if it hung"
+    fi
+  fi
+  exit "$code"
+fi
+echo "render lock held from $(date +%T): $RENDER_LOCK"
+
 OUTPUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/panlabs-presentation-builder.XXXXXX")"
 if [ -z "$OUTPUT_DIR" ] || [ ! -d "$OUTPUT_DIR" ]; then
   echo "could not make a scratch directory for the photographs: free space under \${TMPDIR:-/tmp} and run again"
@@ -54,6 +100,16 @@ step() {
   local title="$1"; shift
   printf '\n── %s\n' "$title"
   if "$@"; then :; else failed=1; REDS+=("$title"); echo "   ✗ RED"; fi
+}
+unproven() {
+  echo "   ✗ the skill's rulers/$1.cjs has no proof"
+  echo "     → write tests/rulers/$1.proof.cjs with proveRuler from proof_driver.cjs -- a ruler ships with its proof or it is unmeasured"
+  return 1
+}
+orphaned() {
+  echo "   ✗ tests/rulers/$1.proof.cjs proves a ruler the skill does not have"
+  echo "     → put rulers/$1.cjs back in the skill, or delete its proof with it"
+  return 1
 }
 end_layer() {
   if [ "$failed" -ne 0 ]; then
@@ -71,5 +127,26 @@ step "check-deck proves it measures" node "$HERE/check-deck.proof.cjs"
 step "decks/smoke" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/warnings" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/warnings/source.html"
 end_layer 1
+
+echo
+echo "════ layer 2 · the render check ════"
+step "check-render proves it measures" node "$HERE/check-render.proof.cjs"
+for ruler in "$SKILL"/rulers/*.cjs; do
+  [ -e "$ruler" ] || continue
+  name="$(basename "$ruler" .cjs)"
+  if [ -f "$HERE/rulers/$name.proof.cjs" ]; then
+    step "rulers/$name proves it measures" node "$HERE/rulers/$name.proof.cjs"
+  else
+    step "rulers/$name has its proof" unproven "$name"
+  fi
+done
+for proof in "$HERE"/rulers/*.proof.cjs; do
+  [ -e "$proof" ] || continue
+  name="$(basename "$proof" .proof.cjs)"
+  [ -f "$SKILL/rulers/$name.cjs" ] || step "tests/rulers/$name.proof.cjs has its ruler" orphaned "$name"
+done
+step "decks/smoke" node "$HERE/check-render.cjs" "$WORKBENCH/decks/smoke/source.html"
+step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/source.html"
+end_layer 2
 
 printf '\n════ green -- every layer measured, nothing red\n'

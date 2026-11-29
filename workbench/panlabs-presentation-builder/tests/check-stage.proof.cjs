@@ -15,6 +15,15 @@
 //   still       ?still no longer freezes the stage
 //   scale       fit() no longer scales: the slide stays 1280 x 720 in any window
 //   print       the print rules are gone: the deck prints as the one slide in front
+// and, for the mouse (#281), plants in kit/kit.css too:
+//   hover       the rule of each piece retired in turn -- card, node, row, chart mark,
+//               and the accent block, as the draft of the kit left it; the card's border
+//               lit under the mouse; the rows beside the one under the mouse dimmed
+//   tooltip     the tooltip loses its line of context
+//   touch       the hover rules no longer ask for a pointer that hovers; the tooltip
+//               opens for one that cannot
+//   idle        a parked cursor leaves the card raised; the stage no longer parks it
+//   reduced     reduced motion no longer stops the highlight transition
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL, SMOKE } = require('./proof_driver.cjs');
@@ -22,6 +31,7 @@ const { proofCase, conclude, SKILL, SMOKE } = require('./proof_driver.cjs');
 const ruler = path.join(__dirname, 'check-stage.cjs');
 const JS = 'kit/stage.js';
 const CSS = 'kit/stage.css';
+const KIT = 'kit/kit.css';
 
 const PLANTS = [
   { step: 'keys', file: JS, defect: '→ no longer advances',
@@ -53,6 +63,47 @@ const PLANTS = [
   { step: 'print', file: CSS, defect: 'the print rules are gone',
     from: '@media print {', to: '@media not all {',
     fix: /an @media print that shows every slide unscaled/ },
+  { step: 'hover', file: KIT, defect: 'the card no longer reacts to the mouse',
+    from: '.card:not(.is-accent):hover {', to: '.retired-card:hover {',
+    fix: /the rule \.card:not\(\.is-accent\):hover \{ background: var\(--surface-up\); \}/ },
+  { step: 'hover', file: KIT, defect: 'the diagram node no longer reacts to the mouse',
+    from: '.node:not(.is-accent):not(.decision):hover {', to: '.retired-node:hover {',
+    fix: /the rule \.node:not\(\.is-accent\):not\(\.decision\):hover \{ background: var\(--surface-up\); \}/ },
+  { step: 'hover', file: KIT, defect: 'the row no longer reacts to the mouse',
+    from: '.rows > :hover {', to: '.retired-rows > :hover {',
+    fix: /the rule \.rows > :hover \{ background: var\(--surface-up\); \}/ },
+  { step: 'hover', file: KIT, defect: 'the chart mark no longer reacts to the mouse',
+    from: '.chart [data-tip]:hover {', to: '.chart .retired-mark:hover {',
+    fix: /the rule \.chart \[data-tip\]:hover \{ --bar: var\(--bar-up\); --accent: var\(--accent-up\); \}/ },
+  { step: 'hover', file: KIT, defect: 'the accent block no longer reacts to the mouse, as the draft of the kit left it',
+    from: ':is(.card, .node).is-accent:hover {', to: ':is(.card, .node).retired-accent:hover {',
+    fix: /the rule :is\(\.card, \.node\)\.is-accent:hover \{ background: var\(--accent-up\); \}, with --accent-up: #F98F6C/ },
+  { step: 'hover', file: KIT, defect: 'the card under the mouse also lights its border',
+    from: '.card:not(.is-accent):hover { background: var(--surface-up); }',
+    to: '.card:not(.is-accent):hover { background: var(--surface-up); border-color: #FFFFFF; }',
+    fix: /leave the border of the piece under the mouse as it is/ },
+  { step: 'hover', file: KIT, defect: 'the rows beside the one under the mouse dim',
+    from: '.rows > :hover { background: var(--surface-up); }',
+    to: '.rows > :hover { background: var(--surface-up); } .rows:hover > :not(:hover) { opacity: 0.4; }',
+    fix: /raise only the piece under the mouse/ },
+  { step: 'tooltip', file: JS, defect: 'the tooltip loses its line of context',
+    from: ", ['data-tip-context', 'stage-tip-context']]", to: ']',
+    fix: /fill \.stage-tip with the mark's data-tip-label, data-tip and data-tip-context/ },
+  { step: 'touch', file: KIT, defect: 'the hover rules no longer ask for a pointer that hovers',
+    from: '@media (hover: hover) {', to: '@media all {',
+    fix: /keep every hover rule in kit\/kit\.css under @media \(hover: hover\)/ },
+  { step: 'touch', file: JS, defect: 'the tooltip opens for a pointer that cannot hover',
+    from: ' || !hovers.matches', to: '',
+    fix: /open the tooltip in kit\/stage\.js only when matchMedia\('\(hover: hover\)'\) matches/ },
+  { step: 'idle', file: KIT, defect: 'a parked cursor leaves the card raised',
+    from: '.stage:not(.is-idle) .card:not(.is-accent):hover', to: '.stage .card:not(.is-accent):hover',
+    fix: /prefix every hover rule in kit\/kit\.css with \.stage:not\(\.is-idle\)/ },
+  { step: 'idle', file: JS, defect: 'the stage no longer hides a parked cursor',
+    from: "stage.classList.add('is-idle'); ", to: '',
+    fix: /mark the stage \.is-idle once the mouse rests/ },
+  { step: 'reduced', file: KIT, defect: 'reduced motion no longer stops the highlight transition',
+    from: '@media (prefers-reduced-motion: reduce) {', to: '@media not all {',
+    fix: /an @media \(prefers-reduced-motion: reduce\) that sets transition: none on \.card, \.node, \.rows > \* and \.chart \[data-tip\]/ },
 ];
 
 const failures = [];

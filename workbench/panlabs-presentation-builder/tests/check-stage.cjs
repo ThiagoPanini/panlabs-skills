@@ -37,9 +37,28 @@
 //   print       printed, the deck is one page per slide, each page 1280 x 720 px (960 x
 //               540 pt), and each slide is painted whole and unscaled on its page, with
 //               every step revealed
+//   hover       (#281) under the mouse each of the four pieces the kit makes react -- card,
+//               diagram node, row of a list or table, chart mark -- goes one step up:
+//               the surface for a block, #F98F6C for the accent block, the paint for a
+//               mark; its border does not change, nor the background, paint or opacity of
+//               anything else on the slide
+//   tooltip     over a chart mark the tooltip shows the mark's label, value and line of
+//               context, in that order, beside the pointer; off the mark it is gone
+//   touch       with a pointer that cannot hover, nothing reacts under it
+//   idle        a cursor parked for the stage's time disappears, and the piece under it
+//               lets go of the highlight
+//   reduced     the highlight has a transition, and with reduced motion (emulated) none
 //
-// Deliberately not measured here: hover, the tooltip and the parked cursor (#281), and
-// the steps inside a slide beyond what the walk crosses (#283).
+// Headless Chrome starts with a pointer that cannot hover, and the protocol cannot change
+// that: hover, tooltip and idle drive a second browser, started with a mouse on its
+// command line (MOUSE); touch drives the first one. The chart mark is planted by the steps that need one: a small chart drawn the way the
+// designer draws one (each mark painted with var(--bar) or var(--accent) and carrying
+// data-tip-label, data-tip and data-tip-context), because what is measured here is the
+// kit's reaction and the stage's tooltip, not the designer. The pieces are read on the
+// dark ground, the one the approved values were judged on.
+//
+// Deliberately not measured here: the steps inside a slide beyond what the walk crosses
+// (#283).
 //
 // Exit 0 green, 1 red, 2 usage, 3 no browser (the deck is not driven, which is not a
 // red), 4 the drive itself broke.
@@ -151,9 +170,165 @@ function printed() {
   };
 }
 
+// The first slide on the dark ground holding each selector; null asks for the first dark
+// slide, where a chart is planted.
+function located(selectors) {
+  const dark = [...document.querySelectorAll('.stage > .slide')].map((s, i) => [s, i + 1])
+    .filter(([s]) => !s.classList.contains('on-accent') && !s.classList.contains('on-white'));
+  return selectors.map((sel) => (sel === null ? (dark[0] || [null, 0])[1] : (dark.find(([s]) => s.querySelector(sel)) || [null, 0])[1]));
+}
+
+// A small chart drawn the way the designer draws one, on the slide in front, over
+// everything else there: three marks, the middle one on the accent.
+function plantChart() {
+  const slide = document.querySelector('.stage > .slide.is-current');
+  if (slide.querySelector('.stage-probe-chart')) return true;
+  const figure = document.createElement('figure');
+  figure.className = 'chart stage-probe-chart';
+  figure.style.cssText = 'position:absolute;right:64px;bottom:64px;margin:0;z-index:9;animation:none';
+  const mark = (probe, x, height, paint, label, value, context) => `<rect data-probe="${probe}" x="${x}" y="${160 - height}" width="100" height="${height}"` +
+    ` style="fill:var(${paint})" data-tip-label="${label}" data-tip="${value}" data-tip-context="${context}"></rect>`;
+  figure.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="160" viewBox="0 0 360 160">' +
+    mark('bar', 0, 60, '--bar', 'Reads', '12 slides', 'a quarter of the deck') +
+    mark('accent', 130, 160, '--accent', 'Builds', '48 slides', 'four times the reads') +
+    mark('bar-2', 260, 30, '--bar', 'Reviews', '6 slides', 'half the reads') + '</svg>';
+  slide.appendChild(figure);
+  return true;
+}
+
+// Every element of the slide in front as it is painted, and the piece `sel` names there:
+// its centre, whether it waits for a step, and one step up on this slide's ground.
+function looked(sel) {
+  const slide = document.querySelector('.stage > .slide.is-current');
+  const all = [...slide.querySelectorAll('*')];
+  const el = slide.querySelector(sel);
+  const probe = (value) => {
+    const p = document.createElement('span');
+    p.style.cssText = `position:absolute;animation:none;background:${value}`;
+    slide.appendChild(p);
+    const paint = getComputedStyle(p).backgroundColor;
+    p.remove();
+    return paint;
+  };
+  const name = (e) => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/)[0]}` : '');
+  const r = el && el.getBoundingClientRect();
+  const tip = document.querySelector('.stage-tip');
+  const t = tip.getBoundingClientRect();
+  return {
+    at: all.indexOf(el),
+    center: r ? [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] : null,
+    up: { surface: probe('var(--surface-up)'), bar: probe('var(--bar-up)') },
+    paint: all.map((e) => {
+      const s = getComputedStyle(e);
+      return { name: name(e), background: s.backgroundColor, fill: s.fill, opacity: s.opacity,
+        border: `${s.borderTopColor} ${s.borderRightColor} ${s.borderBottomColor} ${s.borderLeftColor} ${s.borderTopWidth}` };
+    }),
+    cursor: el ? getComputedStyle(el).cursor : '',
+    tip: { shown: !tip.hidden && getComputedStyle(tip).display !== 'none' && t.width > 0, lines: [...tip.children].map((c) => c.textContent), box: [t.left, t.top, t.right, t.bottom] },
+  };
+}
+
+// Resolves once every finite animation and transition has ended (at most 3 s), and two
+// frames have been painted after.
+function rest() {
+  const finite = document.getAnimations().filter((a) => a.effect && Number.isFinite(a.effect.getComputedTiming().endTime));
+  return Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => null))), new Promise((done) => setTimeout(done, 3000))])
+    .then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
+}
+
+// How long the cursor takes to disappear over the piece `sel`, the mouse left alone; -1
+// when it has not after 6 s.
+function parked(sel) {
+  const el = document.querySelector(`.stage > .slide.is-current ${sel}`);
+  const start = performance.now();
+  return new Promise((done) => {
+    const tick = () => {
+      if (getComputedStyle(el).cursor === 'none') return done(Math.round(performance.now() - start));
+      if (performance.now() - start > 6000) return done(-1);
+      return setTimeout(tick, 50);
+    };
+    tick();
+  });
+}
+
+// The transition, in ms, of the property that carries the highlight of the piece `sel`
+// on slide `n`: 0 when it has none.
+function timing([n, sel, property]) {
+  const el = document.querySelectorAll('.stage > .slide')[n - 1].querySelector(sel);
+  const s = getComputedStyle(el);
+  const names = s.transitionProperty.split(',').map((x) => x.trim());
+  const times = s.transitionDuration.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 1 : 1000));
+  const i = names.findIndex((p) => p === 'all' || p === property || (property === 'background-color' && p === 'background'));
+  return i < 0 ? 0 : times[i % times.length];
+}
+
 // ---- the steps -------------------------------------------------------------------------
 // Each one takes the drive (see drive() below) and judges its behaviour, opening the deck
 // afresh first.
+
+// The mouse (#281): the pieces that react, each with what carries its highlight, what one
+// step up is, and the rule of the kit that raises it.
+const KIT = 'kit/kit.css';
+const ACCENT_UP = 'rgb(249, 143, 108)'; // #F98F6C: the accent block one step up (#267)
+const AWAY = [4, 4]; // the slide's corner, over no piece
+// Headless Chrome reports a pointer that cannot hover -- the touch step drives that one --
+// and the protocol's media emulation ignores hover: the mouse a presenter holds is given
+// on Chrome's command line, to a second browser.
+const MOUSE = ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'];
+const PIECES = [
+  { name: 'card', sel: '.card:not(.is-accent)', paint: 'background', up: 'surface',
+    rule: '.card:not(.is-accent):hover { background: var(--surface-up); }' },
+  { name: 'accent card', sel: '.card.is-accent', paint: 'background', up: 'accent',
+    rule: ':is(.card, .node).is-accent:hover { background: var(--accent-up); }, with --accent-up: #F98F6C' },
+  { name: 'diagram node', sel: '.node:not(.is-accent):not(.decision)', paint: 'background', up: 'surface',
+    rule: '.node:not(.is-accent):not(.decision):hover { background: var(--surface-up); }' },
+  { name: 'accent node', sel: '.node.is-accent', paint: 'background', up: 'accent',
+    rule: ':is(.card, .node).is-accent:hover { background: var(--accent-up); }, with --accent-up: #F98F6C' },
+  { name: 'row', sel: '.rows > :not(.is-key)', paint: 'background', up: 'surface',
+    rule: '.rows > :hover { background: var(--surface-up); }' },
+  { name: 'chart mark', sel: '.chart [data-probe="bar"]', chart: true, paint: 'fill', up: 'bar',
+    rule: '.chart [data-tip]:hover { --bar: var(--bar-up); --accent: var(--accent-up); }, with --bar-up one step above --bar' },
+  { name: 'accent chart mark', sel: '.chart [data-probe="accent"]', chart: true, paint: 'fill', up: 'accent',
+    rule: '.chart [data-tip]:hover { --bar: var(--bar-up); --accent: var(--accent-up); }, with --accent-up: #F98F6C' },
+];
+// What the planted chart's marks carry, in the order the tooltip shows it.
+const TIPS = {
+  bar: ['Reads', '12 slides', 'a quarter of the deck'],
+  accent: ['Builds', '48 slides', 'four times the reads'],
+};
+
+// Runs a page function with one argument.
+const run = (d, fn, arg) => d.browser.evaluate(arg === undefined ? fn.toString() : `() => (${fn})(${JSON.stringify(arg)})`);
+// Every piece, with the slide it is read on (0: the deck has none on the dark ground).
+async function locate(d) {
+  const slides = await run(d, located, PIECES.map((p) => (p.chart ? null : p.sel)));
+  return PIECES.map((p, i) => ({ ...p, slide: slides[i] }));
+}
+// The mouse moved to (x, y), and the slide left to rest.
+async function point(d, [x, y]) {
+  await d.browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await d.settle();
+  await run(d, rest);
+}
+// A piece's slide in front with every step revealed, the chart planted when the piece is
+// a mark, the mouse over no piece, and the slide at rest.
+async function present(d, piece) {
+  await d.browser.evaluate(`() => window.deck.show(${piece.slide - 1}, window.deck.steps[${piece.slide - 1}])`);
+  if (piece.chart) await run(d, plantChart);
+  await point(d, AWAY);
+}
+// Elements whose background, paint or opacity differ between two looks, but `skip`.
+const changed = (before, after, skip) => after.paint
+  .map((p, i) => (i !== skip && ['background', 'fill', 'opacity'].some((k) => before.paint[i] && before.paint[i][k] !== p[k]) ? p.name : null))
+  .filter(Boolean);
+// The drive whose browser has a mouse; null, red already said, when its stage never starts.
+async function withMouse(d) {
+  const m = await d.mouse();
+  if (m && !(await m.browser.evaluate("() => matchMedia('(hover: hover)').matches"))) throw new Error(`Chrome started with ${MOUSE[0]} still reports no pointer that hovers`);
+  return m;
+}
+const missing = (piece) => red(`the deck has no ${piece.name} on a dark slide, so how it meets the mouse is not measured`,
+  'drive this step with a deck that has one of each piece on the dark ground -- the smoke deck has');
 
 const STEPS = {
   async keys(d) {
@@ -378,6 +553,123 @@ const STEPS = {
       `printed, the deck is ${pages} page(s) for ${d.count} slides, each page ${sizes.length ? `${sizes[0][0]} x ${sizes[0][1]} pt` : 'of no size'} (expected 960 x 540 pt: 1280 x 720 px)`,
       `give ${STYLE} an @page of size 1280px 720px with no margin, so each printed page holds exactly one slide`);
   },
+
+  async hover(plain) {
+    const d = await withMouse(plain);
+    if (!d) return;
+    await d.open(1);
+    const borders = [];
+    const others = [];
+    for (const piece of await locate(d)) {
+      if (!piece.slide) { missing(piece); continue; }
+      await present(d, piece);
+      const before = await run(d, looked, piece.sel);
+      await point(d, before.center);
+      const after = await run(d, looked, piece.sel);
+      const want = piece.up === 'accent' ? ACCENT_UP : before.up[piece.up];
+      const was = before.paint[before.at][piece.paint];
+      const now = after.paint[after.at][piece.paint];
+      judge(now === want && was !== want, `under the mouse the ${piece.name} on slide ${piece.slide} goes one step up: ${piece.paint} ${was} to ${now} (one step up: ${want})`,
+        `give ${KIT}, under @media (hover: hover), the rule ${piece.rule}`);
+      if (before.paint[before.at].border !== after.paint[after.at].border) borders.push(`${piece.name}: ${before.paint[before.at].border} to ${after.paint[after.at].border}`);
+      const moved = changed(before, after, after.at);
+      if (moved.length) others.push(`${piece.name} raised, ${moved.length} other(s) changed: ${[...new Set(moved)].slice(0, 3).join(', ')}`);
+    }
+    judge(!borders.length, `the border of the piece under the mouse stays as it is${borders.length ? ` (${borders.slice(0, 2).join('; ')})` : ''}`,
+      `leave the border of the piece under the mouse as it is: the hover rules in ${KIT} raise its background or paint, nothing else`);
+    judge(!others.length, `nothing else on the slide changes background, paint or opacity while one piece is raised${others.length ? ` (${others.slice(0, 2).join('; ')})` : ''}`,
+      `raise only the piece under the mouse: no hover rule in ${KIT} may touch the background or the opacity of its neighbours`);
+  },
+
+  async tooltip(plain) {
+    const d = await withMouse(plain);
+    if (!d) return;
+    await d.open(1);
+    const [bar, accent] = (await locate(d)).filter((p) => p.chart);
+    if (!bar.slide) return missing(bar);
+    await present(d, bar);
+    for (const [piece, lines] of [[bar, TIPS.bar], [accent, TIPS.accent]]) {
+      const at = (await run(d, looked, piece.sel)).center;
+      await point(d, at);
+      const { tip } = await run(d, looked, piece.sel);
+      const [l, t, r, b] = tip.box;
+      const gap = Math.hypot(Math.max(l - at[0], 0, at[0] - r), Math.max(t - at[1], 0, at[1] - b));
+      judge(tip.shown && JSON.stringify(tip.lines) === JSON.stringify(lines) && gap <= 48,
+        `over the ${piece.name} the tooltip shows label, value and context beside the pointer (${tip.shown ? `"${tip.lines.join(' | ')}", ${Math.round(gap)} px from it` : 'not shown'}; expected "${lines.join(' | ')}")`,
+        `make the mousemove handler in ${RUNTIME} fill .stage-tip with the mark's data-tip-label, data-tip and data-tip-context, one line each in that order, and place it beside the pointer`);
+    }
+    await point(d, AWAY);
+    const { tip } = await run(d, looked, bar.sel);
+    judge(!tip.shown, `off the marks the tooltip is gone (${tip.shown ? `still showing "${tip.lines.join(' | ')}"` : 'hidden'})`,
+      `make the mousemove handler in ${RUNTIME} hide .stage-tip whenever the pointer is not over a [data-tip] mark`);
+  },
+
+  // On the first browser, which headless Chrome starts with a pointer that cannot hover.
+  async touch(d) {
+    await d.open(1);
+    if (!(await d.browser.evaluate("() => matchMedia('(hover: none)').matches"))) throw new Error('this Chrome reports a pointer that hovers by default: the touch step has no pointer that cannot hover to drive');
+    const reacted = [];
+    for (const piece of await locate(d)) {
+      if (!piece.slide) { missing(piece); continue; }
+      await present(d, piece);
+      const before = await run(d, looked, piece.sel);
+      await point(d, before.center);
+      const after = await run(d, looked, piece.sel);
+      const moved = changed(before, after, -1);
+      if (moved.length) reacted.push(`${piece.name}: ${[...new Set(moved)].slice(0, 2).join(', ')} changed`);
+      if (after.tip.shown) reacted.push(`${piece.name}: the tooltip opened`);
+    }
+    judge(!reacted.length, `with a pointer that cannot hover nothing reacts under it: no piece changes and no tooltip opens${reacted.length ? ` (${reacted.slice(0, 3).join('; ')})` : ''}`,
+      `keep every hover rule in ${KIT} under @media (hover: hover), and open the tooltip in ${RUNTIME} only when matchMedia('(hover: hover)') matches`);
+  },
+
+  async idle(plain) {
+    const d = await withMouse(plain);
+    if (!d) return;
+    await d.open(1);
+    const [piece] = await locate(d);
+    if (!piece.slide) return missing(piece);
+    await present(d, piece);
+    const before = await run(d, looked, piece.sel);
+    await point(d, before.center);
+    const raised = await run(d, looked, piece.sel);
+    judge(raised.paint[raised.at].background !== before.paint[before.at].background, `the ${piece.name} under the mouse is raised before the cursor parks -- the idle step has a highlight to let go of`,
+      `give ${KIT}, under @media (hover: hover), the rule ${piece.rule}`);
+    const ms = await run(d, parked, piece.sel);
+    await run(d, rest);
+    const after = await run(d, looked, piece.sel);
+    judge(ms >= 0, `parked over the ${piece.name}, the cursor disappears (${ms >= 0 ? `after ${(ms / 1000).toFixed(1)} s` : 'still there after 6 s'})`,
+      `make the mousemove handler in ${RUNTIME} mark the stage .is-idle once the mouse rests, and ${STYLE} hide the cursor under .stage.is-idle`);
+    judge(after.paint[after.at].background === before.paint[before.at].background,
+      `with the cursor gone the ${piece.name} lets go of the highlight (${after.paint[after.at].background}, at rest ${before.paint[before.at].background})`,
+      `prefix every hover rule in ${KIT} with .stage:not(.is-idle), so a parked cursor leaves no piece raised`);
+  },
+
+  async reduced(d) {
+    const read = async () => {
+      await d.open(1);
+      const out = [];
+      for (const piece of await locate(d)) {
+        if (!piece.slide) { missing(piece); continue; }
+        if (piece.chart) await present(d, piece);
+        out.push([piece.name, await run(d, timing, [piece.slide, piece.sel, piece.paint === 'fill' ? 'fill' : 'background-color'])]);
+      }
+      return out;
+    };
+    const told = (list) => list.map(([name, ms]) => `${name} ${Math.round(ms)} ms`).join(', ');
+    const moving = await read();
+    const none = moving.filter(([, ms]) => !(ms > 0));
+    judge(!none.length, `without reduced motion the highlight of every piece has a transition (${told(moving)})`,
+      `give ${KIT} a transition on the background of .card, .node and .rows > * and on the fill of .chart [data-tip] -- with none, the reduced step measures nothing`);
+    await d.browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    try {
+      const left = (await read()).filter(([, ms]) => ms > 0);
+      judge(!left.length, `with reduced motion the highlight of every piece swaps with no transition${left.length ? ` (still: ${told(left)})` : ''}`,
+        `give ${KIT} an @media (prefers-reduced-motion: reduce) that sets transition: none on .card, .node, .rows > * and .chart [data-tip]`);
+    } finally {
+      await d.browser.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  },
 };
 
 // ---- the drive -------------------------------------------------------------------------
@@ -426,26 +718,38 @@ async function main() {
   }
 
   const { launch } = require(path.join(opts.skill, 'cdp.cjs'));
-  let browser;
-  try {
-    browser = await launch({ width: DRIVE[0], height: DRIVE[1] });
-  } catch (error) {
-    if (error.code !== 'NO_CHROME') throw error;
-    console.log(`check-stage ${name}: not driven -- no Chrome or Chromium found; set CHROME_BIN to one and run again`);
-    process.exit(3);
-  }
   const errors = [];
-  try {
+  const browsers = [];
+  // A browser whose exceptions are collected; `flags` are Chrome's own (see MOUSE).
+  const start = async (flags) => {
+    const browser = await launch({ width: DRIVE[0], height: DRIVE[1], flags });
+    browsers.push(browser);
     browser.onAny(({ method, params }) => {
       if (method !== 'Runtime.exceptionThrown') return;
       const e = params.exceptionDetails;
       errors.push(((e.exception && e.exception.description) || e.text || 'uncaught exception').split('\n')[0]);
     });
     await browser.send('Browser.setPermission', { permission: { name: 'fullscreen', allowWithoutGesture: true }, setting: 'granted' });
+    return browser;
+  };
+  let browser;
+  try {
+    browser = await start([]);
+  } catch (error) {
+    if (error.code !== 'NO_CHROME') throw error;
+    console.log(`check-stage ${name}: not driven -- no Chrome or Chromium found; set CHROME_BIN to one and run again`);
+    process.exit(3);
+  }
+  try {
     const d = await drive(browser, `file://${deck}`, notesOf(text));
-    if (d) for (const step of opts.only) await STEPS[step](d);
+    if (d) {
+      // The steps that need a mouse get a second browser, started once, given one.
+      let mouse = null;
+      d.mouse = async () => mouse || (mouse = await drive(await start(MOUSE), `file://${deck}`, notesOf(text)));
+      for (const step of opts.only) await STEPS[step](d);
+    }
   } finally {
-    await browser.close();
+    for (const b of browsers) await b.close();
   }
   judge(!errors.length, `the stage threw nothing while it was driven${errors.length ? ` (it threw: ${errors.slice(0, 2).join(' | ')})` : ''}`,
     `make ${RUNTIME} run without an exception: ${errors[0] || ''}`);

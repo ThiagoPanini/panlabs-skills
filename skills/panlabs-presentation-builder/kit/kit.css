@@ -131,13 +131,13 @@
   justify-content: space-between; border: 1px solid var(--rule); border-radius: 8px;
   background: var(--surface);
 }
-.card { transition: background 200ms var(--ease); }
+.card { transition: background 160ms var(--ease); }
 .card.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; }
 .panel { box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
 
 /* Rows separated by a hairline: agenda, list, table, comparison. The rows share the height. */
 .rows { display: flex; flex-direction: column; }
-.rows > * { flex: 1; display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--rule); transition: background 200ms var(--ease); }
+.rows > * { flex: 1; display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--rule); transition: background 160ms var(--ease); }
 .rows > :last-child { border-bottom: 1px solid var(--rule); }
 .rows.open > :last-child { border-bottom: 0; }
 .rows > .is-key { background: var(--surface-up); }
@@ -177,7 +177,7 @@
   border: 1px solid var(--rule-strong); border-radius: 6px;
   font-size: 21px; line-height: 1.2; font-weight: 500;
 }
-.node { background: var(--bg); transition: background 200ms var(--ease); }
+.node { background: var(--bg); transition: background 160ms var(--ease); }
 .node.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; font-weight: 600; }
 .node.is-ghost { border-style: dashed; color: var(--mute); }
 .node.decision { border: 0; padding: 0 64px; align-items: center; text-align: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(255,255,255,0.1); font-size: 19px; font-weight: 600; }
@@ -195,7 +195,24 @@
 .wires .is-accent { stroke: var(--accent); }
 .wires .dashed { stroke-dasharray: 4 5; }
 
-/* ── Reaction to the mouse (ticket #267): the surface goes one step up, nothing else ──── */
+/* ── Reaction to the mouse (#267, #281): the piece under it goes one step up, nothing else ─
+   Four pieces react by themselves: card, diagram node, row of a list or table, chart mark.
+   A block's surface goes one step up (the accent block to --accent-up); a mark goes up by
+   the tone it is painted with, since the designer paints every mark with var(--bar) or
+   var(--accent). The border does not move and the neighbours do not dim. Only a pointer
+   that hovers reacts, and a parked cursor -- the stage marks itself .is-idle -- leaves
+   nothing raised. With reduced motion the highlight swaps with no transition. */
+:root { --accent-up: #F98F6C; --bar-up: rgba(255,255,255,0.62); }
+.slide.on-accent { --accent-up: #1C1C1C; --bar-up: rgba(10,10,10,0.62); }
+.slide.on-white { --bar-up: rgba(10,10,10,0.62); }
+.chart [data-tip] { transition: fill 160ms var(--ease), stroke 160ms var(--ease); }
 @media (hover: hover) {
-  .card:not(.is-accent):hover, .node:not(.is-accent):not(.decision):hover, .rows > :hover { background: var(--surface-up); }
+  .stage:not(.is-idle) .card:not(.is-accent):hover { background: var(--surface-up); }
+  .stage:not(.is-idle) .node:not(.is-accent):not(.decision):hover { background: var(--surface-up); }
+  .stage:not(.is-idle) .rows > :hover { background: var(--surface-up); }
+  .stage:not(.is-idle) :is(.card, .node).is-accent:hover { background: var(--accent-up); }
+  .stage:not(.is-idle) .chart [data-tip]:hover { --bar: var(--bar-up); --accent: var(--accent-up); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .node, .rows > *, .chart [data-tip] { transition: none; }
 }

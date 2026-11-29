@@ -41,14 +41,18 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   background: rgba(0,0,0,0.92); border: 1px solid rgba(255,255,255,0.28); border-radius: 8px; color: #8F8F8F;
   font: 400 13px/1.9 'Paper Mono', ui-monospace, monospace; white-space: pre;
 }
-/* Chart tooltip: the value and one line of context. It never carries a fact the argument
-   depends on, because without a mouse it does not exist. */
+/* Chart tooltip (#281): the mark's label, its value and one line of context, as the #267
+   prototype drew it. It never carries a fact the argument depends on, because without a
+   mouse it does not exist. */
 .stage-tip {
-  position: fixed; z-index: 4; pointer-events: none; box-sizing: border-box; padding: 9px 12px 8px;
-  background: #1A1A1A; border: 1px solid rgba(255,255,255,0.28); border-radius: 6px; color: #FFFFFF;
-  font: 600 18px/1.2 'Inter Variable', system-ui, sans-serif; white-space: nowrap;
+  position: fixed; z-index: 4; pointer-events: none; box-sizing: border-box; padding: 12px 16px 13px;
+  background: #161616; border: 1px solid rgba(255,255,255,0.28); border-radius: 6px; color: #FFFFFF;
+  font: 400 16px/1.3 'Inter Variable', system-ui, sans-serif; white-space: nowrap;
 }
-.stage-tip small { display: block; margin-top: 3px; font: 400 12px/1.3 'Paper Mono', ui-monospace, monospace; letter-spacing: 0.04em; color: #8F8F8F; }
+.stage-tip > span { display: block; }
+.stage-tip-label { margin-bottom: 4px; font: 400 12px/16px 'Paper Mono', ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: #8F8F8F; }
+.stage-tip-value { font-size: 24px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+.stage-tip-context { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .stage > .slide.is-current > * { animation: none !important; }
   [data-step] { transition: none; }

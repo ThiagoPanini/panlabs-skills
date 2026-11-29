@@ -184,6 +184,7 @@ step "decks/warnings" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/warnings/sou
 step "decks/gabarito · composed from the kit's examples" node "$HERE/compose-gabarito.cjs" "$OUTPUT_DIR/gabarito"
 step "decks/gabarito" node "$HERE/check-deck.cjs" "$OUTPUT_DIR/gabarito/source.html"
 step "decks/context-economy" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy/source.html"
+step "decks/context-economy-steps" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
 end_layer 1
 
 echo
@@ -207,6 +208,7 @@ step "decks/smoke" node "$HERE/check-render.cjs" "$WORKBENCH/decks/smoke/source.
 step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/source.html"
 step "decks/gabarito" node "$HERE/check-render.cjs" "$OUTPUT_DIR/gabarito/source.html"
 step "decks/context-economy" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy/source.html"
+step "decks/context-economy-steps" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
 end_layer 2
 
 echo
@@ -219,6 +221,7 @@ echo
 echo "════ layer 4 · the stage ════"
 step "check-stage proves it measures" node "$HERE/check-stage.proof.cjs"
 step "decks/smoke" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/smoke/source.html"
+step "decks/context-economy-steps · its beats" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/context-economy-steps/source.html" --only beats,still,print
 end_layer 4
 
 echo
@@ -235,6 +238,7 @@ echo "════ layer 6 · the reference ════"
 step "check-reference proves it measures" node "$HERE/check-reference.proof.cjs"
 step "decks/gabarito" node "$HERE/check-reference.cjs" "$OUTPUT_DIR/gabarito/source.html" "$WORKBENCH/decks/gabarito/approved"
 step "decks/context-economy" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy/source.html"
+step "decks/context-economy-steps · whole, it is the approved deck" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy-steps/source.html" "$WORKBENCH/decks/context-economy/approved"
 end_layer 6
 
 echo

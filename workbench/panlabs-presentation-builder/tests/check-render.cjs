@@ -11,6 +11,9 @@
 //     and its hints, as many as expected.json's "slides"
 //   - the contact sheets sit beside the photos: one sheet-N.png per nine slides, each a
 //     PNG three tiles wide
+//   - (#283) the slides check.json counts as built by steps, with their advances, are the
+//     ones expected.json's "steps" names (none when it names none), and each carries the
+//     photo of its beat zero beside the photos
 //   - the deck is byte-identical after the check: the check never edits it
 //
 // Deliberately not measured here: what any one ruler finds. Each ruler's proof, under
@@ -66,6 +69,19 @@ function main() {
   } else pass(`one entry per slide, ${expected.slides} in order`);
 
   const photos = path.join(work, 'photos');
+  const told = (pairs) => (pairs.length ? `slides ${pairs.map(([n, k]) => `${n} (${k})`).join(', ')}` : 'no slide');
+  const counted = result.slides.filter((s) => s.steps).map((s) => [String(s.n), s.steps]);
+  const declared = Object.entries(expected.steps || {}).sort((a, b) => a[0] - b[0]);
+  if (JSON.stringify(counted) !== JSON.stringify(declared)) {
+    red(`check.json counts steps on ${told(counted)}, expected.json on ${told(declared)}`,
+      'make check.cjs record each slide\'s advances from the stage\'s deck.steps -- or, if the deck changed on purpose, correct "steps" in expected.json');
+  } else pass(`steps counted as expected.json names them (${told(counted)})`);
+  const unshot = result.slides.filter((s) => s.steps && !(s.zero && fs.existsSync(path.join(photos, s.zero))));
+  if (unshot.length) {
+    red(`slide(s) ${unshot.map((s) => s.n).join(', ')} built by steps carry no photo of beat zero beside the photos`,
+      'make check.cjs put a slide built by steps back at beat zero with the stage\'s deck.beat(0), and photograph it as NN-0.png beside NN.png');
+  } else if (counted.length) pass(`a photo of beat zero beside each slide built by steps (${result.slides.filter((s) => s.steps).map((s) => s.zero).join(', ')})`);
+
   const sheets = fs.readdirSync(photos).filter((f) => /^sheet-\d+\.png$/.test(f)).sort();
   const want = Math.ceil(expected.slides / 9);
   const sizes = sheets.map((f) => pngSize(path.join(photos, f)));

@@ -24,6 +24,13 @@
 //               opens for one that cannot
 //   idle        a parked cursor leaves the card raised; the stage no longer parks it
 //   reduced     reduced motion no longer stops the highlight transition
+// and, for the steps (#283):
+//   beats       the counter carries no beat dots; ← leaves the slide instead of taking
+//               a beat back; a slide reached from the one after it arrives at beat zero
+//   entrances   acende waits hidden, like surge; foco no longer dims what was said
+//   beatHover   the beat's transition takes the hover's away, as the draft of the kit
+//               left it
+//   beatReduced reduced motion no longer stops the beat
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL, SMOKE } = require('./proof_driver.cjs');
@@ -104,6 +111,27 @@ const PLANTS = [
   { step: 'reduced', file: KIT, defect: 'reduced motion no longer stops the highlight transition',
     from: '@media (prefers-reduced-motion: reduce) {', to: '@media not all {',
     fix: /an @media \(prefers-reduced-motion: reduce\) that sets transition: none on \.card, \.node, \.rows > \* and \.chart \[data-tip\]/ },
+  { step: 'beats', file: JS, defect: 'the counter carries no beat dots',
+    from: 'counter.appendChild(row);', to: '',
+    fix: /make kit\/stage\.js put beside the counter of a slide built by steps one dot per advance/ },
+  { step: 'beats', file: JS, defect: '← no longer takes a beat back, it leaves the slide',
+    from: 'if (step > 0 && !frozen()) show(here, step - 1);', to: 'if (false) show(here, step - 1);',
+    fix: /make prev\(\) in kit\/stage\.js take the last beat back before it leaves the slide/ },
+  { step: 'beats', file: JS, defect: 'a slide reached from the one after it arrives at beat zero',
+    from: 'else if (here > 0) show(here - 1, steps[here - 1]);', to: 'else if (here > 0) show(here - 1, 0);',
+    fix: /make prev\(\) in kit\/stage\.js show the slide before at its last beat/ },
+  { step: 'entrances', file: CSS, defect: 'acende waits hidden, like surge',
+    from: '[data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }', to: '',
+    fix: /give kit\/stage\.css \[data-step\]\[data-step-in="acende"\]:not\(\.is-on\) \{ opacity: 0\.22; filter: grayscale\(1\)/ },
+  { step: 'entrances', file: CSS, defect: 'foco no longer dims what was said',
+    from: '.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="foco"].is-on.is-said { opacity: 0.38; }', to: '',
+    fix: /give kit\/stage\.css a rule that dims to 38% a \[data-step-in="foco"\] block whose beat has passed/ },
+  { step: 'beatHover', file: CSS, defect: 'the beat\'s transition takes the hover\'s away, as the draft of the kit left it',
+    from: ',\n    background 160ms var(--ease), fill 160ms var(--ease), stroke 160ms var(--ease);', to: ';',
+    fix: /list the hover's transition, background 160ms var\(--ease\), in the \[data-step\] rule of kit\/stage\.css/ },
+  { step: 'beatReduced', file: CSS, defect: 'reduced motion no longer stops the beat',
+    from: '[data-step], .stage-beats > i { transition: none; }', to: '',
+    fix: /an @media \(prefers-reduced-motion: reduce\) that sets transition: none on \[data-step\] and on the beat dots/ },
 ];
 
 const failures = [];

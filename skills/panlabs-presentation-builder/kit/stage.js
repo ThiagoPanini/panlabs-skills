@@ -3,7 +3,8 @@
 // and shows the chart tooltip. No dependency. Rewritten small from the old skill's runtime
 // (compiler/stage.html) -- same keys, same rule that a slide behind is shown whole.
 // Every command here is driven by script in the maintainer's suite since #277, which also
-// made the overview fit the window in both directions.
+// made the overview fit the window in both directions. #283 gave a slide built by steps
+// its beat dots, the mark the foco entrance dims by, and deck.beat() for the render check.
 (function () {
   var stage = document.querySelector('.stage');
   var slides = [].slice.call(stage.querySelectorAll(':scope > .slide'));
@@ -15,6 +16,7 @@
   // ?still freezes entrance motion and reveals every step: it is how the render check
   // photographs a slide in its final state.
   if (/[?&]still\b/.test(location.search)) stage.classList.add('is-still');
+  function frozen() { return stage.classList.contains('is-still'); }
 
   var steps = slides.map(function (slide) {
     var top = 0;
@@ -24,17 +26,36 @@
     return top;
   });
 
+  // The beat indicator (#283): beside the counter of a slide built by steps, one dot per
+  // advance, lit up to the beat on screen. It holds no text, so the counter reads the same.
+  var dots = slides.map(function (slide, i) {
+    var counter = slide.querySelector('.head > :last-child');
+    if (!steps[i] || !counter) return null;
+    var row = document.createElement('span');
+    row.className = 'stage-beats';
+    row.setAttribute('aria-hidden', 'true');
+    for (var k = 0; k < steps[i]; k++) row.appendChild(document.createElement('i'));
+    counter.appendChild(row);
+    return row;
+  });
+
   function fit() {
     if (overview) return layoutOverview();
     stage.style.setProperty('--scale', String(Math.min(innerWidth / 1280, innerHeight / 720)));
   }
 
+  // A slide behind is whole, the one in front shows up to its beat, one ahead waits at beat
+  // zero. On the slide in front a block whose beat has passed is marked .is-said: the foco
+  // entrance dims it.
   function paintSteps() {
     slides.forEach(function (slide, i) {
       var upto = i < here ? Infinity : (i === here ? step : 0);
       [].forEach.call(slide.querySelectorAll('[data-step]'), function (el) {
-        el.classList.toggle('is-on', (Number(el.getAttribute('data-step')) || 1) <= upto);
+        var beat = Number(el.getAttribute('data-step')) || 1;
+        el.classList.toggle('is-on', beat <= upto);
+        el.classList.toggle('is-said', i === here && beat < step);
       });
+      if (dots[i]) [].forEach.call(dots[i].children, function (dot, k) { dot.classList.toggle('is-on', k < Math.min(upto, steps[i])); });
     });
   }
 
@@ -44,9 +65,10 @@
     });
   }
 
+  // The frozen stage shows every slide at its last beat, whatever beat is asked.
   function show(n, atStep) {
     here = Math.max(0, Math.min(slides.length - 1, n));
-    step = Math.max(0, Math.min(steps[here], atStep || 0));
+    step = frozen() ? steps[here] : Math.max(0, Math.min(steps[here], atStep || 0));
     slides.forEach(function (slide, i) { slide.classList.toggle('is-current', i === here); });
     paintSteps();
     paintNotes();
@@ -54,13 +76,21 @@
     try { history.replaceState(null, '', location.search + '#' + (here + 1)); } catch (e) { /* file:// in some shells */ }
   }
 
+  // One beat of the slide in front, honoured even on the frozen stage: how the render check
+  // photographs a slide built by steps at beat zero (#283).
+  function beat(s) {
+    step = Math.max(0, Math.min(steps[here], s || 0));
+    paintSteps();
+  }
+
   function next() {
     if (step < steps[here]) show(here, step + 1);
     else if (here < slides.length - 1) show(here + 1, 0);
   }
 
+  // A slide reached from the one after it is whole: it arrives at its last beat.
   function prev() {
-    if (step > 0) show(here, step - 1);
+    if (step > 0 && !frozen()) show(here, step - 1);
     else if (here > 0) show(here - 1, steps[here - 1]);
   }
 
@@ -165,9 +195,7 @@
 
   addEventListener('resize', fit);
   addEventListener('hashchange', function () { var n = parseInt(location.hash.slice(1), 10); if (n && n - 1 !== here) show(n - 1, 0); });
-  window.deck = { show: show, count: slides.length, steps: steps, at: function () { return here; } };
+  window.deck = { show: show, beat: beat, count: slides.length, steps: steps, at: function () { return here; } };
   fit();
   show((parseInt(location.hash.slice(1), 10) || 1) - 1, 0);
-  // With every step revealed, the frozen stage shows each slide as its last beat.
-  if (stage.classList.contains('is-still')) [].forEach.call(document.querySelectorAll('[data-step]'), function (el) { el.classList.add('is-on'); });
 })();

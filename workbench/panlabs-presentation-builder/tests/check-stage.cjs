@@ -48,6 +48,17 @@
 //   idle        a cursor parked for the stage's time disappears, and the piece under it
 //               lets go of the highlight
 //   reduced     the highlight has a transition, and with reduced motion (emulated) none
+//   beats       (#283) the first slide built by steps opens at beat zero with its title
+//               in view and something besides; → reveals one beat at a time and ← takes
+//               one back; the dots beside the counter are one per advance, lit up to the
+//               beat on screen; past the last beat → leaves the slide; and reached by ←
+//               from the slide after it, the slide is whole
+//   entrances   surge waits hidden 10 px below its place, acende waits as a colourless
+//               ghost at 22%, foco waits like surge and dims to 38% once a later beat is
+//               on screen; each is whole at its beat, and the beat takes 360 ms
+//   beatHover   under the mouse a card built by steps keeps the hover's transition beside
+//               the beat's own, the same as a card without steps
+//   beatReduced the beat has a transition, and with reduced motion (emulated) none
 //
 // Headless Chrome starts with a pointer that cannot hover, and the protocol cannot change
 // that: hover, tooltip and idle drive a second browser, started with a mouse on its
@@ -57,8 +68,9 @@
 // kit's reaction and the stage's tooltip, not the designer. The pieces are read on the
 // dark ground, the one the approved values were judged on.
 //
-// Deliberately not measured here: the steps inside a slide beyond what the walk crosses
-// (#283).
+// The steps (#283) are read on the first block of each kind; still and print already read
+// every step revealed. Deliberately not measured here: which slides a deck builds by
+// steps, and how many -- that is the deck's, and the render check's step rulers judge it.
 //
 // Exit 0 green, 1 red, 2 usage, 3 no browser (the deck is not driven, which is not a
 // red), 4 the drive itself broke.
@@ -130,7 +142,9 @@ function geometry() {
   return {
     slide: [s.left, s.top, s.width, s.height],
     inner: [slide.offsetWidth, slide.offsetHeight],
-    boxes: [...slide.querySelectorAll('*')].map((el) => {
+    // An element with no box (display: none, as the beat dots are on the frozen stage) has
+    // no place to keep.
+    boxes: [...slide.querySelectorAll('*')].filter((el) => el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect();
       return { name: name(el), box: [(r.left - s.left) / k, (r.top - s.top) / k, r.width / k, r.height / k] };
     }),
@@ -259,6 +273,62 @@ function timing([n, sel, property]) {
   const names = s.transitionProperty.split(',').map((x) => x.trim());
   const times = s.transitionDuration.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 1 : 1000));
   const i = names.findIndex((p) => p === 'all' || p === property || (property === 'background-color' && p === 'background'));
+  return i < 0 ? 0 : times[i % times.length];
+}
+
+// The slide in front as a presenter sees its beats (#283): each block built by steps with
+// its beat, its entrance and how it is painted -- its opacity along its ancestors, how far
+// it sits below its place, whether it is drained of colour --, the title's opacity, how
+// many elements with text of their own are painted besides the title and the head, and the
+// dots beside the counter, lit or not by their paint.
+function built() {
+  const slide = [...document.querySelectorAll('.stage > .slide')].find((s) => getComputedStyle(s).visibility === 'visible');
+  const shown = (el) => {
+    let o = 1;
+    for (let e = el; e && e !== slide.parentNode; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === 'none' || s.visibility !== 'visible') return 0;
+      o *= Number(s.opacity);
+    }
+    return Math.round(o * 100) / 100;
+  };
+  const head = slide.querySelector('.head');
+  const title = slide.querySelector('.title') || slide.querySelector('h1, h2');
+  const own = (el) => [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+  return {
+    blocks: [...slide.querySelectorAll('[data-step]')].map((el) => {
+      const s = getComputedStyle(el);
+      return { beat: Number(el.getAttribute('data-step')) || 1, entrance: el.getAttribute('data-step-in') || 'surge',
+        opacity: shown(el), shift: s.transform === 'none' ? 0 : new DOMMatrix(s.transform).m42, grey: /grayscale\(1\)/.test(s.filter) };
+    }),
+    title: title ? shown(title) : null,
+    besides: [...slide.querySelectorAll('*')].filter((el) => own(el) && !el.closest('.head, aside') && !(title && title.contains(el)) && shown(el) > 0.9).length,
+    dots: head ? [...head.querySelectorAll('.stage-beats > *')].filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0)
+      .map((el) => ({ lit: Number(getComputedStyle(el).opacity) > 0.9 })) : [],
+  };
+}
+
+// The first block entering by each of the three entrances (#283): its slide, its beat and
+// its place among the slide's blocks built by steps; slide 0 when the deck has none.
+function entering(kinds) {
+  const slides = [...document.querySelectorAll('.stage > .slide')];
+  return kinds.map((kind) => {
+    for (let i = 0; i < slides.length; i++) {
+      const blocks = [...slides[i].querySelectorAll('[data-step]')];
+      const at = blocks.findIndex((el) => (el.getAttribute('data-step-in') || 'surge') === kind);
+      if (at >= 0) return { kind, slide: i + 1, beat: Number(blocks[at].getAttribute('data-step')) || 1, at };
+    }
+    return { kind, slide: 0 };
+  });
+}
+
+// The transition, in ms, of `property` on the block built by steps at place `at` of slide `n`.
+function beatTiming([n, at, property]) {
+  const el = document.querySelectorAll('.stage > .slide')[n - 1].querySelectorAll('[data-step]')[at];
+  const s = getComputedStyle(el);
+  const names = s.transitionProperty.split(',').map((x) => x.trim());
+  const times = s.transitionDuration.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 1 : 1000));
+  const i = names.findIndex((p) => p === 'all' || p === property);
   return i < 0 ? 0 : times[i % times.length];
 }
 
@@ -666,6 +736,147 @@ const STEPS = {
       const left = (await read()).filter(([, ms]) => ms > 0);
       judge(!left.length, `with reduced motion the highlight of every piece swaps with no transition${left.length ? ` (still: ${told(left)})` : ''}`,
         `give ${KIT} an @media (prefers-reduced-motion: reduce) that sets transition: none on .card, .node, .rows > * and .chart [data-tip]`);
+    } finally {
+      await d.browser.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  },
+
+  async beats(d) {
+    const n = d.steps.findIndex((s) => s > 0) + 1;
+    if (!n) {
+      return red('the deck builds no slide by steps, so its beats are not driven',
+        'drive this step with a deck that builds a slide by steps -- the smoke deck does');
+    }
+    const total = d.steps[n - 1];
+    const look = async () => { await run(d, rest); return { s: await d.state(), b: await run(d, built) }; };
+    // Revealed: painted above the ghost, in its place, in colour.
+    const revealed = (x) => x.opacity > 0.3 && Math.abs(x.shift) < 0.5 && !x.grey;
+    const at = (x, slide, k) => {
+      const wrong = x.b.blocks.filter((blk) => revealed(blk) !== (blk.beat <= k));
+      const lit = x.b.dots.filter((dot) => dot.lit).length;
+      return {
+        ok: d.counted(x.s, slide) && !wrong.length && x.b.dots.length === total && lit === k,
+        told: `slide ${x.s.front}${x.s.counter ? ` "${x.s.counter}"` : ''}: ${x.b.blocks.length - wrong.length} of ${x.b.blocks.length} blocks as beat ${k} shows them, ${lit} of ${x.b.dots.length} dots lit`,
+      };
+    };
+
+    await d.open(n);
+    const zero = await look();
+    judge(zero.b.title !== null && zero.b.title > 0.9 && zero.b.besides > 0,
+      `slide ${n} opens at beat zero with its title in view and something besides (title ${zero.b.title === null ? 'missing' : `at ${Math.round(zero.b.title * 100)}%`}, ${zero.b.besides} element(s) with text painted besides)`,
+      `leave the title and part of the content of slide ${n} without data-step: a slide never arrives empty`);
+    const opened = at(zero, n, 0);
+    judge(opened.ok, `at beat zero no block waits revealed and the counter carries one dot per advance, none lit (${opened.told}; ${total} advance(s))`,
+      `make ${RUNTIME} put beside the counter of a slide built by steps one dot per advance, lit up to the beat on screen, and ${STYLE} paint them`);
+
+    const walk = [];
+    for (let k = 1; k <= total; k++) {
+      await d.press('ArrowRight');
+      walk.push(at(await look(), n, k));
+    }
+    judge(walk.every((w) => w.ok), `→ reveals one beat at a time (${walk.map((w) => w.told).join(' | ')})`,
+      `make next() in ${RUNTIME} reveal the next beat of the slide in front before it leaves the slide, and light one dot more`);
+
+    await d.press('ArrowLeft');
+    const back = at(await look(), n, total - 1);
+    judge(back.ok, `← takes one beat back (${back.told})`,
+      `make prev() in ${RUNTIME} take the last beat back before it leaves the slide`);
+
+    await d.press('ArrowRight');
+    await d.press('ArrowRight');
+    const past = await d.state();
+    judge(d.counted(past, Math.min(d.count, n + 1)), `past the last beat → leaves slide ${n} (${d.where(past)})`,
+      `make next() in ${RUNTIME} go to the next slide once every beat of this one is revealed`);
+
+    if (n < d.count) {
+      await d.show(n + 1);
+      await d.press('ArrowLeft');
+      const whole = at(await look(), n, total);
+      judge(whole.ok, `reached by ← from slide ${n + 1}, slide ${n} is whole (${whole.told})`,
+        `make prev() in ${RUNTIME} show the slide before at its last beat: a slide reached from behind is whole`);
+    }
+  },
+
+  async entrances(d) {
+    await d.open(1);
+    const want = {
+      surge: { before: [0, 10, false], told: 'hidden 10 px below its place' },
+      acende: { before: [0.22, 0, true], told: 'a colourless ghost at 22%' },
+      foco: { before: [0, 10, false], told: 'hidden 10 px below its place' },
+    };
+    const looks = (x, [opacity, shift, grey]) => near(x.opacity, opacity, 0.02) && near(x.shift, shift) && x.grey === grey;
+    const told = (x) => `${Math.round(x.opacity * 100)}%${x.shift ? `, ${x.shift.toFixed(0)} px low` : ''}${x.grey ? ', grey' : ''}`;
+    const fixes = {
+      surge: `give ${STYLE} [data-step]:not(.is-on) { opacity: 0; transform: translateY(10px); }`,
+      acende: `give ${STYLE} [data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }`,
+      foco: `give ${STYLE} a rule that dims to 38% a [data-step-in="foco"] block whose beat has passed, and make ${RUNTIME} mark it`,
+    };
+    const blockAt = async (e, beat) => {
+      await d.browser.evaluate(`() => window.deck.show(${e.slide - 1}, ${beat})`);
+      await d.settle();
+      await run(d, rest);
+      return (await run(d, built)).blocks[e.at];
+    };
+    for (const e of await run(d, entering, Object.keys(want))) {
+      if (!e.slide) {
+        red(`the deck has no block entering by ${e.kind}, so that entrance is not measured`,
+          'drive this step with a deck that has one block of each entrance -- the smoke deck has');
+        continue;
+      }
+      const before = await blockAt(e, e.beat - 1);
+      const after = await blockAt(e, e.beat);
+      judge(looks(before, want[e.kind].before) && looks(after, [1, 0, false]),
+        `${e.kind}: the block on slide ${e.slide} waits ${want[e.kind].told} before beat ${e.beat} (${told(before)}) and is whole at it (${told(after)})`,
+        fixes[e.kind === 'foco' ? 'surge' : e.kind]);
+      if (e.kind === 'foco') {
+        const later = e.beat < d.steps[e.slide - 1] ? await blockAt(e, e.beat + 1) : null;
+        judge(later && near(later.opacity, 0.38, 0.02),
+          `foco: once beat ${e.beat + 1} is on screen the block of beat ${e.beat} on slide ${e.slide} dims to 38% (${later ? told(later) : 'no later beat to dim it'})`,
+          fixes.foco);
+      }
+      const ms = await run(d, beatTiming, [e.slide, e.at, 'opacity']);
+      judge(near(ms, 360, 1), `${e.kind}: the beat takes ${Math.round(ms)} ms (expected 360 ms on the kit's curve)`,
+        `give the [data-step] rule of ${STYLE} transition: opacity 360ms var(--ease), transform 360ms var(--ease), filter 360ms var(--ease)`);
+    }
+  },
+
+  async beatHover(plain) {
+    const d = await withMouse(plain);
+    if (!d) return;
+    await d.open(1);
+    const piece = { name: 'card built by steps', sel: '.card[data-step]:not(.is-accent)' };
+    const bare = '.card:not([data-step]):not(.is-accent)';
+    const [slide, bareSlide] = await run(d, located, [piece.sel, bare]);
+    if (!slide || !bareSlide) {
+      return red('the deck has no card built by steps, or none without, on a dark slide, so whether a step keeps the hover is not measured',
+        'drive this step with a deck that has both -- the smoke deck has');
+    }
+    await present(d, { ...piece, slide });
+    const where = await run(d, looked, piece.sel);
+    await point(d, where.center);
+    const hover = await run(d, timing, [slide, piece.sel, 'background-color']);
+    const own = await run(d, timing, [slide, piece.sel, 'opacity']);
+    const kit = await run(d, timing, [bareSlide, bare, 'background-color']);
+    judge(hover > 0 && near(hover, kit, 1) && own > 0,
+      `under the mouse the ${piece.name} on slide ${slide} keeps the hover's transition (background ${Math.round(hover)} ms, a card without steps ${Math.round(kit)} ms) beside the beat's own (opacity ${Math.round(own)} ms)`,
+      `list the hover's transition, background 160ms var(--ease), in the [data-step] rule of ${STYLE}: two transition declarations on one block replace each other`);
+  },
+
+  async beatReduced(d) {
+    const n = d.steps.findIndex((s) => s > 0) + 1;
+    if (!n) {
+      return red('the deck builds no slide by steps, so how a beat meets reduced motion is not measured',
+        'drive this step with a deck that builds a slide by steps -- the smoke deck does');
+    }
+    const read = async () => { await d.open(n); return run(d, beatTiming, [n, 0, 'opacity']); };
+    const moving = await read();
+    judge(moving > 0, `without reduced motion the beat on slide ${n} has a transition (${Math.round(moving)} ms)`,
+      `give the [data-step] rule of ${STYLE} a transition -- with none, this step measures nothing`);
+    await d.browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    try {
+      const left = await read();
+      judge(!(left > 0), `with reduced motion the beat on slide ${n} swaps with no transition${left > 0 ? ` (still ${Math.round(left)} ms)` : ''}`,
+        `give ${STYLE} an @media (prefers-reduced-motion: reduce) that sets transition: none on [data-step] and on the beat dots`);
     } finally {
       await d.browser.send('Emulation.setEmulatedMedia', { features: [] });
     }

@@ -18,12 +18,31 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .stage > .slide.is-current > :nth-child(3) { animation-delay: 120ms; }
 .stage > .slide.is-current > :nth-child(n+4) { animation-delay: 180ms; }
 
-/* Build by steps (ticket #267). Default entrance is "surge"; data-step-in="acende" keeps the
-   block on the slide, dimmed, until its beat. */
-[data-step] { transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); }
-[data-step]:not(.is-on) { opacity: 0; transform: translateY(12px); }
-[data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.28; transform: none; }
-.stage.is-still [data-step], .stage.is-overview [data-step] { opacity: 1; transform: none; transition: none; }
+/* Build by steps (#267, #283). A block with data-step="N" enters at the Nth advance, by one
+   of three entrances: surge, the default -- it waits hidden 10 px below its place and rises
+   into it; data-step-in="acende" -- it waits on the slide as a colourless ghost at 22% and
+   lights up; data-step-in="foco" -- it rises like surge and dims to 38% once a later beat
+   is on screen. A beat takes 360 ms on the kit's curve.
+   The beat's transition lists the hover's own beside it (kit.css: background, fill and
+   stroke at 160 ms): a block holds one `transition`, and the later rule would otherwise
+   take the hover's away from a card or node built by steps. The frozen stage, the overview
+   and print show every block whole and lit. */
+[data-step] {
+  transition: opacity 360ms var(--ease), transform 360ms var(--ease), filter 360ms var(--ease),
+    background 160ms var(--ease), fill 160ms var(--ease), stroke 160ms var(--ease);
+}
+[data-step]:not(.is-on) { opacity: 0; transform: translateY(10px); }
+[data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }
+.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="foco"].is-on.is-said { opacity: 0.38; }
+.stage.is-still [data-step] { transition: none; }
+.stage.is-overview [data-step] { opacity: 1; transform: none; filter: none; transition: none; }
+
+/* The beat indicator (#283): one dot per advance beside the counter, lit up to the beat on
+   screen. It is the presenter's, so the frozen stage, the overview and print leave it out. */
+.stage-beats { display: inline-flex; gap: 5px; margin-left: 12px; vertical-align: middle; }
+.stage-beats > i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.3; transition: opacity 160ms var(--ease); }
+.stage-beats > i.is-on { opacity: 1; }
+.stage.is-still .stage-beats, .stage.is-overview .stage-beats { display: none; }
 
 /* Overview: every slide at once. The script places each tile. */
 .stage.is-overview > .slide { visibility: visible; left: 0; top: 0; margin: 0; transform-origin: 0 0; cursor: pointer; }
@@ -55,7 +74,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .stage-tip-context { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .stage > .slide.is-current > * { animation: none !important; }
-  [data-step] { transition: none; }
+  [data-step], .stage-beats > i { transition: none; }
 }
 
 /* Print and export (#277): every slide whole and unscaled, one per 1280 × 720 page, every
@@ -71,6 +90,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   }
   .stage > .slide + .slide { break-before: page; }
   .stage > .slide > * { animation: none !important; }
-  .stage [data-step] { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .stage-notes, .stage-help, .stage-tip { display: none !important; }
+  .stage [data-step] { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+  .stage-notes, .stage-help, .stage-tip, .stage-beats { display: none !important; }
 }

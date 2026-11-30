@@ -1,14 +1,30 @@
 {
-  "slides": 3,
+  "slides": 5,
   "background": "#0A0A0A",
   "backgrounds": {},
-  "icons": { "1": 1 },
-  "marks": { "1": 1, "2": 2 },
-  "charts": { "3": 1 },
+  "icons": {
+    "1": 1
+  },
+  "marks": {
+    "1": 1,
+    "2": 2,
+    "4": 1,
+    "5": 1
+  },
+  "charts": {
+    "3": 1,
+    "5": 2
+  },
   "warnings": [
     "unknown icon: no-such-icon",
     "slide 2: chart not drawn (form: pizza): unknown form 'pizza'; the forms are: bars, columns, line",
     "slide 2: chart not drawn (form: bars): highlight \"Quatro\" matches no label; the labels are: \"Um\", \"Dois\", \"Três\"",
-    "slide 3: chart drawn, but no form reads color -- drop it"
-  ]
+    "slide 3: chart drawn, but no form reads color -- drop it",
+    "slide 4: data-step-in=\"acende\" is now \"light\"",
+    "slide 4: chart not drawn (form: spark): spark: \"highlight\": \"último\" is now \"last\"",
+    "slide 5: chart not drawn: the figure holds no <script type=\"application/json\"> declaration"
+  ],
+  "steps": {
+    "4": 1
+  }
 }

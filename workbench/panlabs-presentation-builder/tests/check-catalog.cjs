@@ -12,7 +12,7 @@
 // class either. A class is documented when the catalog's code -- inline `…` and fenced
 // blocks -- carries `.name` (alone or chained, `.card.is-accent`) or name inside a
 // class="…"; an attribute, when the code carries its name as a word (`data-step`,
-// data-step-in="foco").
+// data-step-in="focus").
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: the custom properties (the tokens), whether the
 // prose around a class says anything true about it, the CSS the assembler writes by

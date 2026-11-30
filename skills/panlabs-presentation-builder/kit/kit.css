@@ -163,13 +163,13 @@
 
 /* ── Diagrams ───────────────────────────────────────────────────────────────────────── */
 /* A regular diagram is laid out by the browser. .flow: a chain of nodes with an arrow
-   between them (the assembler draws the arrow for every <i class="to"></i>). */
+   between them (the assembler draws the arrow for every <i class="arrow"></i>). */
 .flow { display: flex; align-items: stretch; gap: 0; }
 .flow.down { flex-direction: column; }
 .flow > .node { flex: 1; }
-.to { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; color: var(--mute); }
-.flow.down > .to { width: auto; height: 36px; }
-.flow.down > .to > svg { transform: rotate(90deg); }
+.arrow { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; color: var(--mute); }
+.flow.down > .arrow { width: auto; height: 36px; }
+.flow.down > .arrow > svg { transform: rotate(90deg); }
 
 /* Node: the box of a diagram. Label 20 to 22 px, weight 500. */
 .node {
@@ -187,17 +187,18 @@
 /* An irregular diagram (decision flow, cycle, hub and satellites, architecture) is placed
    by hand: a host of fixed size, every node absolute inside it, and ONE <svg class="wires">
    over the host, in the host's own pixel coordinates, carrying every connector as a path.
-   A path with class "to" ends in an arrowhead. */
+   A path with class "arrowhead" ends in one; .placed makes any other block absolute. */
 .diagram { position: relative; flex: none; }
-.diagram > .node, .diagram > .zone, .diagram > .label, .diagram > .at { position: absolute; }
+.diagram > .node, .diagram > .zone, .diagram > .label, .diagram > .placed { position: absolute; }
 .wires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--mute); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.wires .to { marker-end: url(#kit-arrow); }
+.wires .arrowhead { marker-end: url(#kit-arrow); }
 .wires .is-accent { stroke: var(--accent); }
 .wires .dashed { stroke-dasharray: 4 5; }
 
 /* ── Reaction to the mouse (#267, #281): the piece under it goes one step up, nothing else ─
    Four pieces react by themselves: card, diagram node, row of a list or table, chart mark.
-   A block's surface goes one step up (the accent block to --accent-up); a mark goes up by
+   A block's surface goes one step up (the accent block to --accent-up, the decision's
+   diamond from 10% to 14% white, since --surface-up is fainter than it); a mark goes up by
    the tone it is painted with, since the designer paints every mark with var(--bar) or
    var(--accent). The border does not move and the neighbours do not dim. Only a pointer
    that hovers reacts, and a parked cursor -- the stage marks itself .is-idle -- leaves
@@ -209,6 +210,7 @@
 @media (hover: hover) {
   .stage:not(.is-idle) .card:not(.is-accent):hover { background: var(--surface-up); }
   .stage:not(.is-idle) .node:not(.is-accent):not(.decision):hover { background: var(--surface-up); }
+  .stage:not(.is-idle) .node.decision:not(.is-accent):hover { background: rgba(255,255,255,0.14); }
   .stage:not(.is-idle) .rows > :hover { background: var(--surface-up); }
   .stage:not(.is-idle) :is(.card, .node).is-accent:hover { background: var(--accent-up); }
   .stage:not(.is-idle) .chart [data-tip]:hover { --bar: var(--bar-up); --accent: var(--accent-up); }

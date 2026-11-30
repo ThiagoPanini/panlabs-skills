@@ -9,7 +9,9 @@
 // render sees. A word is a run that starts with a letter or a digit -- the count of
 // count.py's slide-words, which counts the source before assembly and agrees with this
 // one on every slide with no chart. Two pieces of a flex stack count as two words.
-const WORDS_MAX = 110;
+// The ceiling is drawn once, in slide-words.json beside this file, which count.py reads
+// too (the review of #271 found it written in both).
+const { WORDS_MAX } = require('./slide-words.json');
 
 module.exports = {
   output: 'hint',

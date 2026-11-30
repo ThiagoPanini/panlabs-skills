@@ -9,7 +9,7 @@
 //
 // One plant per failure, each in its own copy. Then one render carries the near misses the
 // ruler must leave to the self-review: a zone holding two nodes with three wires crossing
-// its edge, a wire end 16 px from a node (the arrows between the zones of the gabarito's
+// its edge, a wire end 16 px from a node (the arrows between the zones of the kit-examples deck's
 // slide 41 stop at 16 px), a label resting on a node's border from outside, a node whose
 // text touches its own border, and a label that ends 6 px short of a wire.
 const fs = require('fs');
@@ -18,7 +18,7 @@ const path = require('path');
 const { rulerCase, conclude, renderCheck, entriesOf, SKILL, SMOKE } = require('../proof_driver.cjs');
 
 const RULER = 'diagram-collision';
-const LAST_WIRE = '<path class="to is-accent dashed" d="M656 300 H972 V136"></path>';
+const LAST_WIRE = '<path class="arrowhead is-accent dashed" d="M656 300 H972 V136"></path>';
 const LAST_BOX = '<div class="zone" style="left:780px;top:20px;width:372px;height:140px"></div>';
 const BUILT = 'style="left:792px;top:46px;width:360px;height:88px">Constrói';
 

@@ -2,7 +2,7 @@
 
 <section class="slide" data-head="s03-line">
 <div class="body center">
-<figure class="chart" data-spec="s03-line"><script type="application/json">
+<figure class="chart" data-spec="s03-line" data-expect-tip="2026|44%|14% acima da média"><script type="application/json">
 {"form": "line", "width": 1152, "height": 400, "unit": "%", "area": true, "about": "Adultos americanos que já usaram o ChatGPT", "x": ["2023", "2024", "2025", "2026"], "values": [18, 23, 34, 44], "highlight": "2026"}
 </script></figure>
 </div>
@@ -38,7 +38,7 @@
 
 <section class="slide" data-head="s32-bars">
 <div class="body center">
-<figure class="chart" data-spec="s32-bars"><script type="application/json">
+<figure class="chart" data-spec="s32-bars" data-expect-tip="Chart.js|213 kB|3,3% do total"><script type="application/json">
 {"form": "bars", "width": 1152, "height": 404, "unit": "kB", "about": "Peso minificado de cada biblioteca", "highlight": "SVG próprio da skill", "data": [["SVG próprio da skill", 0], ["uPlot", 51], ["Chart.js", 213], ["Highcharts", 280], ["ECharts", 1122], ["Plotly", 4821]], "reference": {"value": 109, "label": "um deck inteiro"}}
 </script></figure>
 </div>
@@ -47,7 +47,7 @@
 
 <section class="slide" data-head="s33-columns">
 <div class="body center">
-<figure class="chart" data-spec="s33-columns"><script type="application/json">
+<figure class="chart" data-spec="s33-columns" data-expect-tip="slide comum, com tópicos|41,5|66% do total"><script type="application/json">
 {"form": "columns", "width": 780, "height": 404, "about": "Palavras por slide", "highlight": "slide de afirmação e prova", "data": [["slide comum, com tópicos", 41.5], ["slide de afirmação e prova", 21.2]]}
 </script></figure>
 </div>
@@ -56,7 +56,7 @@
 
 <section class="slide" data-head="s34-diverging">
 <div class="body center">
-<figure class="chart" data-spec="s34-diverging"><script type="application/json">
+<figure class="chart" data-spec="s34-diverging" data-expect-tip="Coerência · contra|1|5,3% de 19"><script type="application/json">
 {"form": "diverging", "width": 1152, "height": 404, "about": "Testes a favor e contra, por princípio", "sides": ["contra", "a favor"], "data": [{"label": "Coerência", "note": "cortar o acessório", "values": [1, 18]}, {"label": "Modalidade", "note": "falar em vez de escrever", "values": [1, 18]}, {"label": "Sinalização", "note": "destacar o essencial", "values": [2, 26]}, {"label": "Segmentação", "note": "um passo por vez", "values": [0, 7]}, {"label": "Redundância", "note": "não repetir a fala na tela", "values": [4, 8]}], "highlight": "Sinalização"}
 </script></figure>
 </div>
@@ -65,7 +65,7 @@
 
 <section class="slide" data-head="s35-slope">
 <div class="body center">
-<figure class="chart" data-spec="s35-slope"><script type="application/json">
+<figure class="chart" data-spec="s35-slope" data-expect-tip="Tinta · Paleta nova · fundo #0A0A0A|19,8|+2,8 desde Tema antigo · fundo #141414"><script type="application/json">
 {"form": "slope", "width": 1152, "height": 396, "about": "Contraste de cada cor contra o fundo", "columns": ["Tema antigo · fundo #141414", "Paleta nova · fundo #0A0A0A"], "data": [{"label": "Tinta", "values": [17.0, 19.8]}, {"label": "Apoio", "values": [7.2, 6.1]}, {"label": "Acento", "values": [7.0, 7.5]}], "highlight": ["Acento", "Tinta"], "reference": {"value": 4.5, "label": "mínimo para texto"}}
 </script></figure>
 </div>
@@ -74,7 +74,7 @@
 
 <section class="slide" data-head="s36-waterfall">
 <div class="body center">
-<figure class="chart" data-spec="s36-waterfall"><script type="application/json">
+<figure class="chart" data-spec="s36-waterfall" data-expect-tip="Slides|53,2 kB|49% do total||Total|109,3 kB|soma das 4 parcelas"><script type="application/json">
 {"form": "waterfall", "width": 1152, "height": 396, "unit": "kB", "about": "Do que é feito um deck", "data": [["Fontes", 34.1], ["Tema", 17.7], ["Palco", 4.3], ["Slides", 53.2]], "total": "Total", "highlight": "Slides"}
 </script></figure>
 </div>
@@ -367,4 +367,45 @@
 </script></figure>
 </div>
 <aside class="notes">x-bars-suffix, do #282: o sufixo colado ao número, como a prosa escreve «125k».</aside>
+</section>
+
+<section class="slide" data-head="x-crowded-bars">
+<div class="body center">
+<figure class="chart" data-spec="x-crowded-bars"><script type="application/json">
+{"form": "bars", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 10], ["Sul", 13], ["Leste", 16], ["Oeste", 19], ["Centro", 22], ["Litoral", 25], ["Serra", 28], ["Vale", 31], ["Planalto", 34], ["Campos", 37], ["Agreste", 40], ["Sertão", 43], ["Pampa", 46], ["Cerrado", 49], ["Mata", 52], ["Delta", 55], ["Ilhas", 58], ["Baixada", 61], ["Chapada", 64], ["Pantanal", 67], ["Costa", 70], ["Fronteira", 73]]}
+</script></figure>
+</div>
+<aside class="notes">x-crowded-bars, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+</section>
+<section class="slide" data-head="x-crowded-columns">
+<div class="body center">
+<figure class="chart" data-spec="x-crowded-columns"><script type="application/json">
+{"form": "columns", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 10], ["Sul", 13], ["Leste", 16], ["Oeste", 19], ["Centro", 22], ["Litoral", 25], ["Serra", 28], ["Vale", 31], ["Planalto", 34], ["Campos", 37], ["Agreste", 40], ["Sertão", 43], ["Pampa", 46], ["Cerrado", 49], ["Mata", 52], ["Delta", 55]]}
+</script></figure>
+</div>
+<aside class="notes">x-crowded-columns, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+</section>
+<section class="slide" data-head="x-crowded-waterfall">
+<div class="body center">
+<figure class="chart" data-spec="x-crowded-waterfall"><script type="application/json">
+{"form": "waterfall", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 5], ["Sul", 6], ["Leste", 7], ["Oeste", 8], ["Centro", 9], ["Litoral", 10], ["Serra", 11], ["Vale", 12], ["Planalto", 13], ["Campos", 14], ["Agreste", 15], ["Sertão", 16]]}
+</script></figure>
+</div>
+<aside class="notes">x-crowded-waterfall, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+</section>
+<section class="slide" data-head="x-crowded-range">
+<div class="body center">
+<figure class="chart" data-spec="x-crowded-range"><script type="application/json">
+{"form": "range", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [{"label": "Norte", "from": 0, "to": 5}, {"label": "Sul", "from": 1, "to": 6}, {"label": "Leste", "from": 2, "to": 7}, {"label": "Oeste", "from": 3, "to": 8}, {"label": "Centro", "from": 4, "to": 9}, {"label": "Litoral", "from": 5, "to": 10}, {"label": "Serra", "from": 6, "to": 11}, {"label": "Vale", "from": 7, "to": 12}, {"label": "Planalto", "from": 8, "to": 13}, {"label": "Campos", "from": 9, "to": 14}, {"label": "Agreste", "from": 10, "to": 15}, {"label": "Sertão", "from": 11, "to": 16}, {"label": "Pampa", "from": 12, "to": 17}, {"label": "Cerrado", "from": 13, "to": 18}, {"label": "Mata", "from": 14, "to": 19}, {"label": "Delta", "from": 15, "to": 20}, {"label": "Ilhas", "from": 16, "to": 21}, {"label": "Baixada", "from": 17, "to": 22}, {"label": "Chapada", "from": 18, "to": 23}, {"label": "Pantanal", "from": 19, "to": 24}]}
+</script></figure>
+</div>
+<aside class="notes">x-crowded-range, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+</section>
+<section class="slide" data-head="x-crowded-diverging">
+<div class="body center">
+<figure class="chart" data-spec="x-crowded-diverging"><script type="application/json">
+{"form": "diverging", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [{"label": "Norte", "values": [0, 20]}, {"label": "Sul", "values": [1, 19]}, {"label": "Leste", "values": [2, 18]}, {"label": "Oeste", "values": [3, 17]}, {"label": "Centro", "values": [4, 16]}, {"label": "Litoral", "values": [5, 15]}, {"label": "Serra", "values": [6, 14]}, {"label": "Vale", "values": [7, 13]}, {"label": "Planalto", "values": [8, 12]}, {"label": "Campos", "values": [9, 11]}, {"label": "Agreste", "values": [10, 10]}, {"label": "Sertão", "values": [11, 9]}, {"label": "Pampa", "values": [12, 8]}, {"label": "Cerrado", "values": [13, 7]}, {"label": "Mata", "values": [14, 6]}, {"label": "Delta", "values": [15, 5]}, {"label": "Ilhas", "values": [16, 4]}, {"label": "Baixada", "values": [17, 3]}, {"label": "Chapada", "values": [18, 2]}, {"label": "Pantanal", "values": [19, 1]}]}
+</script></figure>
+</div>
+<aside class="notes">x-crowded-diverging, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
 </section>

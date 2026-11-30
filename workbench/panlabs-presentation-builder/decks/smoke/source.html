@@ -15,7 +15,7 @@
 <div class="card is-accent"><i data-icon="pen-line" data-size="40"></i><div class="stack gap-8"><span class="t-34">Escrever</span><span class="p-17 mute">a primeira linha</span></div></div>
 <div class="card" data-step="1"><span class="t-num">12</span><span class="p-17 mute">passo um</span></div>
 <div class="card" data-step="2"><span class="t-num">48</span><span class="p-17 mute">passo dois</span></div>
-<div class="card" data-step="2" data-step-in="acende"><span class="t-num">7</span><span class="p-17 mute">acende</span></div>
+<div class="card" data-step="2" data-step-in="light"><span class="t-num">7</span><span class="p-17 mute">acende</span></div>
 </div>
 <aside class="notes">Fala de teste.</aside>
 </section>
@@ -47,7 +47,7 @@
 <h2 class="title">Fluxo regular e código.</h2>
 <p class="subtitle">Cadeia de nós com seta desenhada pelo montador.</p>
 <div class="body spread">
-<div class="flow" style="height:120px"><div class="node">Ler<small class="mute">o material</small></div><i class="to"></i><div class="node" data-step="1" data-step-in="foco">Decidir</div><i class="to"></i><div class="node is-accent" data-step="2" data-step-in="foco">Construir</div><i class="to"></i><div class="node is-ghost">Revisar</div></div>
+<div class="flow" style="height:120px"><div class="node">Ler<small class="mute">o material</small></div><i class="arrow"></i><div class="node" data-step="1" data-step-in="focus">Decidir</div><i class="arrow"></i><div class="node is-accent" data-step="2" data-step-in="focus">Construir</div><i class="arrow"></i><div class="node is-ghost">Revisar</div></div>
 <div class="code"><span class="ln">1</span>.slide > * {
 <span class="hl"><span class="ln">2</span>  transition: opacity 0.9s <span class="accent">cubic-bezier(.16, 1, .3, 1)</span>;</span><span class="ln">3</span>}</div>
 </div>
@@ -60,10 +60,10 @@
 <div class="body center">
 <div class="diagram" style="width:1152px;height:360px">
 <svg class="wires" aria-hidden="true">
-<path class="to" d="M240 90 H336"></path>
-<path class="to" d="M616 90 H792"></path>
-<path class="to" d="M476 170 V250"></path>
-<path class="to is-accent dashed" d="M656 300 H972 V136"></path>
+<path class="arrowhead" d="M240 90 H336"></path>
+<path class="arrowhead" d="M616 90 H792"></path>
+<path class="arrowhead" d="M476 170 V250"></path>
+<path class="arrowhead is-accent dashed" d="M656 300 H972 V136"></path>
 </svg>
 <div class="node" style="left:0;top:46px;width:240px;height:88px">Pedido lido</div>
 <div class="node decision" style="left:336px;top:10px;width:280px;height:160px">Há conflito?</div>

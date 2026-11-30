@@ -34,7 +34,7 @@ Link e página você lê com as ferramentas da sessão, e vídeo entra pela lege
 python3 extract.py <arquivo>
 ```
 
-Texto longo vai para um arquivo, com `>`, e você o lê em fatias. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo (não existe, formato que o leitor não lê, danificado, com senha, sem texto) e o 3, que é a máquina (falta o `pypdf`, ou o pdf é só imagem); a mensagem diz qual. Página de pdf sem texto aparece no lugar dela, marcada. O que um arquivo ilegível traria vira assunto da pesquisa.
+Texto longo vai para um arquivo, com `>`, e você o lê em fatias. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo (formato que o leitor não lê, danificado, com senha, sem texto), o 2, que não há arquivo naquele caminho, e o 3, que é a máquina (falta o `pypdf`, ou o pdf é só imagem); a mensagem diz qual. Página de pdf sem texto aparece no lugar dela, marcada. O que um arquivo ilegível traria vira assunto da pesquisa.
 
 Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura).
 
@@ -57,7 +57,7 @@ Crie a pasta do deck no diretório de trabalho de quem pede, uma pasta por deck,
 
 A doutrina de cada parte está em [NARRATIVE.md](NARRATIVE.md): a mensagem central na § 1, a cadeia de perguntas na § 2, a abertura que muda com a plateia na § 3. Leia o arquivo inteiro aqui, antes do primeiro título.
 
-O tamanho vem do pedido. Quando ele não diz, são de 8 a 12 slides, um argumento por slide, sem partes; deck com partes segue a § 7 da doutrina. O idioma é o do pedido.
+O tamanho vem do pedido. Quando ele não diz, são de 8 a 12 slides, um argumento por slide, sem partes; deck com partes segue a § 7 da doutrina. O idioma é o do pedido, e vai no `lang` do `<title>` da fonte.
 
 ## 4. Checar conflito de visão
 
@@ -119,6 +119,8 @@ Abra as folhas de contato e depois cada slide em tamanho real, como quem vai pro
 
 Procure também os sete tipos de defeito que só o olho pegou no deck de prova: texto de nó em três linhas encostado nas bordas da caixa; ligação rente ao fim de um rótulo; palavra órfã no fim de parágrafo curto; trecho no acento partido em duas linhas; títulos desalinhados entre cards da mesma fileira; coluna com uma linha a mais que as vizinhas; rótulo em caixa alta quebrado em duas linhas.
 
+E os sinais de IA, que nenhuma régua mede porque não têm limiar: slides seguidos na mesma grade de cards iguais, card dentro de card, rótulo pequeno acima do título repetindo o que o título diz, e linha de acento enfeitando um bloco sem marcar nada. Uma ocorrência já é defeito: troque a forma, tire a moldura de dentro, corte o rótulo, tire a linha.
+
 Não procure onde caberia um passo ou um hover: quem decide o passo é a composição.
 
 ### Ler
@@ -140,13 +142,15 @@ Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar 
 
 ### Sem navegador
 
-Com o código 3, monte, rode a contagem e entregue. A primeira linha da nota de entrega diz que o deck não foi renderizado nem revisto. Não recuse o pedido. Com o código 4, a checagem quebrou: o deck sai do mesmo jeito, como não revisto, e a primeira linha diz que a checagem quebrou, com a mensagem dela. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, a checagem diz onde procurou e como instalar um.
+Com o código 3, monte, rode a contagem e entregue. A primeira linha da nota de entrega diz que o deck não foi renderizado nem revisto. Não recuse o pedido. Só a falta de navegador entrega assim.
+
+O código 4 é outro caso: a checagem quebrou, e o deck ficou sem veredito, o que não é «não revisto». Leia a mensagem. Se ela aponta a fonte, como um slide que trava a página, corrija a fonte e cheque de novo. Se a quebra é da própria checagem e não passa, não entregue o deck como se estivesse pronto: a primeira linha da nota diz que a checagem quebrou, com a mensagem dela, e o que fazer, que é rodar `node check.cjs <pasta>/deck.html` de novo e não apresentar o deck antes de ela passar. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, a checagem diz onde procurou e como instalar um.
 
 ## 7. Entregar
 
 Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide. As partes vêm nesta ordem, e a que não houver fica de fora:
 
-1. Na primeira linha, quando houver: o aviso de que o deck não foi renderizado nem revisto, com o motivo, ou a reprovação que ficou no slide refeito.
+1. Na primeira linha, quando houver: o aviso de que o deck não foi renderizado nem revisto, com o motivo; o de que a checagem quebrou, com a mensagem e o que fazer; ou a reprovação que ficou no slide refeito.
 2. A mensagem central, numa linha.
 3. As lacunas, cada uma com o slide e o que falta, ou a frase de que não há lacuna.
 4. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
@@ -174,16 +178,16 @@ A crítica é texto livre, que aponta slides por número. Corrija o que ela alca
 3. Passe pelo laço do passo 6 com os mesmos tetos, e olhe de novo, em tamanho real, cada slide que mudou.
 4. Feche a rodada dizendo o que mudou, slide a slide, com o indício e a lacuna que sobraram nesses slides.
 
-A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos blocos da sequência, desligar é tirar todos os `data-step` do slide, e trocar a entrada é o `data-step-in` do bloco (`acende`, `foco`; sem atributo é Surge). O critério e os tetos do passo 5 continuam valendo.
+A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos blocos da sequência, desligar é tirar todos os `data-step` do slide, e trocar a entrada é o `data-step-in` do bloco (`light` para Acende, `focus` para Foco; sem atributo é Surge). O critério e os tetos do passo 5 continuam valendo.
 
 Para retomar um deck de uma sessão anterior, abra a pasta dele: lá estão o `source.html`, o `work-note.md`, o `deck.html` e as fotos. Leia a nota de trabalho e a fonte antes de mexer, e siga como numa crítica.
 
 ## A fonte do deck
 
-Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>` e uma `<section class="slide">` por slide, na ordem.
+Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>`, com o idioma no `lang`, e uma `<section class="slide">` por slide, na ordem.
 
 ```html
-<title>O nome do deck</title>
+<title lang="pt-BR">O nome do deck</title>
 
 <section class="slide" data-head="Rótulo do cabeçalho">
 <h2 class="title">Título de uma linha, que afirma.</h2>
@@ -199,6 +203,7 @@ Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>` e
 </section>
 ```
 
+- Idioma: o `lang` do `<title>`, `pt-BR` quando falta. O montador o põe na página e no palco, e a lista de teclas sai em português para `pt` e em inglês para qualquer outro.
 - Faixa de cabeçalho: o montador a escreve, com o `data-head` à esquerda e o contador `03 / 12` à direita. `data-head-right="29.11.2026"` troca o contador por outro texto, como a data na capa, e `data-head="none"` tira a faixa do slide.
 - Fundo de exceção: `class="slide on-accent"` é o fundo laranja e `class="slide on-white"` o fundo branco, para transição e encerramento. Os dois redefinem os tokens, e as peças acompanham.
 - Fala: `<aside class="notes">` sai do slide e vai para o painel de notas (tecla `n`).

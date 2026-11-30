@@ -25,8 +25,10 @@ IT NEVER HANDS BACK PART OF A FILE AS THE WHOLE. When it cannot read a file, it 
 nothing on stdout, says on stderr what is wrong and what to do, and exits non-zero:
 
     0   the text was printed
-    1   the file is the problem: not there, a format this does not read, damaged, protected,
-        or with no text in it
+    1   the file is the problem: a format this does not read, damaged, protected, or with
+        no text in it
+    2   usage: no file at that path, or not one path given -- the code count.py and check.cjs
+        give the same case (the review of #271)
     3   the machine is the problem: pypdf is missing, or the PDF is only pictures and
         reading them needs an OCR this machine does not have
 
@@ -43,11 +45,16 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
 FILE_PROBLEM = 1
+USAGE = 2
 MACHINE_PROBLEM = 3
 
 
 class Refused(Exception):
     """The file is the problem, and the message says what to do about it."""
+
+
+class Nowhere(Exception):
+    """There is no file at the path: a usage problem, not the file's."""
 
 
 class Absent(Exception):
@@ -413,12 +420,12 @@ READERS = {".docx": _docx, ".xlsx": _xlsx, ".pdf": _pdf, ".vtt": _captions, ".sr
 
 
 def read(where):
-    """The text of one file, or Refused / Absent saying why there is none."""
+    """The text of one file, or Nowhere / Refused / Absent saying why there is none."""
     if "://" in where:
         raise Refused(f"read {where} with the session's own web tools: this reader takes a "
                       "file on disk. For a video, save its captions as .vtt or .srt and point here")
     if not os.path.isfile(where):
-        raise Refused(f"point at a file that is there: {where} is not, or is a directory")
+        raise Nowhere(f"point at a file that is there: {where} is not, or is a directory")
     extension = os.path.splitext(where)[1].lower()
     if extension not in READERS:
         raise Refused(
@@ -441,12 +448,15 @@ def main(argv=None):
     if len(args) != 1 or args[0].startswith("-"):
         print("usage: python3 extract.py <file>   (.docx, .xlsx, .pdf, .vtt or .srt; the text "
               "goes to stdout)", file=sys.stderr)
-        return FILE_PROBLEM
+        return USAGE
     try:
         text = read(args[0])
     except Refused as e:
         print(f"extract: {e}", file=sys.stderr)
         return FILE_PROBLEM
+    except Nowhere as e:
+        print(f"extract: {e}", file=sys.stderr)
+        return USAGE
     except Absent as e:
         print(f"extract: {e}", file=sys.stderr)
         return MACHINE_PROBLEM

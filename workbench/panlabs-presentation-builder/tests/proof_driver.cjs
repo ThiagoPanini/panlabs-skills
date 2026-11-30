@@ -48,7 +48,11 @@
 //   4 clean     on the smoke deck itself the check lists nothing from the ruler, exit 0
 //
 // rulerCase(opts) makes the four assertions and returns what failed; proveRuler(opts)
-// makes them and exits with the verdict. plantInSlide(source, n, html) is the usual plant.
+// makes them and exits with the verdict. clean: false leaves assertion 4 out, for a ruler
+// the smoke deck itself earns (hint_driver's hintCase). plantInSlide(source, n, html) is
+// the usual plant; changeSlide(source, n, change) is what it and hint_driver's withSlide
+// and withNote are made of. reporter() and gist(out) are the check and the quoted line
+// every case here prints with, exported so a driver beside this one does not copy them.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -62,15 +66,21 @@ function runRuler(ruler, args) {
   return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
 
-function proofCase({ ruler, real, defect, plant, fix, args = (target) => [target], green = true }) {
-  const name = path.basename(ruler, '.cjs');
-  const dir = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${name}-proof-`));
+// One assertion printed, ✓ or ✗ with its repair; `failures` collects the ✗.
+function reporter() {
   const failures = [];
   const check = (ok, message, repair) => {
     console.log(ok ? `   ✓ ${message}` : `   ✗ ${message}\n     → ${repair}`);
     if (!ok) failures.push(message);
     return ok;
   };
+  return { failures, check };
+}
+
+function proofCase({ ruler, real, defect, plant, fix, args = (target) => [target], green = true }) {
+  const name = path.basename(ruler, '.cjs');
+  const dir = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${name}-proof-`));
+  const { failures, check } = reporter();
 
   console.log(`   planting: ${defect}`);
   const planted = plant(dir);
@@ -122,34 +132,34 @@ function entriesOf(result, list) {
   return [...((result.document || {})[list] || []), ...(result.slides || []).flatMap((s) => s[list] || [])];
 }
 
-// Puts `html` at the end of the n-th <section class="slide"> of a deck source.
-function plantInSlide(source, n, html) {
+// The deck source with its n-th <section class="slide"> passed through change(slide).
+function changeSlide(source, n, change) {
   let seen = 0;
   const at = source.replace(/<section class="slide[^"]*"[^>]*>[\s\S]*?<\/section>/g, (slide) => {
     seen += 1;
-    return seen === n ? slide.replace(/<\/section>$/, `${html}\n</section>`) : slide;
+    return seen === n ? change(slide) : slide;
   });
   if (seen < n) throw new Error(`the source has ${seen} slide(s), none numbered ${n} to plant in`);
   return at;
 }
 
+// Puts `html` at the end of the n-th <section class="slide"> of a deck source.
+function plantInSlide(source, n, html) {
+  return changeSlide(source, n, (slide) => slide.replace(/<\/section>$/, `${html}\n</section>`));
+}
+
 // The line of a failed run worth quoting: the error, not the tail of a stack.
-const gist = (out) => (out.split('\n').find((l) => /error|cannot|could not|no chrome|not reviewed/i.test(l))
+const gist = (out) => (out.split('\n').find((l) => /error|cannot|could not|no chrome|not reviewed|no verdict/i.test(l))
   || out.trim().split('\n').slice(-1)[0] || '').trim();
 
 // The smoke deck checked once per skill tree and process: every case of a proof reads
 // the same clean run.
 const cleanRuns = new Map();
 
-function rulerCase({ ruler, output, defect, plant, expect, skill = SKILL }) {
+function rulerCase({ ruler, output, defect, plant, expect, skill = SKILL, clean: cleanOnSmoke = true }) {
   const other = output === 'failures' ? 'hints' : 'failures';
   const dir = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${ruler}-proof-`));
-  const failures = [];
-  const check = (ok, message, repair) => {
-    console.log(ok ? `   ✓ ${message}` : `   ✗ ${message}\n     → ${repair}`);
-    if (!ok) failures.push(message);
-    return ok;
-  };
+  const { failures, check } = reporter();
   const real = fs.readFileSync(SMOKE, 'utf8');
   const mine = (list, run) => entriesOf(run.result, list).filter((e) => e.ruler === ruler);
 
@@ -171,6 +181,7 @@ function rulerCase({ ruler, output, defect, plant, expect, skill = SKILL }) {
         `make rulers/${ruler}.cjs name the slide, the place and the measure of what it found (it said: ${JSON.stringify(accused.slice(0, 2))}), and export the repair the check prints`);
     }
   }
+  if (!cleanOnSmoke) return failures;
   if (!cleanRuns.has(skill)) cleanRuns.set(skill, renderCheck(skill, path.join(dir, 'real'), real));
   const clean = cleanRuns.get(skill);
   const noise = [...mine('failures', clean), ...mine('hints', clean)];
@@ -194,4 +205,6 @@ function proveRuler(opts) {
   conclude(opts.ruler, rulerCase(opts));
 }
 
-module.exports = { prove, proofCase, proveRuler, rulerCase, conclude, renderCheck, entriesOf, plantInSlide, SKILL, SMOKE };
+module.exports = {
+  prove, proofCase, proveRuler, rulerCase, conclude, renderCheck, entriesOf, plantInSlide, changeSlide, reporter, gist, SKILL, SMOKE,
+};

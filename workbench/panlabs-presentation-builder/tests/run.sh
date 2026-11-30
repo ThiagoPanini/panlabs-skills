@@ -32,8 +32,15 @@
 # smoke deck. Layer 2 lists both folders, so a new ruler is two new files and no edit
 # here; a ruler without its proof, or a proof without its ruler, is red.
 #
-# THE ORDER OF THE LAYERS IS THE ORDER IN WHICH ONE FAILURE INVALIDATES THE ONES THAT
-# FOLLOW. A red layer stops the suite: what a later layer would measure stands on it.
+# THE LAYERS RUN IN THE ORDER THEY WERE REGISTERED, AND A RED LAYER STOPS THE SUITE. The
+# registry is append-only, so that order is not the order of dependence (the review of
+# #271 found the header claiming it was). What each layer stands on, in short -- each
+# paragraph below says it again: layers 2, 5 and 6 measure the decks layer 1 assembles,
+# the kit-examples deck among them, composed there; layer 2's render check photographs
+# through ?still and deck.show(), which layer 4 measures, and a red layer 2 stops the
+# suite before layer 4 runs -- when that red may be the stage's, tell by running
+# `node tests/check-stage.cjs decks/smoke/source.html --only still` by hand; layer 9 runs
+# check.cjs, so it stands on layers 1 and 2; layers 3, 7 and 8 stand on nothing.
 #
 #   1  THE SINGLE FILE   check-deck proves it measures (a smoke source with one slide
 #                        fewer must go red and say to put the slide back), then every
@@ -66,17 +73,19 @@
 #                        smoke deck's single file is driven by script: scale in 16:9 and
 #                        16:10 with no reflow, every key, the click, notes, overview, key
 #                        list, full screen, the still mode the render check photographs
-#                        through, and print one slide per page. Appended after the last
-#                        layer, as the registry asks; the render check leans on two things
-#                        this layer measures, ?still and deck.show(), so when both go red,
-#                        read this layer's red first.
+#                        through, and print one slide per page; then the key list once
+#                        more, with the smoke deck declared in English (--lang en): it is
+#                        deck text, in the deck's language. Appended after the last layer,
+#                        as the registry asks, though the render check of layer 2 leans on
+#                        two things this layer measures, ?still and deck.show(): see the
+#                        order of the layers above.
 #
 #   5  THE CHART CORPUS  check-charts proves it measures (corpus copies with one label
 #                        painted past its box, one set at 11 px and one value misspelt must
-#                        each go red and say how the drawer fixes it), then the 41 specs of
-#                        charts/source.html are drawn by the assembler and measured in the
+#                        each go red and say how the drawer fixes it), then every spec of
+#                        charts/source.html is drawn by the assembler and measured in the
 #                        browser -- no text out of its box, none touching another, none under
-#                        12 px, every mark with value and context, colours
+#                        12 px, every mark with label, value and a context sum, colours
 #                        by token -- and so is the smoke deck's chart on the dark, the orange
 #                        and the white ground. It stands on layer 2: the browser client and
 #                        the assembled single file are what it measures through.
@@ -88,8 +97,12 @@
 #                        owner approved on screen are photographed and compared slide by
 #                        slide with their approved captures, 24 of 255 per channel, each
 #                        slide held to the ceiling ceilings.json registers with its reason.
-#                        The gabarito has no tracked source: at the end of layer 1,
-#                        compose-gabarito joins the skill's kit/examples/ into a scratch
+#                        It photographs through the Chromium headless shell of Playwright's
+#                        cache, the browser the captures were taken with: on a machine
+#                        without it the step exits 3, NOT COMPARED, naming the command that
+#                        installs it, and the layer is red -- it never passes in silence.
+#                        The kit-examples deck has no tracked source: at the end of layer 1,
+#                        compose-kit-examples joins the skill's kit/examples/ into a scratch
 #                        deck, and every later step measures that. It stands on layers 1
 #                        and 2: a deck that is not built clean has nothing to compare.
 #
@@ -97,10 +110,11 @@
 #                        the note counted as words, a quoted formula taken for a use, a hint
 #                        that moves the exit code, a count that gives up with no browser
 #                        must each go red naming the repair), then count.py reads a source
-#                        planted by hand -- a title, a subtitle and a slide over 44, 95 and
-#                        110, the ready contrast in each of the four places -- and points at
+#                        planted by hand -- a title, a subtitle and a slide over their limits
+#                        (the words one is the render ruler's), the ready contrast in each of
+#                        the four places -- and points at
 #                        each, with its slide and excerpt, also with the browser hidden from
-#                        the process; and the gabarito and the proof deck count clean. It
+#                        the process; and the kit-examples deck and the proof deck count clean. It
 #                        opens no browser and stands on nothing above it -- it is last only
 #                        because the registry is append-only --, so check-count.cjs may also
 #                        be run by itself.
@@ -179,6 +193,11 @@ unproven() {
   echo "     → write tests/rulers/$1.proof.cjs with proveRuler from proof_driver.cjs -- a ruler ships with its proof or it is unmeasured"
   return 1
 }
+sourceless() {
+  echo "   ✗ decks/$1/ has no source.html"
+  echo "     → write decks/$1/source.html beside its expected.json, or delete the folder -- every deck under decks/ is checked"
+  return 1
+}
 orphaned() {
   echo "   ✗ tests/rulers/$1.proof.cjs proves a ruler the skill does not have"
   echo "     → put rulers/$1.cjs back in the skill, or delete its proof with it"
@@ -197,13 +216,20 @@ echo "skill: $SKILL"
 echo
 echo "════ layer 1 · the single file ════"
 step "check-deck proves it measures" node "$HERE/check-deck.proof.cjs"
-step "decks/smoke" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/smoke/source.html"
-step "decks/warnings" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/warnings/source.html"
-step "decks/gabarito · composed from the kit's examples" node "$HERE/compose-gabarito.cjs" "$OUTPUT_DIR/gabarito"
-step "decks/gabarito" node "$HERE/check-deck.cjs" "$OUTPUT_DIR/gabarito/source.html"
-step "decks/context-economy" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy/source.html"
-step "decks/context-economy-steps" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
-step "decks/gap · the gap piece around a number, a chart, a card and a cell" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/gap/source.html"
+step "decks/kit-examples · composed from the kit's examples" node "$HERE/compose-kit-examples.cjs" "$OUTPUT_DIR/kit-examples"
+# Every tracked deck under decks/, found by scan: the source beside its expected.json, or,
+# for kit-examples, which tracks none, the one composed above. Layer 2 checks the same list.
+declare -a DECKS=()
+for dir in "$WORKBENCH"/decks/*/; do
+  name="$(basename "$dir")"
+  if [ -f "$dir/source.html" ]; then DECKS+=("$name=$dir/source.html")
+  elif [ "$name" = kit-examples ]; then DECKS+=("$name=$OUTPUT_DIR/kit-examples/source.html")
+  else step "decks/$name has a source" sourceless "$name"
+  fi
+done
+for deck in "${DECKS[@]}"; do
+  step "decks/${deck%%=*}" node "$HERE/check-deck.cjs" "${deck#*=}"
+done
 end_layer 1
 
 echo
@@ -223,12 +249,9 @@ for proof in "$HERE"/rulers/*.proof.cjs; do
   name="$(basename "$proof" .proof.cjs)"
   [ -f "$SKILL/rulers/$name.cjs" ] || step "tests/rulers/$name.proof.cjs has its ruler" orphaned "$name"
 done
-step "decks/smoke" node "$HERE/check-render.cjs" "$WORKBENCH/decks/smoke/source.html"
-step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/source.html"
-step "decks/gabarito" node "$HERE/check-render.cjs" "$OUTPUT_DIR/gabarito/source.html"
-step "decks/context-economy" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy/source.html"
-step "decks/context-economy-steps" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
-step "decks/gap · no ruler accuses the gap piece" node "$HERE/check-render.cjs" "$WORKBENCH/decks/gap/source.html"
+for deck in "${DECKS[@]}"; do
+  step "decks/${deck%%=*}" node "$HERE/check-render.cjs" "${deck#*=}"
+done
 end_layer 2
 
 echo
@@ -242,21 +265,22 @@ echo "════ layer 4 · the stage ════"
 step "check-stage proves it measures" node "$HERE/check-stage.proof.cjs"
 step "decks/smoke" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/context-economy-steps · its beats" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/context-economy-steps/source.html" --only beats,still,print
+step "decks/smoke · declared in English, its key list" node "$HERE/check-stage.cjs" "$WORKBENCH/decks/smoke/source.html" --only help --lang en
 end_layer 4
 
 echo
 echo "════ layer 5 · the chart corpus ════"
 step "check-charts proves it measures" node "$HERE/check-charts.proof.cjs"
-step "charts/ · the 41 specs" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source.html"
+step "charts/ · every spec of the corpus" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source.html"
 step "decks/smoke · the chart on three grounds" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/smoke/source.html"
-step "decks/gabarito · the eleven declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/gabarito/source.html"
-step "decks/context-economy · the three declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
+step "decks/kit-examples · its declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/kit-examples/source.html"
+step "decks/context-economy · its declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
 end_layer 5
 
 echo
 echo "════ layer 6 · the reference ════"
 step "check-reference proves it measures" node "$HERE/check-reference.proof.cjs"
-step "decks/gabarito" node "$HERE/check-reference.cjs" "$OUTPUT_DIR/gabarito/source.html" "$WORKBENCH/decks/gabarito/approved"
+step "decks/kit-examples" node "$HERE/check-reference.cjs" "$OUTPUT_DIR/kit-examples/source.html" "$WORKBENCH/decks/kit-examples/approved"
 step "decks/context-economy" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy/source.html"
 step "decks/context-economy-steps · whole, it is the approved deck" node "$HERE/check-reference.cjs" "$WORKBENCH/decks/context-economy-steps/source.html" "$WORKBENCH/decks/context-economy/approved"
 end_layer 6
@@ -264,7 +288,7 @@ end_layer 6
 echo
 echo "════ layer 7 · the count without a browser ════"
 step "check-count proves it measures" node "$HERE/check-count.proof.cjs"
-step "count.py · the planted source, the gabarito, decks/context-economy" node "$HERE/check-count.cjs" "$SKILL/count.py"
+step "count.py · the planted source, the kit-examples deck, decks/context-economy" node "$HERE/check-count.cjs" "$SKILL/count.py"
 end_layer 7
 
 echo

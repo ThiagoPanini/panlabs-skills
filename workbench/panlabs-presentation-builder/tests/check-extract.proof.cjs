@@ -6,8 +6,8 @@
 //
 // One plant per family the check claims: a sheet that loses its name, a damaged file that
 // exits 0, a missing pypdf that is not named, a pdf of pictures that is handed back as
-// text, a caption file whose cue ids and timecodes leak, and the old provenance wrapped
-// around the text.
+// text, a caption file whose cue ids and timecodes leak, the old provenance wrapped
+// around the text, and a path with no file that exits 1 instead of the usage code 2.
 const fs = require('fs');
 const path = require('path');
 const { prove, SKILL } = require('./proof_driver.cjs');
@@ -70,4 +70,12 @@ prove({
   defect: 'the text comes wrapped in the old provenance: a source id heading before it',
   plant: rewrite('sys.stdout.write(text + "\\n")', 'sys.stdout.write(f"# F1 · {args[0]}\\n\\n" + text + "\\n")'),
   fix: /make extract\.py print the text without a source id or a sources block/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a path with no file exits 1, the file code, where count.py and check.cjs exit 2',
+  plant: rewrite('        raise Nowhere(f"point at a file', '        raise Refused(f"point at a file'),
+  fix: /make extract\.py exit 2 when there is no file at the path, as count\.py and check\.cjs do/,
 });

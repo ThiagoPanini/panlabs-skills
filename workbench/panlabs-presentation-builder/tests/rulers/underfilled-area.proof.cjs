@@ -6,7 +6,7 @@
 // gap (foot). The plants go through hintCase, not rulerCase: rulerCase's clean is the
 // smoke deck, and the smoke's slide 4 -- a strip of numbers centred in a body three
 // times its height -- is underfilled, so the ruler rightly points at it. The clean that
-// calibrates this ruler is approvedClean: the 58 approved slides, the gabarito's slide 16
+// calibrates this ruler is approvedClean: the 58 approved slides, the kit-examples deck's slide 16
 // at 66% of the height among them.
 const { conclude } = require('../proof_driver.cjs');
 const { approvedClean, familyCase, family, hintCase, withSlide, slideOf } = require('../hint_driver.cjs');

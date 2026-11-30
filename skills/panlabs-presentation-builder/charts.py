@@ -23,13 +23,16 @@
 #   * Inter is inherited from the page; mono is `font-family:var(--mono)`.
 #   * Numbers are written in Brazilian Portuguese (1.234,5); a declared suffix
 #     is glued to the number before the unit, so 125 with "k" is "125k" (#282).
-#   * Every size in TYPE floors at 12 px or more (#282); only crowding -- many
-#     labels in a narrow box -- still shrinks a label to 11.
+#   * Every size floors at 12 px: TYPE on a small box (#282), and the shrinking that
+#     crowding forces -- many labels in a narrow box -- stops there too (the review of
+#     #271); a label that still does not fit is clipped or dropped.
 #   * Text never leaves the SVG box nor touches other text. There is no
 #     browser at draw time, so width is estimated from measured advances
 #     (see ADVANCES below) and collisions are solved here: a label is moved,
 #     shrunk, clipped with an ellipsis or, when it is secondary, dropped.
-#   * Every data mark carries data-tip / data-tip-context for the stage.
+#   * Every data mark carries the stage's tooltip in three attributes: data-tip-label,
+#     data-tip (the value) and data-tip-context, one sum over the chart's own data --
+#     never a fact the declaration does not hold (see CONTEXTS).
 #
 # Forms: bars, columns, line, share, slope, waterfall, diverging, range, spark.
 # The spec of each form is documented in CHARTS.md, next to this file.
@@ -45,6 +48,28 @@ DEFAULT_SIZE = (1152, 400)
 # measurement in the browser can compare the estimate with the painted width.
 DEBUG = os.environ.get("CHARTS_DEBUG") == "1"
 FORM_SIZE = {"spark": (320, 80)}
+
+# The tooltip's context line (#281, the review of #271): the sums a declaration may pick in
+# "context", per form; the first one is the form's default.
+#   total      the mark's share of the sum of its own marks: "40% do total"
+#   mean       the gap to the mean of its own marks: "12 mil acima da média"
+#   change     the gap to the value before it: "+5 sobre 2024", "+2,8 desde antes"
+#   reference  the gap to the first declared reference: "58 kB abaixo de um deck inteiro"
+#   span       the width of an interval: "amplitude de 1,25 h"
+CONTEXTS = {
+    "bars": ("total", "mean", "reference"),
+    "columns": ("total", "mean", "reference"),
+    "share": ("total", "mean"),
+    "waterfall": ("total", "mean"),
+    "diverging": ("total",),
+    "line": ("mean", "change", "reference"),
+    "spark": ("mean", "change"),
+    "slope": ("change", "mean"),
+    "range": ("span",),
+}
+# The names a spark's "highlight" once took in Portuguese, and the one each is now.
+SPARK_RENAMED = {"último": "last", "ultimo": "last", "primeiro": "first", "máximo": "max", "maximo": "max",
+                 "mínimo": "min", "minimo": "min"}
 
 # -- tokens ------------------------------------------------------------------
 
@@ -347,9 +372,11 @@ class Canvas:
 
     @staticmethod
     def _tip(tip):
+        """tip is (label, value, context): the tooltip's three lines, in that order."""
         if not tip:
             return ""
-        return f' data-tip="{esc(tip[0])}" data-tip-context="{esc(tip[1])}"'
+        label, value, context = tip
+        return f' data-tip-label="{esc(label)}" data-tip="{esc(value)}" data-tip-context="{esc(context)}"'
 
     def rect(self, x, y, w, h, fill, rx=0, tip=None):
         r = f' rx="{num(rx)}"' if rx else ""
@@ -484,25 +511,27 @@ class Plan:
 
     def __init__(self, spec, canvas):
         self.spec = spec
-        self.c = canvas
+        self.canvas = canvas
         self.W, self.H = canvas.w, canvas.h
-        self.t = _clamp((min(self.W / 640.0, self.H / 330.0) - 0.6) / 0.4, 0.0, 1.0)
+        # How far the box has grown from a small one (0, every size at its floor) to a full
+        # one (1, every size at its base): what type_size() interpolates by.
+        self.growth = _clamp((min(self.W / 640.0, self.H / 330.0) - 0.6) / 0.4, 0.0, 1.0)
         self.unit = str(spec.get("unit") or "")
         self.suffix = str(spec.get("suffix") or "")
         self.accent_on = spec.get("accent", True) is not False
-        hl = spec.get("highlight")
-        if hl is None or hl == "":
-            self.hl = []
-        elif isinstance(hl, (list, tuple)):
-            self.hl = [str(h) for h in hl]
+        declared = spec.get("highlight")
+        if declared is None or declared == "":
+            self.highlights = []
+        elif isinstance(declared, (list, tuple)):
+            self.highlights = [str(h) for h in declared]
         else:
-            self.hl = [str(hl)]
+            self.highlights = [str(declared)]
         self.decimals = spec.get("decimals")
         self._seen = 0
 
-    def fs(self, name, factor=1.0):
+    def type_size(self, name, factor=1.0):
         base, floor = TYPE[name]
-        return round((floor + (base - floor) * self.t) * factor * 2) / 2.0
+        return round((floor + (base - floor) * self.growth) * factor * 2) / 2.0
 
     def learn(self, values):
         """Decimals are the most any value was written with, unless declared."""
@@ -521,10 +550,56 @@ class Plan:
         d = self.decimals if self.decimals is not None else min(max(self._seen, _decimals_of(v)), 3)
         return self.fmt(v, unit=unit, decimals=d)
 
+    def context(self, form, default=None):
+        """The sum the tooltip's context line makes: the declared one, or the form's default."""
+        allowed = CONTEXTS[form]
+        pick = self.spec.get("context")
+        if pick is None:
+            pick = default or allowed[0]
+        elif pick not in allowed:
+            raise SpecError(f'"context" of a {form} is ' + " or ".join(f'"{a}"' for a in allowed) + f"; got {pick!r}")
+        if pick == "reference" and not _references(self.spec):
+            raise SpecError('"context": "reference" needs a "reference" to measure against')
+        return pick
+
+    def _places(self, v):
+        """The decimals a gap of size v is written with: the data's, or one more when those
+        round it to zero."""
+        d = int(self.decimals if self.decimals is not None else min(self._seen, 3))
+        return min(d + 1, 3) if v and round(v, d) == 0 else d
+
+    def gap(self, d, above, below, level):
+        """A gap as words: "12 mil acima da média", or `level` when it rounds to nothing."""
+        places = self._places(abs(d))
+        if round(abs(d), places) == 0:
+            return level
+        return f"{self.fmt(abs(d), decimals=places)} {above if d > 0 else below}"
+
+    def signed(self, d):
+        """A change with its sign, "+5" or "−2,8"; empty when it rounds to nothing."""
+        places = self._places(abs(d))
+        if round(abs(d), places) == 0:
+            return ""
+        return ("+" if d > 0 else "−") + self.fmt(abs(d), decimals=places)
+
+    def against(self, kind, v, pool):
+        """The context line of the value v among pool, the values of the marks it is one of."""
+        if kind == "total":
+            whole = sum(pool)
+            return f"{_percent(v / whole * 100)} do total" if whole else "o total é zero"
+        if kind == "mean":
+            return self.gap(v - sum(pool) / len(pool), "acima da média", "abaixo da média", "na média")
+        if kind == "reference":
+            rv, rl = _references(self.spec)[0]
+            if rl:
+                return self.gap(v - float(rv), f"acima de {rl}", f"abaixo de {rl}", f"igual a {rl}")
+            return self.gap(v - float(rv), "acima da referência", "abaixo da referência", "na referência")
+        raise SpecError(f'"context" {kind!r} does not apply here')
+
     def tones(self, labels, what="label"):
         """'first' for the highlight, 'other' for further highlights, else 'rest'."""
         out = ["rest"] * len(labels)
-        for k, h in enumerate(self.hl):
+        for k, h in enumerate(self.highlights):
             hits = [i for i, lab in enumerate(labels) if _same(lab, h)]
             if not hits:
                 known = ", ".join(f'"{lab}"' for lab in labels)
@@ -545,12 +620,13 @@ class Plan:
         return INK if tone in ("first", "other") else rest
 
     def tint(self, tone, rest=MUTE):
-        """Text colour of a value: the highlight reads in the accent."""
-        if tone == "first":
-            return ACCENT if self.accent_on else INK
-        if tone == "other":
-            return INK
-        return rest
+        """Text colour of a value: the highlight reads in the accent, as its mark does."""
+        return self.mark(tone, rest)
+
+
+def _percent(p):
+    """A share in percent: whole from 10 up, one decimal under it."""
+    return format_number(p, 0 if abs(p) >= 10 else 1) + "%"
 
 
 def _rows(spec, need=("value",)):
@@ -615,19 +691,21 @@ def _round_left(x, y, w, h, r):
 
 # -- bars --------------------------------------------------------------------
 
-def _bars(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _bars(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec)
     n = len(rows)
     labels = [r["label"] for r in rows]
     vals = [float(r["value"]) for r in rows]
     refs = _references(spec)[:1]
-    P.learn([r["value"] for r in rows])
-    tones = P.tones(labels)
+    plan.learn([r["value"] for r in rows])
+    tones = plan.tones(labels)
     any_hl = any(t != "rest" for t in tones)
-    vtxt = [P.fmt(r["value"]) for r in rows]
+    vtxt = [plan.fmt(r["value"]) for r in rows]
+    kind = plan.context(spec.get("form"), default="mean" if min(vals) < 0 else None)
+    ctx = [plan.against(kind, v, vals) for v in vals]
 
-    f_lab, f_val, f_cap = P.fs("label"), P.fs("value"), P.fs("cap")
+    f_lab, f_val, f_cap = plan.type_size("label"), plan.type_size("value"), plan.type_size("cap")
     band = round(f_cap * 1.3 + 14) if refs else 0
     area = H - band
     lo = min([0.0] + vals + [float(r[0]) for r in refs])
@@ -654,7 +732,7 @@ def _bars(P):
         rv, rl = refs[0]
         xr = x0 + (float(rv) - 0.0) * s
         c.vline(xr, 2, H, INK, dash="3 3", opacity=0.75)
-        txt = (rl + ": " if rl else "") + P.fmt_ref(rv)
+        txt = (rl + ": " if rl else "") + plan.fmt_ref(rv)
         tw = text_width(txt, f_cap, mono=True, spacing=0.04 * f_cap)
         if xr + 11 + tw <= W:
             c.text(xr + 11, f_cap, clip(txt, W, f_cap, mono=True), f_cap, INK, mono=True, spacing=0.04 * f_cap)
@@ -664,10 +742,10 @@ def _bars(P):
 
     if side:
         pitch = area / n
-        f_lab = max(11.0, min(f_lab, pitch / 1.3))
+        f_lab = max(12.0, min(f_lab, pitch / 1.3))
         while f_lab > 15 and max(text_width(lab, f_lab, 500) for lab in labels) + 2.2 * f_lab > col_max:
             f_lab -= 0.5
-        f_val = max(11.0, min(f_val, f_lab))
+        f_val = max(12.0, min(f_val, f_lab))
         gap_lab = 2.2 * f_lab
         lab_w = max(text_width(lab, f_lab, 500) for lab in labels)
         labcol = round(min(lab_w + gap_lab, col_max))
@@ -718,13 +796,13 @@ def _bars(P):
             tone = tones[i]
             c.text(0, cy + 0.36 * f_lab, shown[i], f_lab, name_ink(i), weight=500 if tone != "rest" else 400)
             length = max(abs(vals[i]) * s, 4.0)
-            tip = (vtxt[i], labels[i])
+            tip = (labels[i], vtxt[i], ctx[i])
             if vals[i] < 0:
-                c.rect(x0 - 1 - length, cy - thick / 2, length, thick, P.mark(tone), tip=tip)
+                c.rect(x0 - 1 - length, cy - thick / 2, length, thick, plan.mark(tone), tip=tip)
                 c.text(x0 - 1 - length - gapv, cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i),
                        anchor="end", mono=True, spacing=sp, soft=True)
             else:
-                c.rect(x0, cy - thick / 2, length, thick, P.mark(tone), tip=tip)
+                c.rect(x0, cy - thick / 2, length, thick, plan.mark(tone), tip=tip)
                 c.text(x0 + spots[i], cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i), mono=True, spacing=sp,
                        soft=True)
         ref_line(x0, s)
@@ -733,8 +811,8 @@ def _bars(P):
     # Stacked: the name and the value on a line, the bar under them.
     ideal = 1.25 * f_lab + 9 + 28
     q = min(1.0, area / (n * ideal + (n - 1) * 10.0))
-    f_lab = max(11.0, f_lab * max(q, 0.6))
-    f_val = max(11.0, min(f_val, f_lab) * (1.0 if q >= 1 else max(q, 0.7)))
+    f_lab = max(12.0, f_lab * max(q, 0.6))
+    f_val = max(12.0, min(f_val, f_lab) * (1.0 if q >= 1 else max(q, 0.7)))
     line_h = 1.25 * f_lab
     gap1 = max(3.0, 9 * q)
     thick = max(4.0, min(28.0, (area - n * (line_h + gap1) - (n - 1) * 6.0 * q) / n)) if q < 1 else 28.0
@@ -763,27 +841,29 @@ def _bars(P):
         c.text(W, base, vtxt[i], f_val, value_ink(i), anchor="end", mono=True, soft=True)
         length = max(abs(vals[i]) * s, 4.0)
         by = y + line_h + gap1
-        tip = (vtxt[i], labels[i])
+        tip = (labels[i], vtxt[i], ctx[i])
         if vals[i] < 0:
-            c.path(_round_left(x0 - length, by, length, thick, 4), fill=P.mark(tone), tip=tip)
+            c.path(_round_left(x0 - length, by, length, thick, 4), fill=plan.mark(tone), tip=tip)
         else:
-            c.path(_round_right(x0, by, length, thick, 4), fill=P.mark(tone), tip=tip)
+            c.path(_round_right(x0, by, length, thick, 4), fill=plan.mark(tone), tip=tip)
         y += block + row_gap
     ref_line(x0, s)
 
 
 # -- columns -----------------------------------------------------------------
 
-def _columns(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _columns(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec)
     n = len(rows)
     labels = [r["label"] for r in rows]
     vals = [float(r["value"]) for r in rows]
-    P.learn([r["value"] for r in rows])
-    tones = P.tones(labels)
+    plan.learn([r["value"] for r in rows])
+    tones = plan.tones(labels)
     any_hl = any(t != "rest" for t in tones)
-    vtxt = [P.fmt(r["value"]) for r in rows]
+    vtxt = [plan.fmt(r["value"]) for r in rows]
+    kind = plan.context(spec.get("form"), default="mean" if min(vals) < 0 else None)
+    ctx = [plan.against(kind, v, vals) for v in vals]
     hero = n <= 3
 
     pad = min(28.0, W * 0.025) if hero else min(16.0, W * 0.014)
@@ -791,19 +871,19 @@ def _columns(P):
     colw = (W - 2 * pad) / (n + (n - 1) * g)
     pitch = colw * (1 + g)
 
-    f_lab = P.fs("sub")
+    f_lab = plan.type_size("sub")
     lab_room = (W - 2 * pad) if n == 1 else min(pitch - 12, colw + (pad if hero else 2 * pad))
-    fitted = [fit_lines(lab, lab_room, f_lab, 11.0) for lab in labels]
+    fitted = [fit_lines(lab, lab_room, f_lab, 12.0) for lab in labels]
     f_lab = min(size for _lines, size in fitted)
     fitted = [fit_lines(lab, lab_room, f_lab, f_lab)[0] for lab in labels]
     n_lines = max(len(lines) for lines in fitted)
     band = 14 + n_lines * 1.3 * f_lab
 
     if hero:
-        f_v, weight, sp_em = min(P.fs("hero"), H * 0.2), 600, -0.04
+        f_v, weight, sp_em = min(plan.type_size("hero"), H * 0.2), 600, -0.04
     else:
-        f_v, weight, sp_em = P.fs("strong"), 500, 0.0
-    while f_v > 11 and max(text_width(t, f_v, weight, spacing=sp_em * f_v) for t in vtxt) > (colw if hero else pitch - 8):
+        f_v, weight, sp_em = plan.type_size("strong"), 500, 0.0
+    while f_v > 12 and max(text_width(t, f_v, weight, spacing=sp_em * f_v) for t in vtxt) > (colw if hero else pitch - 8):
         f_v -= 1
     vgap = (12 + 0.14 * f_v) if hero else 10.0
     room = 0.76 * f_v + vgap + (6 if hero else 3)
@@ -821,15 +901,15 @@ def _columns(P):
         x = pad + i * pitch
         tone = tones[i]
         height = max(abs(vals[i]) * s, 2.0)
-        tip = (vtxt[i], labels[i])
+        tip = (labels[i], vtxt[i], ctx[i])
         tx, anchor = (x, "start") if hero else (x + colw / 2.0, "middle")
         if vals[i] < 0:
-            c.rect(x, zero, colw, height, P.mark(tone), tip=tip)
+            c.rect(x, zero, colw, height, plan.mark(tone), tip=tip)
             vy = zero + height + vgap + 0.74 * f_v
         else:
-            c.rect(x, zero - height, colw, height, P.mark(tone), tip=tip)
+            c.rect(x, zero - height, colw, height, plan.mark(tone), tip=tip)
             vy = zero - height - vgap
-        c.text(tx, vy, vtxt[i], f_v, P.tint(tone), weight=weight, anchor=anchor, spacing=sp_em * f_v,
+        c.text(tx, vy, vtxt[i], f_v, plan.tint(tone), weight=weight, anchor=anchor, spacing=sp_em * f_v,
                soft=(tone == "rest"))
         for k, line in enumerate(fitted[i]):
             c.text(tx, H - band + 14 + (k + 0.76) * 1.3 * f_lab, line, f_lab,
@@ -864,8 +944,8 @@ def _series(spec):
     return out
 
 
-def _line(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _line(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     series = _series(spec)
     m, n = len(series), len(series[0]["values"])
     multi = m > 1
@@ -878,14 +958,14 @@ def _line(P):
         raise SpecError(f'the "count" of the groups must add up to the {n} values')
     axes = spec.get("axes") or {}
     area = bool(spec.get("area"))
-    P.learn([v for s in series for v in s["values"]])
+    plan.learn([v for s in series for v in s["values"]])
     vals = [[float(v) for v in s["values"]] for s in series]
     names = [s["name"] for s in series]
 
     # What is highlighted: a series when there are several, a point when one.
     hp = None
     if multi:
-        tones = P.tones(names, "series")
+        tones = plan.tones(names, "series")
         point = spec.get("highlight_point")
         if point is not None:
             hits = [j for j, x in enumerate(xs) if _same(x, point)]
@@ -896,17 +976,17 @@ def _line(P):
     else:
         tones = ["rest"]
         hs = 0
-        if P.hl:
+        if plan.highlights:
             if not xs:
                 raise SpecError('to highlight a point, give the "x" labels and name one of them')
-            ptones = P.tones(xs, "x label")
+            ptones = plan.tones(xs, "x label")
             hp = ptones.index("first")
 
-    f_tick, f_pt, f_lab, f_cap = P.fs("tick"), P.fs("strong"), P.fs("label"), P.fs("note")
-    f_hero = P.fs("hero", 80 / 72.0)
-    accent = ACCENT if P.accent_on else INK
+    f_tick, f_pt, f_lab, f_cap = plan.type_size("tick"), plan.type_size("strong"), plan.type_size("label"), plan.type_size("note")
+    f_hero = plan.type_size("hero", 80 / 72.0)
+    accent = ACCENT if plan.accent_on else INK
 
-    ptxt = [P.fmt(v) for v in series[0]["values"]]
+    ptxt = [plan.fmt(v) for v in series[0]["values"]]
     pw = [text_width(t, f_pt, 500) for t in ptxt]
     labeled = (not multi) and n <= 8 and max(pw) + 14 <= (W * 0.86) / (n - 1)
 
@@ -1029,7 +1109,7 @@ def _line(P):
         X, Y = geom(top, gutter)
         wants = [Y(vs[-1]) for vs in vals]
         gap = 1.2 * f_ser
-        while gap * (m - 1) > (base - top) and f_ser > 11:
+        while gap * (m - 1) > (base - top) and f_ser > 12:
             f_ser -= 1
             gap = 1.2 * f_ser
         got = spread(wants, gap, top + 0.3 * f_ser, base - 0.6 * f_ser)
@@ -1082,10 +1162,12 @@ def _line(P):
     if y_cap:
         c.text(y_cap[0], y_cap[1], y_cap[2], f_cap, MUTE, anchor="end", mono=True)
 
+    kind = plan.context("line")
+
     def tip_of(i, j):
         where = xs[j] if xs else str(j + 1)
-        ctx = f"{names[i]} · {where}" if (multi and names[i]) else where
-        return (P.fmt(series[i]["values"][j]), ctx)
+        label = f"{names[i]} · {where}" if (multi and names[i]) else where
+        return (label, plan.fmt(series[i]["values"][j]), _along(plan, kind, vals[i], j, xs))
 
     # -- points and what is written at them
     if labeled:
@@ -1182,7 +1264,7 @@ def _line(P):
 
     # -- reference captions: the corner where the fewest lines pass
     for rv, rl in refs:
-        txt = (rl + ": " if rl else "") + P.fmt_ref(rv)
+        txt = (rl + ": " if rl else "") + plan.fmt_ref(rv)
         txt = clip(txt, X[-1] - X[0], f_cap, mono=True)
         w = text_width(txt, f_cap, mono=True)
         y = Y(float(rv))
@@ -1235,8 +1317,20 @@ def _line(P):
 
 # -- share -------------------------------------------------------------------
 
-def _share(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _along(plan, kind, vals, j, xs):
+    """The context line of point j of a series: against the series' own values."""
+    if kind != "change":
+        return plan.against(kind, vals[j], vals)
+    if j == 0:
+        return "início da série"
+    d = plan.signed(vals[j] - vals[j - 1])
+    if d:
+        return f"{d} sobre {xs[j - 1]}" if xs else f"{d} sobre o ponto anterior"
+    return f"igual a {xs[j - 1]}" if xs else "igual ao ponto anterior"
+
+
+def _share(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec)
     n = len(rows)
     labels = [r["label"] for r in rows]
@@ -1246,11 +1340,13 @@ def _share(P):
     total = sum(vals)
     if total <= 0:
         raise SpecError("the values of a share must add up to more than zero")
-    P.learn([r["value"] for r in rows])
-    tones = P.tones(labels)
-    in_pct = P.unit == "%"
-    big = [P.fmt(r["value"]) for r in rows]
+    plan.learn([r["value"] for r in rows])
+    tones = plan.tones(labels)
+    in_pct = plan.unit == "%"
+    big = [plan.fmt(r["value"]) for r in rows]
     pct = ["" if in_pct else format_number(v / total * 100, 1) + "%" for v in vals]
+    kind = plan.context("share", default="mean" if in_pct else None)
+    ctx = [plan.against(kind, v, vals) for v in vals]
 
     gap = 3.0
     widths = [(W - gap * (n - 1)) * v / total for v in vals]
@@ -1259,7 +1355,7 @@ def _share(P):
         xs.append(x)
         x += w + gap
 
-    f_big, f_lab, f_pct = min(P.fs("hero"), H * 0.27), P.fs("sub"), P.fs("tick")
+    f_big, f_lab, f_pct = min(plan.type_size("hero"), H * 0.27), plan.type_size("sub"), plan.type_size("tick")
     sp_pct = 0.04 * f_pct
     pad = 18.0
     shown = set(range(n))
@@ -1308,8 +1404,8 @@ def _share(P):
             fill = rest_fill[k % 3]
             k += 1
         else:
-            fill = P.mark(tones[i])
-        tip = (big[i] + (" · " + pct[i] if pct[i] else ""), labels[i])
+            fill = plan.mark(tones[i])
+        tip = (labels[i], big[i], ctx[i])
         c.rect(xs[i], bar_top, max(widths[i], 1.0), bar_h, fill, tip=tip)
     for i in idx:
         tone = tones[i]
@@ -1317,16 +1413,16 @@ def _share(P):
             # The text could not sit over its part: a hairline ties them.
             c.path(f"M{num(pos[i] + 1)} {num(bar_top - 13)}L{num(xs[i] + widths[i] / 2.0)} {num(bar_top - 2)}",
                    stroke=RULE_STRONG)
-        c.text(pos[i], big_base, big[i], f_big, P.tint(tone), weight=600, spacing=-0.04 * f_big)
-        c.text(pos[i], lab_base, clip(labels[i], W - pos[i], f_lab), f_lab, P.ink(tone))
+        c.text(pos[i], big_base, big[i], f_big, plan.tint(tone), weight=600, spacing=-0.04 * f_big)
+        c.text(pos[i], lab_base, clip(labels[i], W - pos[i], f_lab), f_lab, plan.ink(tone))
         if pct[i]:
-            c.text(pos[i], bar_top + bar_h + 14 + 0.95 * f_pct, pct[i], f_pct, P.ink(tone), mono=True, spacing=sp_pct)
+            c.text(pos[i], bar_top + bar_h + 14 + 0.95 * f_pct, pct[i], f_pct, plan.ink(tone), mono=True, spacing=sp_pct)
 
 
 # -- slope -------------------------------------------------------------------
 
-def _slope(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _slope(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec, need=("values",))
     n = len(rows)
     for r in rows:
@@ -1337,16 +1433,26 @@ def _slope(P):
         raise SpecError('"columns" names the two moments: ["before", "after"]')
     refs = _references(spec)[:1]
     labels = [r["label"] for r in rows]
-    tones = P.tones(labels)
-    P.learn([v for r in rows for v in r["values"]])
+    tones = plan.tones(labels)
+    plan.learn([v for r in rows for v in r["values"]])
     a = [float(r["values"][0]) for r in rows]
     b = [float(r["values"][1]) for r in rows]
+    kind = plan.context("slope")
+    if kind == "change":
+        # Each end says the change from where it stands: the first toward the second, the
+        # second since the first.
+        onward = f"até {cols[1]}" if cols else "até a segunda ponta"
+        since = f"desde {cols[0]}" if cols else "desde a primeira ponta"
+        ctx_a = [f"{plan.signed(b[i] - a[i])} {onward}" if plan.signed(b[i] - a[i]) else "sem variação" for i in range(n)]
+        ctx_b = [f"{plan.signed(b[i] - a[i])} {since}" if plan.signed(b[i] - a[i]) else "sem variação" for i in range(n)]
+    else:
+        ctx_a, ctx_b = [plan.against(kind, v, a) for v in a], [plan.against(kind, v, b) for v in b]
 
-    f, f_head = P.fs("slope"), P.fs("cap")
+    f, f_head = plan.type_size("slope"), plan.type_size("cap")
     head = round(f_head + 26) if cols else 8
     bottom = H - max(18.0, 0.06 * H)
     top = head + 25.0 * f / 26.0
-    f = max(11.0, min(f, (bottom - top + 0.6 * f) / (n * 1.15)))
+    f = max(12.0, min(f, (bottom - top + 0.6 * f) / (n * 1.15)))
     step = 1.5 * f if n * 1.5 * f <= (bottom - top + 0.6 * f) else 1.15 * f
 
     cap_w = 0.34 * W
@@ -1355,7 +1461,7 @@ def _slope(P):
     while True:
         left, right = [], []
         for r, lab in zip(rows, labels):
-            va, vb = P.fmt(r["values"][0]), P.fmt(r["values"][1])
+            va, vb = plan.fmt(r["values"][0]), plan.fmt(r["values"][1])
             room = cap_w - 22 - text_width(" " + max(va, vb, key=len), f, 500)
             short = clip(lab, max(room, 3 * f), f, 500) if named else ""
             left.append(f"{short} {va}".strip())
@@ -1364,8 +1470,8 @@ def _slope(P):
         gr = max(text_width(t, f, 500) for t in right) + 22
         if gl + gr <= W - min_span or (f <= 11 and not named):
             break
-        if f > 11:
-            f = max(11.0, f - 1)
+        if f > 12:
+            f = max(12.0, f - 1)
         else:
             named = False        # only the values fit; the names stay in the tooltips
     step = 1.5 * f if n * 1.5 * f <= (bottom - top + 0.6 * f) else 1.15 * f
@@ -1393,17 +1499,17 @@ def _slope(P):
     order = sorted(range(n), key=lambda i: {"rest": 0, "other": 1, "first": 2}[tones[i]])
     r_dot = 6.0 * _clamp(f / 26.0, 0.6, 1.0)
     for i in order:
-        stroke = P.mark(tones[i], rest=DATA2)
+        stroke = plan.mark(tones[i], rest=DATA2)
         c.path(f"M{num(x0)} {num(Y(a[i]))}L{num(x1)} {num(Y(b[i]))}", stroke=stroke, width=3 if f >= 18 else 2, cap=True)
     for i in order:
-        fill = P.mark(tones[i], rest=DATA2)
-        c.dot(x0, Y(a[i]), r_dot, fill, tip=(P.fmt(rows[i]["values"][0]), labels[i] + (" · " + cols[0] if cols else "")))
-        c.dot(x1, Y(b[i]), r_dot, fill, tip=(P.fmt(rows[i]["values"][1]), labels[i] + (" · " + cols[1] if cols else "")))
+        fill = plan.mark(tones[i], rest=DATA2)
+        c.dot(x0, Y(a[i]), r_dot, fill, tip=(labels[i] + (" · " + cols[0] if cols else ""), plan.fmt(rows[i]["values"][0]), ctx_a[i]))
+        c.dot(x1, Y(b[i]), r_dot, fill, tip=(labels[i] + (" · " + cols[1] if cols else ""), plan.fmt(rows[i]["values"][1]), ctx_b[i]))
 
     ya = spread([Y(v) for v in a], step, head + 0.5 * f, bottom)
     yb = spread([Y(v) for v in b], step, head + 0.5 * f, bottom)
     for i in sorted(range(n), key=lambda i: tones[i] == "rest"):
-        ink = P.tint(tones[i])
+        ink = plan.tint(tones[i])
         c.text(x0 - 22, ya[i] + 0.31 * f, left[i], f, ink, weight=500, anchor="end", soft=(tones[i] == "rest"))
         c.text(x1 + 22, yb[i] + 0.31 * f, right[i], f, ink, weight=500, soft=(tones[i] == "rest"))
 
@@ -1420,7 +1526,7 @@ def _slope(P):
         c.text(s1, f_head + 6, heads[1], f_head, MUTE, mono=True, spacing=sp)
 
     for rv, rl in refs:
-        txt = clip((rl + ": " if rl else "") + P.fmt_ref(rv), span - 16, f_head, mono=True)
+        txt = clip((rl + ": " if rl else "") + plan.fmt_ref(rv), span - 16, f_head, mono=True)
         w = text_width(txt, f_head, mono=True)
         y = Y(float(rv))
         segs = [(x0, Y(a[i]), x1, Y(b[i])) for i in range(n)]
@@ -1439,16 +1545,16 @@ def _slope(P):
 
 # -- waterfall ---------------------------------------------------------------
 
-def _waterfall(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _waterfall(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec)
-    P.learn([r["value"] for r in rows])
+    plan.learn([r["value"] for r in rows])
     slots, cum = [], 0.0
     start = spec.get("start")
     if start:
         if not isinstance(start, dict) or "value" not in start:
             raise SpecError('"start" is written {"label": ..., "value": number}')
-        P.learn([_number(start["value"], "start")])
+        plan.learn([_number(start["value"], "start")])
         cum = float(start["value"])
         slots.append({"label": str(start.get("label") or ""), "a": 0.0, "b": cum, "kind": "start", "value": cum})
     for r in rows:
@@ -1459,15 +1565,27 @@ def _waterfall(P):
     if total not in (False, None, ""):
         slots.append({"label": str(total), "a": 0.0, "b": cum, "kind": "total", "value": cum})
     k = len(slots)
-    tones = P.tones([s["label"] for s in slots])
+    tones = plan.tones([s["label"] for s in slots])
+    kind = plan.context("waterfall")
+    parts = [s["value"] for s in slots if s["kind"] == "step"]
+    ctx = []
+    for s_ in slots:
+        if s_["kind"] == "total":
+            ctx.append(f"soma das {len(parts)} parcelas" + (" e do início" if start else ""))
+        elif kind == "total":
+            ctx.append(plan.against("total", s_["value"], [cum]))
+        elif s_["kind"] == "start":
+            ctx.append("o ponto de partida")
+        else:
+            ctx.append(plan.against("mean", s_["value"], parts))
     any_hl = any(t != "rest" for t in tones)
 
-    f_val, f_lab = P.fs("value", 1.1), P.fs("strong")
+    f_val, f_lab = plan.type_size("value", 1.1), plan.type_size("strong")
     pad = 0.035 * W
     pitch = (W - 2 * pad) / (k - 0.234)
     colw = pitch * 0.766
     lab_room = min(pitch - 10, colw + 2 * pad)
-    fitted = [fit_lines(s["label"], lab_room, f_lab, 11.0, weight=500) for s in slots]
+    fitted = [fit_lines(s["label"], lab_room, f_lab, 12.0, weight=500) for s in slots]
     f_lab = min(size for _l, size in fitted)
     fitted = [fit_lines(s["label"], lab_room, f_lab, f_lab, weight=500)[0] for s in slots]
     n_lines = max(len(lines) for lines in fitted)
@@ -1475,10 +1593,10 @@ def _waterfall(P):
 
     def said(s):
         if s["kind"] == "step":
-            return ("+" if (s["value"] > 0 and any(o["value"] < 0 for o in slots)) else "") + P.fmt(s["value"], unit=False)
-        return P.fmt(s["value"])
+            return ("+" if (s["value"] > 0 and any(o["value"] < 0 for o in slots)) else "") + plan.fmt(s["value"], unit=False)
+        return plan.fmt(s["value"])
     texts = [said(s) for s in slots]
-    while f_val > 11 and max(text_width(t, f_val, mono=True) for t in texts) > pitch - 6:
+    while f_val > 12 and max(text_width(t, f_val, mono=True) for t in texts) > pitch - 6:
         f_val -= 1
     lift = 15.0 * f_val / 22.0
     top = f_val + lift + 0.062 * H
@@ -1499,15 +1617,15 @@ def _waterfall(P):
         x = pad + i * pitch
         y0, y1 = Y(max(s["a"], s["b"])), Y(min(s["a"], s["b"]))
         tone = tones[i]
-        tip = (P.fmt(s["value"]), s["label"])
+        tip = (s["label"], plan.fmt(s["value"]), ctx[i])
         primary = tone != "rest" or s["kind"] == "total"
         if i + 1 < k:
             c.path(f"M{num(x + colw)} {num(Y(s['b']))}H{num(x + pitch)}", stroke=RULE_STRONG, dash="4 5")
         if s["kind"] == "total" and tone == "rest":
             c.frame(x + 1, y0 + 1, colw - 2, max(y1 - y0 - 2, 1), INK, width=2, opacity=0.6, tip=tip)
         else:
-            c.rect(x, y0, colw, max(y1 - y0, 2.0), P.mark(tone, rest=BAR if s["value"] >= 0 else DATA2), tip=tip)
-        ink = P.tint(tone, rest=INK if s["kind"] == "total" else MUTE)
+            c.rect(x, y0, colw, max(y1 - y0, 2.0), plan.mark(tone, rest=BAR if s["value"] >= 0 else DATA2), tip=tip)
+        ink = plan.tint(tone, rest=INK if s["kind"] == "total" else MUTE)
         c.text(x + colw / 2.0, y0 - lift, texts[i], f_val, ink, anchor="middle", mono=True, soft=(tone == "rest"))
         name_ink = INK if (primary or not any_hl) else MUTE
         for j, line in enumerate(fitted[i]):
@@ -1517,8 +1635,8 @@ def _waterfall(P):
 
 # -- diverging ---------------------------------------------------------------
 
-def _diverging(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _diverging(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec, need=())
     n = len(rows)
     labels = [r["label"] for r in rows]
@@ -1526,7 +1644,7 @@ def _diverging(P):
     sides = [str(x) for x in (spec.get("sides") or [])]
     if sides and len(sides) != 2:
         raise SpecError('"sides" names the two directions: ["left", "right"]')
-    tones = P.tones(labels)
+    tones = plan.tones(labels)
     L, R, texts = [], [], []
     for r in rows:
         if "values" in r:
@@ -1534,30 +1652,30 @@ def _diverging(P):
                 raise SpecError(f'diverging: "{r["label"]}" needs two values, left and right, neither negative')
         elif "value" not in r:
             raise SpecError(f'diverging: "{r["label"]}" needs "values": [left, right] or a signed "value"')
-        P.learn(r.get("values") or [r["value"]])
+        plan.learn(r.get("values") or [r["value"]])
     for r in rows:
         if "values" in r:
             lv, rv = float(r["values"][0]), float(r["values"][1])
-            texts.append(f"{P.fmt(r['values'][1])} a {P.fmt(r['values'][0])}")
+            texts.append(f"{plan.fmt(r['values'][1])} a {plan.fmt(r['values'][0])}")
         else:
             v = float(r["value"])
             lv, rv = (-v, 0.0) if v < 0 else (0.0, v)
-            texts.append(("+" if v > 0 else "") + P.fmt(r["value"]))
+            texts.append(("+" if v > 0 else "") + plan.fmt(r["value"]))
         L.append(lv)
         R.append(rv)
 
-    f_lab, f_note, f_val, f_head = P.fs("strong"), P.fs("small"), P.fs("value", 0.95), P.fs("note")
+    f_lab, f_note, f_val, f_head = plan.type_size("strong"), plan.type_size("small"), plan.type_size("value", 0.95), plan.type_size("note")
     head = round(f_head + 12) if sides else 0
     pitch = (H - head) / n
     with_notes = any(notes)
     block = 1.2 * f_lab + ((2 + 1.2 * f_note) if with_notes else 0)
     if block > pitch - 4:
         q = (pitch - 4) / block
-        f_lab, f_note = max(12.0, f_lab * q), max(11.0, f_note * q)
+        f_lab, f_note = max(12.0, f_lab * q), max(12.0, f_note * q)
         if 1.2 * f_lab + 2 + 1.2 * f_note > pitch - 1:
             with_notes = False
-            f_lab = max(11.0, min(f_lab / q, (pitch - 2) / 1.2))
-    f_val = min(f_val, max(11.0, f_lab))
+            f_lab = max(12.0, min(f_lab / q, (pitch - 2) / 1.2))
+    f_val = min(f_val, max(12.0, f_lab))
     bar = _clamp(pitch * 0.47, 3.0, 38.0)
     seg = min(pitch - 2, bar * 1.74)
 
@@ -1565,7 +1683,7 @@ def _diverging(P):
                 [text_width(nt, f_note) for nt in notes if with_notes])
     labcol = round(min(lab_w + 36, 0.36 * W))
     vw = max(text_width(t, f_val, mono=True) for t in texts)
-    while f_val > 11 and W - labcol - (vw + 28) < 0.25 * W:
+    while f_val > 12 and W - labcol - (vw + 28) < 0.25 * W:
         f_val -= 1
         vw = max(text_width(t, f_val, mono=True) for t in texts)
     written = True
@@ -1596,15 +1714,18 @@ def _diverging(P):
         tone = tones[i]
         c.vline(ax, cy - seg / 2, cy + seg / 2, RULE_STRONG)
         single = "value" in rows[i] and "values" not in rows[i]
-        ctx_l = labels[i] + (" · " + sides[0] if sides else "")
-        ctx_r = labels[i] + (" · " + sides[1] if sides else "")
+        name_l = labels[i] + (" · " + sides[0] if sides else "")
+        name_r = labels[i] + (" · " + sides[1] if sides else "")
+        whole = (L[i] + R[i]) if not single else sum(abs(float(r["value"])) for r in rows if "values" not in r)
+        ctx_l = f"{_percent(L[i] / whole * 100)} de {plan.fmt(whole)}" if whole else "o total é zero"
+        ctx_r = f"{_percent(R[i] / whole * 100)} de {plan.fmt(whole)}" if whole else "o total é zero"
         if L[i] > 0:
-            fill = P.mark(tone, rest=DATA2) if single else DATA2
+            fill = plan.mark(tone, rest=DATA2) if single else DATA2
             raw = rows[i]["value"] if single else rows[i]["values"][0]
-            c.rect(ax - max(L[i] * scale, 2.0), cy - bar / 2, max(L[i] * scale, 2.0), bar, fill, tip=(P.fmt(raw), ctx_l))
+            c.rect(ax - max(L[i] * scale, 2.0), cy - bar / 2, max(L[i] * scale, 2.0), bar, fill, tip=(name_l, plan.fmt(raw), ctx_l))
         if R[i] > 0:
             raw = rows[i]["value"] if single else rows[i]["values"][1]
-            c.rect(ax + 1, cy - bar / 2, max(R[i] * scale, 2.0), bar, P.mark(tone, rest=INK), tip=(P.fmt(raw), ctx_r))
+            c.rect(ax + 1, cy - bar / 2, max(R[i] * scale, 2.0), bar, plan.mark(tone, rest=INK), tip=(name_r, plan.fmt(raw), ctx_r))
         name = clip(labels[i], labcol - 12, f_lab, 500)
         if with_notes and notes[i]:
             c.text(0, cy - 2.0 * f_lab / 24.0, name, f_lab, INK, weight=500)
@@ -1612,18 +1733,18 @@ def _diverging(P):
         else:
             c.text(0, cy + 0.36 * f_lab, name, f_lab, INK, weight=500)
         if written:
-            c.text(W, cy + 0.36 * f_val, texts[i], f_val, P.tint(tone, rest=INK), anchor="end", mono=True)
+            c.text(W, cy + 0.36 * f_val, texts[i], f_val, plan.tint(tone, rest=INK), anchor="end", mono=True)
 
 
 # -- range -------------------------------------------------------------------
 
-def _range(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _range(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec, need=())
     n = len(rows)
     labels = [r["label"] for r in rows]
     notes = [str(r.get("note") or "") for r in rows]
-    tones = P.tones(labels)
+    tones = plan.tones(labels)
     spans = []
     for r in rows:
         if "values" in r and len(r["values"]) == 2:
@@ -1637,9 +1758,9 @@ def _range(P):
             spans.append((r["value"], r["value"]))
         else:
             raise SpecError(f'range: "{r["label"]}" needs "from" and "to", or a single "value"')
-        P.learn(spans[-1])
+        plan.learn(spans[-1])
 
-    f_lab, f_note, f_tick, f_hero = P.fs("label"), P.fs("note"), P.fs("tick"), P.fs("hero")
+    f_lab, f_note, f_tick, f_hero = plan.type_size("label"), plan.type_size("note"), plan.type_size("tick"), plan.type_size("hero")
     band = round(f_tick * 3.2)
     area = H - band
     pitch = area / n
@@ -1650,7 +1771,7 @@ def _range(P):
             f_lab, f_note = max(12.0, f_lab * q), max(10.0, f_note * q)
             if q < 0.72:
                 with_notes = False
-    f_lab = max(11.0, min(f_lab, pitch / 1.35))
+    f_lab = max(12.0, min(f_lab, pitch / 1.35))
     f_val = f_lab
     sp_note = 0.046 * f_note
     lab_w = max([text_width(lab, f_lab) for lab in labels] +
@@ -1663,8 +1784,8 @@ def _range(P):
             return str(r["text"])
         a, b = spans[i]
         if float(a) == float(b):
-            return P.fmt(a)
-        return f"{P.fmt(a, unit=False)} a {P.fmt(b)}"
+            return plan.fmt(a)
+        return f"{plan.fmt(a, unit=False)} a {plan.fmt(b)}"
     texts = [said(i) for i in range(n)]
 
     lo = min(float(a) for a, _b in spans)
@@ -1679,7 +1800,7 @@ def _range(P):
     tdec = 0
     while tdec < 3 and abs(tstep * 10 ** tdec - round(tstep * 10 ** tdec)) > 1e-9:
         tdec += 1
-    tick_txt = [P.fmt(t, unit=(t != 0), decimals=tdec) for t in ticks]
+    tick_txt = [plan.fmt(t, unit=(t != 0), decimals=tdec) for t in ticks]
     rp = max(text_width(tick_txt[-1], f_tick, mono=True) / 2.0 + 4, 0.028 * W)
     x0, x1 = labcol, W - rp
 
@@ -1707,6 +1828,9 @@ def _range(P):
                    anchor="middle", mono=True)
 
     bar_h = _clamp(pitch * 0.32, 5.0, 28.0)
+    plan.context("range")
+    ctx = [f"amplitude de {plan.fmt(float(b) - float(a))}" if float(a) != float(b) else "sem amplitude"
+           for a, b in spans]
     for i in range(n):
         cy = pitch * (i + 0.5)
         tone = tones[i]
@@ -1718,8 +1842,8 @@ def _range(P):
         else:
             c.text(0, cy + 0.36 * f_lab, name, f_lab, INK)
         a, b = spans[i]
-        tip = (texts[i], labels[i])
-        fill = P.mark(tone, rest=INK)
+        tip = (labels[i], texts[i], ctx[i])
+        fill = plan.mark(tone, rest=INK)
         if float(a) == float(b):
             r = 11.0 * bar_h / 28.0
             c.dot(X(a), cy, r, fill, tip=tip)
@@ -1735,10 +1859,10 @@ def _range(P):
                 w = text_width(texts[i], size, 600, spacing=sp)
                 off = max(14.0, 19.0 * size / 72.0)
                 if m0 - off - w >= x0 + 8:
-                    c.text(m0 - off, cy + 0.36 * size, texts[i], size, P.tint(tone), weight=600, anchor="end", spacing=sp)
+                    c.text(m0 - off, cy + 0.36 * size, texts[i], size, plan.tint(tone), weight=600, anchor="end", spacing=sp)
                     break
                 if m1 + off + w <= W - 2:
-                    c.text(m1 + off, cy + 0.36 * size, texts[i], size, P.tint(tone), weight=600, spacing=sp)
+                    c.text(m1 + off, cy + 0.36 * size, texts[i], size, plan.tint(tone), weight=600, spacing=sp)
                     break
                 if size <= f_val:
                     break
@@ -1754,27 +1878,28 @@ def _range(P):
 
 # -- spark -------------------------------------------------------------------
 
-def _spark(P):
-    c, spec, W, H = P.c, P.spec, P.W, P.H
+def _spark(plan):
+    c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     series = _series(spec)
     raw = series[0]["values"]
     vals = [float(v) for v in raw]
     n = len(vals)
-    P.learn(raw)
+    plan.learn(raw)
     xs = [str(x) for x in (spec.get("x") or [])]
-    pick = (P.hl[0] if P.hl else "last").strip().casefold()
-    words = {"last": n - 1, "último": n - 1, "ultimo": n - 1, "first": 0, "primeiro": 0,
-             "max": vals.index(max(vals)), "máximo": vals.index(max(vals)),
-             "min": vals.index(min(vals)), "mínimo": vals.index(min(vals))}
+    pick = (plan.highlights[0] if plan.highlights else "last").strip().casefold()
+    words = {"last": n - 1, "first": 0, "max": vals.index(max(vals)), "min": vals.index(min(vals))}
+    hits = [j for j, x in enumerate(xs) if _same(x, pick)]
     if pick in words:
         at = words[pick]
-    else:
-        hits = [j for j, x in enumerate(xs) if _same(x, pick)]
-        if not hits:
-            raise SpecError('spark: "highlight" is "last", "first", "max", "min" or one of the "x" labels')
+    elif hits:
         at = hits[0]
-    accent = ACCENT if P.accent_on else INK
-    txt = P.fmt(raw[at])
+    elif pick in SPARK_RENAMED:
+        raise SpecError(f'spark: "highlight": "{pick}" is now "{SPARK_RENAMED[pick]}" -- write the English name')
+    else:
+        raise SpecError('spark: "highlight" is "last", "first", "max", "min" or one of the "x" labels')
+    kind = plan.context("spark")
+    accent = ACCENT if plan.accent_on else INK
+    txt = plan.fmt(raw[at])
     f = _clamp(H * 0.42, 12.0, 44.0)
     sp = -0.03 * f
     w = text_width(txt, f, 600, spacing=sp)
@@ -1793,7 +1918,7 @@ def _spark(P):
     c.path(d, stroke=INK, width=_clamp(H * 0.03, 1.5, 2.5), cap=True)
     r_hit = _clamp((X[1] - X[0]) / 2.0, 2.0, 10.0)
     for j in range(n):
-        tip = (P.fmt(raw[j]), xs[j] if xs else str(j + 1))
+        tip = (xs[j] if xs else str(j + 1), plan.fmt(raw[j]), _along(plan, kind, vals, j, xs))
         if j == at:
             c.dot(X[j], Y(vals[j]), r, accent, tip=tip)
         else:
@@ -1824,7 +1949,7 @@ FIELDS = frozenset((
     "form", "width", "height", "highlight", "accent", "unit", "decimals", "about", "data",
     "reference", "references", "values", "series", "x", "ticks", "area", "highlight_point",
     "highlight_label", "groups", "axes", "from_zero", "columns", "total", "start", "sides",
-    "suffix",
+    "suffix", "context",
 ))
 
 
@@ -1836,35 +1961,35 @@ def unread(spec):
 def describe(spec, name):
     """The aria-label: the form, what is measured, and the data in words."""
     unit = str(spec.get("unit") or "")
-    P = Plan(spec, Canvas(1, 1))
+    plan = Plan(spec, Canvas(1, 1))
     parts = []
     try:
         if spec.get("form") in ("line", "spark"):
             series = _series(spec)
             xs = [str(x) for x in (spec.get("x") or [])]
-            P.learn([v for s in series for v in s["values"]])
+            plan.learn([v for s in series for v in s["values"]])
             for s in series:
                 vs = s["values"]
                 if len(vs) <= 8:
-                    body = ", ".join((f"{xs[j]} " if xs else "") + P.fmt(v, unit=False) for j, v in enumerate(vs))
+                    body = ", ".join((f"{xs[j]} " if xs else "") + plan.fmt(v, unit=False) for j, v in enumerate(vs))
                 else:
-                    body = (f"{len(vs)} pontos, de {P.fmt(min(vs), unit=False)} a {P.fmt(max(vs), unit=False)}")
+                    body = (f"{len(vs)} pontos, de {plan.fmt(min(vs), unit=False)} a {plan.fmt(max(vs), unit=False)}")
                 parts.append((s["name"] + ": " if s["name"] else "") + body)
         else:
             for r in _rows(spec, need=()):
                 nums = [r[k] for k in ("value", "from", "to") if k in r] + list(r.get("values") or [])
-                P.learn(nums)
+                plan.learn(nums)
             for r in _rows(spec, need=()):
                 if "text" in r:
                     body = str(r["text"])
                 elif "from" in r and "to" in r:
-                    body = f"{P.fmt(r['from'], unit=False)} a {P.fmt(r['to'], unit=False)}"
+                    body = f"{plan.fmt(r['from'], unit=False)} a {plan.fmt(r['to'], unit=False)}"
                 elif "values" in r and spec.get("form") == "slope" and len(r["values"]) == 2:
-                    body = f"de {P.fmt(r['values'][0], unit=False)} para {P.fmt(r['values'][1], unit=False)}"
+                    body = f"de {plan.fmt(r['values'][0], unit=False)} para {plan.fmt(r['values'][1], unit=False)}"
                 elif "values" in r:
-                    body = " e ".join(P.fmt(v, unit=False) for v in r["values"])
+                    body = " e ".join(plan.fmt(v, unit=False) for v in r["values"])
                 elif "value" in r:
-                    body = P.fmt(r["value"], unit=False)
+                    body = plan.fmt(r["value"], unit=False)
                 else:
                     body = ""
                 parts.append(f"{r['label']} {body}".strip())
@@ -1882,9 +2007,9 @@ def describe(spec, name):
     if spec.get("form") == "waterfall" and spec.get("total", "Total") not in (False, None, ""):
         rows = _rows(spec)
         end = sum(float(r["value"]) for r in rows) + float((spec.get("start") or {}).get("value", 0))
-        text += f"; {spec.get('total', 'Total')} {P.fmt(end, unit=False)}"
+        text += f"; {spec.get('total', 'Total')} {plan.fmt(end, unit=False)}"
     for rv, rl in _references(spec):
-        text += f". Referência: {rl + ' ' if rl else ''}{P.fmt_ref(rv, unit=False)}"
+        text += f". Referência: {rl + ' ' if rl else ''}{plan.fmt_ref(rv, unit=False)}"
     return text
 
 

@@ -7,8 +7,9 @@
 //
 // The corpus is charts/source.html, beside this folder: the 40 specs of the #269
 // prototype, one declared chart per slide, named in data-spec -- 12 from the approved
-// slides (s*) and 28 stress cases (x-*) -- and a 41st, x-bars-suffix (#282), which pins
-// the glued suffix through data-expect-text. Any deck source can be measured: the smoke deck
+// slides (s*) and 28 stress cases (x-*) -- a 41st, x-bars-suffix (#282), which pins
+// the glued suffix through data-expect-text, and five x-crowded-* (the review of #271):
+// many categories in a narrow box, the crowding that once shrank a label to 11 px. Any deck source can be measured: the smoke deck
 // carries the same chart on the dark, the orange and the white ground, and a figure that
 // already holds an <svg> is measured as it stands.
 //
@@ -21,8 +22,13 @@
 //   - no text touches another text of the same chart. A text's box is its painted width,
 //     and around its baseline 0.76 em above and 0.22 em below -- the drawer's own model of
 //     a line (charts.py, Canvas.box), so the browser and the drawer judge the same box;
-//   - every data mark carries its value and its context line (data-tip and
-//     data-tip-context), which is what the stage's tooltip reads;
+//   - every data mark carries the three lines the stage's tooltip reads: its label, its
+//     value and its context line (data-tip-label, data-tip, data-tip-context), and the
+//     context line is not the label nor the value written again -- it is a sum over the
+//     chart's own data (the review of #271: the drawer once wrote the label there);
+//   - a figure's data-expect-tip ("label|value|context", several split by ||) is the
+//     tooltip of one of its marks, line for line: how the corpus pins the sum each form
+//     writes, worked out by hand from the declaration;
 //   - no colour is a literal: fill, stroke and colour only as var(--token), so a slide on
 //     the orange or the white ground repaints the chart through its tokens;
 //   - every data mark that paints stands apart from the slide's ground: its colour, laid
@@ -88,6 +94,9 @@ function measureCharts() {
       }
     }
     const marks = [...svg.querySelectorAll('[data-tip]')];
+    const lines = (m) => ['data-tip-label', 'data-tip', 'data-tip-context'].map((a) => (m.getAttribute(a) || '').trim());
+    const tips = marks.map(lines);
+    const wantTips = (svg.parentElement.dataset.expectTip || '').split('||').map((s) => s.trim()).filter(Boolean);
     // What a mark paints, laid over the slide's ground: a mark the eye cannot tell from the
     // ground is a token this ground forgot to redefine. A mark that paints nothing (a hit
     // area that only carries the tooltip) is skipped.
@@ -113,7 +122,10 @@ function measureCharts() {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
       W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
       marks: marks.length,
-      bare: marks.filter((m) => !m.getAttribute('data-tip').trim() || !(m.getAttribute('data-tip-context') || '').trim()).length,
+      bare: tips.filter((t) => t.some((line) => !line)).length,
+      echo: tips.filter(([l, v, c]) => c && (c === l || c === v)).map(([l, , c]) => `"${l}" carries "${c}"`),
+      tipless: wantTips.filter((want) => !tips.some((t) => t.join('|') === want.split('|').map((x) => x.trim()).join('|'))),
+      firstTip: tips.length ? tips[0].join(' | ') : '',
     };
   });
 }
@@ -143,8 +155,18 @@ function judge(chart, n) {
   }
   if (!chart.marks || chart.bare) {
     ok = false;
-    red(`${where}: ${chart.marks ? `${chart.bare} of ${chart.marks} data mark(s) lack` : 'no data mark carries'} a value and a context line`,
-      'give every data mark data-tip and data-tip-context in charts.py -- the stage\'s tooltip reads them');
+    red(`${where}: ${chart.marks ? `${chart.bare} of ${chart.marks} data mark(s) lack` : 'no data mark carries'} a label, a value and a context line`,
+      'give every data mark data-tip-label, data-tip and data-tip-context in charts.py -- the stage\'s tooltip reads the three');
+  }
+  if (chart.echo.length) {
+    ok = false;
+    red(`${where}: ${chart.echo.length} data mark(s) repeat the label or the value as the context line -- ${chart.echo.slice(0, 2).join('; ')}`,
+      'make charts.py write in data-tip-context a sum over the chart\'s own data -- the share of the total, the gap to the mean (CONTEXTS) -- never the label again');
+  }
+  for (const want of chart.tipless) {
+    ok = false;
+    red(`${where}: no mark's tooltip reads "${want}", which data-expect-tip asks for (the first mark reads "${chart.firstTip}")`,
+      'make charts.py write the tooltip the declaration gives: the label, the value, and the context sum the form picks');
   }
   if (chart.faint.length) {
     ok = false;
@@ -156,7 +178,7 @@ function judge(chart, n) {
     red(`${where}: a literal colour, ${l}`,
       'write every colour in charts.py as var(--token): the orange and the white slides repaint a chart only through the tokens');
   }
-  if (ok) pass(`${where}: ${chart.texts} text(s) inside, apart and 12 px or more, ${chart.marks} mark(s) with value and context, seen on the ground, colours by token`);
+  if (ok) pass(`${where}: ${chart.texts} text(s) inside, apart and 12 px or more, ${chart.marks} mark(s) with label, value and context, seen on the ground, colours by token`);
 }
 
 async function main() {

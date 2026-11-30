@@ -3,7 +3,7 @@
 //
 // Two plants, the two ways a title leaves beat zero, on the smoke deck's two slides built
 // by steps: slide 2's title gets a step of its own and waits hidden; slide 5's enters by
-// acende and waits as a ghost. Both titles are whole in the final state, so only the
+// light (Acende) and waits as a ghost. Both titles are whole in the final state, so only the
 // measure at beat zero catches them.
 const { rulerCase, conclude } = require('../proof_driver.cjs');
 
@@ -24,8 +24,8 @@ const failures = [
   ...rulerCase({
     ruler: 'step-title',
     output: 'failures',
-    defect: 'slide 5 brings its title in by acende, a ghost at beat zero',
-    plant: (source) => onTitle(source, 'Fluxo regular e código.', 'data-step="1" data-step-in="acende"'),
+    defect: 'slide 5 brings its title in by light (Acende), a ghost at beat zero',
+    plant: (source) => onTitle(source, 'Fluxo regular e código.', 'data-step="1" data-step-in="light"'),
     expect: { slide: 5, measure: /^the title is at 22% at beat zero/ },
   }),
 ];

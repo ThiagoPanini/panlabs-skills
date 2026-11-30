@@ -18,7 +18,7 @@
 //
 // One kind of text is drawn, not set, and is left out: an SVG text whose length the
 // drawing fixes (textLength with lengthAdjust="spacingAndGlyphs"), stretched to the
-// width the picture gives it whatever the face. The approved slide 9 of the gabarito
+// width the picture gives it whatever the face. The approved slide 9 of the kit-examples deck
 // draws a generic slide that way, its title in Arial on purpose -- the default font is
 // one of the five signs it depicts -- and the ruler first accused it.
 const fs = require('fs');

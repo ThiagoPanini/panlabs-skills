@@ -7,8 +7,9 @@
 //
 // THE SEAM IS THE COMMAND. `python3 extract.py <file>` either prints the document's text on
 // stdout and exits 0, or prints nothing on stdout, names the problem on stderr and exits
-// 1 (the file is the problem) or 3 (this machine lacks the tool the format needs). Nothing
-// here imports the reader: it is run the way the skill runs it.
+// 1 (the file is the problem), 2 (no file at that path: the usage code count.py and
+// check.cjs give it too, the review of #271) or 3 (this machine lacks the tool the format
+// needs). Nothing here imports the reader: it is run the way the skill runs it.
 //
 // THE MATERIAL is ../material/: the docx, the xlsx and the two pdfs were made by Word and
 // Excel, so the reader is held to real bytes, not to a generator that agrees with it by
@@ -29,7 +30,8 @@
 //   - every file expected.json refuses exits with its code, says why, prints nothing;
 //   - every docx, xlsx and pdf cut in half, and a caption file with no cue in it, exits 1
 //     naming the damage and printing nothing on stdout;
-//   - every pdf, on a machine without pypdf, exits 3 naming pypdf.
+//   - every pdf, on a machine without pypdf, exits 3 naming pypdf;
+//   - a path with no file at it exits 2, as it does in count.py and check.cjs.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: links and research, which the composing session
 // does with its own tools, and how the session uses the text.
@@ -127,6 +129,13 @@ function withoutPypdf(name, scratch) {
     `make extract.py exit 3 and name pypdf as the tool this machine lacks -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
 }
 
+function nowhere(scratch) {
+  const got = read(path.join(scratch, 'not-there.docx'));
+  verdict(got.code === 2 && got.out.trim() === '' && /not-there\.docx/.test(got.err),
+    `a path with no file: exit 2, naming the path (exit ${got.code})`,
+    `make extract.py exit 2 when there is no file at the path, as count.py and check.cjs do -- 1 says the file is the problem, and there is no file -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+}
+
 if (!fs.existsSync(READER)) {
   console.log(`   ✗ no reader at ${READER}\n     → put extract.py in the skill, or point this check at one`);
   process.exit(1);
@@ -143,6 +152,7 @@ try {
     damaged(name, scratch);
     if (path.extname(name).toLowerCase() === '.pdf') withoutPypdf(name, scratch);
   }
+  nowhere(scratch);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

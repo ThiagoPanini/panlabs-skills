@@ -3,7 +3,7 @@
 // of the single file, driven by a script the way a presenter drives it, one step per
 // behaviour, each step red when its behaviour breaks.
 //
-//   node check-stage.cjs <deck>/source.html [--skill <skill tree>] [--only <step>,...]
+//   node check-stage.cjs <deck>/source.html [--skill <skill tree>] [--only <step>,...] [--lang <code>]
 //
 // The source is assembled in a scratch folder under OUTPUT_DIR by the skill's own
 // assemble.py, opened through the skill's own cdp.cjs, and driven with real input events:
@@ -18,13 +18,15 @@
 //
 //   keys        every key the key list names moves to the slide it should, and the
 //               address and the counter of the slide in front follow
-//   click       a click on the slide advances; one on its left quarter goes back
+//   click       a click on the slide advances, wherever it lands -- its left quarter too
 //   notes       n opens the presenter notes with the line of the slide in front, the
 //               line follows the deck, n and Escape close them
 //   overview    o shows every slide whole inside the window, side by side; the arrows
 //               and Enter, or a click on a tile, lead to the chosen slide; Escape leaves
-//   help        ? and h open the key list, written in Portuguese and naming every
-//               command; ? and Escape close it
+//   help        ? and h open the key list, written in the deck's language (the lang of
+//               the stage and of the page: Portuguese for pt, English otherwise; --lang
+//               declares the deck in another one) and naming every command, every key
+//               the stage answers and the click; ? and Escape close it
 //   fullscreen  f enters full screen and f leaves it (the browser is told to grant it:
 //               a headless browser refuses full screen to every page by default)
 //   still       outside ?still the entrance moves; under ?still, walked the way the
@@ -38,7 +40,8 @@
 //               540 pt), and each slide is painted whole and unscaled on its page, with
 //               every step revealed
 //   hover       (#281) under the mouse each of the four pieces the kit makes react -- card,
-//               diagram node, row of a list or table, chart mark -- goes one step up:
+//               diagram node (the decision's diamond too), row of a list or table, chart
+//               mark -- goes one step up:
 //               the surface for a block, #F98F6C for the accent block, the paint for a
 //               mark; its border does not change, nor the background, paint or opacity of
 //               anything else on the slide
@@ -53,8 +56,8 @@
 //               one back; the dots beside the counter are one per advance, lit up to the
 //               beat on screen; past the last beat → leaves the slide; and reached by ←
 //               from the slide after it, the slide is whole
-//   entrances   surge waits hidden 10 px below its place, acende waits as a colourless
-//               ghost at 22%, foco waits like surge and dims to 38% once a later beat is
+//   entrances   surge waits hidden 10 px below its place, light waits as a colourless
+//               ghost at 22%, focus waits like surge and dims to 38% once a later beat is
 //               on screen; each is whole at its beat, and the beat takes 360 ms
 //   beatHover   under the mouse a card built by steps keeps the hover's transition beside
 //               the beat's own, the same as a card without steps
@@ -128,6 +131,7 @@ function painted() {
     counter: head ? head.innerText.replace(/\s+/g, ' ').trim() : '',
     notes: open(document.querySelector('.stage-notes')),
     help: open(document.querySelector('.stage-help')),
+    lang: [(document.querySelector('.stage') || document.documentElement).getAttribute('lang') || '', document.documentElement.lang],
     tiles: slides.map((s) => { const r = s.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }),
     window: [innerWidth, innerHeight],
   };
@@ -231,7 +235,7 @@ function looked(sel) {
   return {
     at: all.indexOf(el),
     center: r ? [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] : null,
-    up: { surface: probe('var(--surface-up)'), bar: probe('var(--bar-up)') },
+    up: { surface: probe('var(--surface-up)'), bar: probe('var(--bar-up)'), decision: probe('rgba(255,255,255,0.14)') },
     paint: all.map((e) => {
       const s = getComputedStyle(e);
       return { name: name(e), background: s.backgroundColor, fill: s.fill, opacity: s.opacity,
@@ -352,6 +356,8 @@ const PIECES = [
     rule: ':is(.card, .node).is-accent:hover { background: var(--accent-up); }, with --accent-up: #F98F6C' },
   { name: 'diagram node', sel: '.node:not(.is-accent):not(.decision)', paint: 'background', up: 'surface',
     rule: '.node:not(.is-accent):not(.decision):hover { background: var(--surface-up); }' },
+  { name: 'decision node', sel: '.node.decision:not(.is-accent)', paint: 'background', up: 'decision',
+    rule: '.node.decision:not(.is-accent):hover { background: rgba(255,255,255,0.14); } -- its diamond is 10% white, above --surface-up' },
   { name: 'accent node', sel: '.node.is-accent', paint: 'background', up: 'accent',
     rule: ':is(.card, .node).is-accent:hover { background: var(--accent-up); }, with --accent-up: #F98F6C' },
   { name: 'row', sel: '.rows > :not(.is-key)', paint: 'background', up: 'surface',
@@ -432,11 +438,11 @@ const STEPS = {
     let s = await d.state();
     judge(s.front === start + 1, `a click on the slide advances: slide ${start} to ${start + 1} (${d.where(s)})`,
       `make a click on the stage call next() in ${RUNTIME} -- a click moves the deck the way a clicker does`);
-    await d.show(start + 1);
+    await d.show(start);
     await d.click(Math.round(w * 0.1), Math.round(h / 2));
     s = await d.state();
-    judge(s.front === start, `a click on the left quarter goes back: slide ${start + 1} to ${start} (${d.where(s)})`,
-      `make a click left of innerWidth / 4 call prev() in ${RUNTIME}`);
+    judge(s.front === start + 1, `a click on the left quarter advances too: slide ${start} to ${start + 1} (${d.where(s)})`,
+      `make a click anywhere on the slide call next() in ${RUNTIME} -- the click advances, and going back is the keys'`);
   },
 
   async notes(d) {
@@ -502,18 +508,34 @@ const STEPS = {
   },
 
   async help(d) {
-    // The commands the spec names, in the words a Portuguese key list uses for them.
-    const COMMANDS = ['avança', 'volta', 'primeiro', 'último', 'visão geral', 'notas', 'tela cheia'];
+    // The words a key list uses for each command and each key the stage answers, in the
+    // two languages it is written in (the review of #271: the list once left out PageUp,
+    // PageDown, h and Escape, and was Portuguese whatever the deck's language).
+    const WORDS = {
+      pt: ['avança', 'volta', 'clique', 'primeiro', 'último', 'visão geral', 'notas', 'tela cheia', 'esta lista', 'espaço'],
+      en: ['next', 'back', 'click', 'first', 'last', 'overview', 'notes', 'full screen', 'this list', 'space'],
+    };
+    const KEYNAMES = ['pgdn', 'pgup', 'backspace', 'esc', '?'];
+    const FOREIGN = {
+      pt: /\b(next|previous|back|first|last|overview|notes|full ?screen|help|keys?|click|space)\b/gi,
+      en: /(avança|volta|primeiro|último|visão|notas|tela cheia|clique|espaço|lista)/gi,
+    };
     await d.open(1);
     await d.press('?');
     let s = await d.state();
     judge(s.help !== null, `? opens the key list (${s.help === null ? 'nothing painted' : `"${s.help.slice(0, 50)}..."`})`,
       `make ? and h toggle .stage-help in ${RUNTIME}`);
+    const declared = d.lang || 'pt-BR';
+    judge(s.lang.every((l) => l === declared), `the deck's language, ${declared}, is the lang of the stage and of the page (${s.lang.map((l) => l || 'none').join(', ')})`,
+      'make assemble.py write the lang the source\'s <title> declares (pt-BR when it declares none) on <html> and on <main class="stage">');
     if (s.help !== null) {
-      const missing = COMMANDS.filter((word) => !s.help.toLowerCase().includes(word));
-      const english = s.help.match(/\b(next|previous|back|first|last|overview|notes|full ?screen|help|keys?)\b/gi) || [];
-      judge(!missing.length && !english.length, `the key list is in Portuguese and names every command${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${english.length ? ` (English: ${english.join(', ')})` : ''}`,
-        'write HELP in assemble.py in Portuguese, one line per command: avança, volta, primeiro e último, visão geral, notas, tela cheia');
+      const language = /^pt\b/i.test(declared) ? 'pt' : 'en';
+      const text = s.help.toLowerCase();
+      const missing = [...WORDS[language], ...KEYNAMES].filter((word) => !text.includes(word));
+      if (!/(^|\s)h(\s|$)/.test(text)) missing.push('h');
+      const foreign = s.help.match(FOREIGN[language]) || [];
+      judge(!missing.length && !foreign.length, `the key list is in the deck's language (${language}) and names every command, key and the click${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${foreign.length ? ` (in another language: ${foreign.join(', ')})` : ''}`,
+        `write the key list from the KEYS table of ${RUNTIME}, in the stage's lang: one line per command, with every key it answers and the click`);
     }
     await d.press('?');
     s = await d.state();
@@ -801,15 +823,15 @@ const STEPS = {
     await d.open(1);
     const want = {
       surge: { before: [0, 10, false], told: 'hidden 10 px below its place' },
-      acende: { before: [0.22, 0, true], told: 'a colourless ghost at 22%' },
-      foco: { before: [0, 10, false], told: 'hidden 10 px below its place' },
+      light: { before: [0.22, 0, true], told: 'a colourless ghost at 22%' },
+      focus: { before: [0, 10, false], told: 'hidden 10 px below its place' },
     };
     const looks = (x, [opacity, shift, grey]) => near(x.opacity, opacity, 0.02) && near(x.shift, shift) && x.grey === grey;
     const told = (x) => `${Math.round(x.opacity * 100)}%${x.shift ? `, ${x.shift.toFixed(0)} px low` : ''}${x.grey ? ', grey' : ''}`;
     const fixes = {
       surge: `give ${STYLE} [data-step]:not(.is-on) { opacity: 0; transform: translateY(10px); }`,
-      acende: `give ${STYLE} [data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }`,
-      foco: `give ${STYLE} a rule that dims to 38% a [data-step-in="foco"] block whose beat has passed, and make ${RUNTIME} mark it`,
+      light: `give ${STYLE} [data-step][data-step-in="light"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }`,
+      focus: `give ${STYLE} a rule that dims to 38% a [data-step-in="focus"] block whose beat has passed, and make ${RUNTIME} mark it`,
     };
     const blockAt = async (e, beat) => {
       await d.browser.evaluate(`() => window.deck.show(${e.slide - 1}, ${beat})`);
@@ -827,12 +849,12 @@ const STEPS = {
       const after = await blockAt(e, e.beat);
       judge(looks(before, want[e.kind].before) && looks(after, [1, 0, false]),
         `${e.kind}: the block on slide ${e.slide} waits ${want[e.kind].told} before beat ${e.beat} (${told(before)}) and is whole at it (${told(after)})`,
-        fixes[e.kind === 'foco' ? 'surge' : e.kind]);
-      if (e.kind === 'foco') {
+        fixes[e.kind === 'focus' ? 'surge' : e.kind]);
+      if (e.kind === 'focus') {
         const later = e.beat < d.steps[e.slide - 1] ? await blockAt(e, e.beat + 1) : null;
         judge(later && near(later.opacity, 0.38, 0.02),
-          `foco: once beat ${e.beat + 1} is on screen the block of beat ${e.beat} on slide ${e.slide} dims to 38% (${later ? told(later) : 'no later beat to dim it'})`,
-          fixes.foco);
+          `focus: once beat ${e.beat + 1} is on screen the block of beat ${e.beat} on slide ${e.slide} dims to 38% (${later ? told(later) : 'no later beat to dim it'})`,
+          fixes.focus);
       }
       const ms = await run(d, beatTiming, [e.slide, e.at, 'opacity']);
       judge(near(ms, 360, 1), `${e.kind}: the beat takes ${Math.round(ms)} ms (expected 360 ms on the kit's curve)`,
@@ -886,15 +908,16 @@ const STEPS = {
 // ---- the drive -------------------------------------------------------------------------
 
 function usage(message) {
-  console.log(`usage: node check-stage.cjs <deck>/source.html [--skill <skill tree>] [--only ${Object.keys(STEPS).join(',')}] -- ${message}`);
+  console.log(`usage: node check-stage.cjs <deck>/source.html [--skill <skill tree>] [--only ${Object.keys(STEPS).join(',')}] [--lang <code>] -- ${message}`);
   process.exit(2);
 }
 
 function parse(argv) {
-  const opts = { skill: SKILL, only: Object.keys(STEPS), source: null };
+  const opts = { skill: SKILL, only: Object.keys(STEPS), source: null, lang: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--skill') opts.skill = path.resolve(argv[++i] || '.');
     else if (argv[i] === '--only') opts.only = String(argv[++i] || '').split(',').filter(Boolean);
+    else if (argv[i] === '--lang') opts.lang = String(argv[++i] || '') || usage('--lang takes a language code, as en');
     else if (!opts.source) opts.source = argv[i];
     else usage(`one deck source only (also got ${argv[i]})`);
   }
@@ -916,7 +939,9 @@ async function main() {
   const opts = parse(process.argv.slice(2));
   const source = path.resolve(opts.source);
   const name = path.basename(path.dirname(source));
-  const text = fs.readFileSync(source, 'utf8');
+  // --lang declares the deck in another language, on the scratch copy's <title>.
+  const read = fs.readFileSync(source, 'utf8');
+  const text = opts.lang ? read.replace(/<title\b[^>]*>/, `<title lang="${opts.lang}">`) : read;
   const work = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `check-stage-${name}-`));
   fs.writeFileSync(path.join(work, 'source.html'), text);
   const built = spawnSync('python3', [path.join(opts.skill, 'assemble.py'), path.join(work, 'source.html')],
@@ -957,6 +982,7 @@ async function main() {
       // The steps that need a mouse get a second browser, started once, given one.
       let mouse = null;
       d.mouse = async () => mouse || (mouse = await drive(await start(MOUSE), `file://${deck}`, notesOf(text)));
+      d.lang = opts.lang || ((text.match(/<title\b[^>]*\blang="([^"]+)"/) || [])[1]);
       for (const step of opts.only) await STEPS[step](d);
     }
   } finally {

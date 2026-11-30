@@ -85,17 +85,17 @@
 <div class="diagram" style="width:1152px;height:400px">
 <div class="zone" style="left:0;top:0;width:1152px;height:172px"></div>
 <div data-step="1" class="zone" style="left:0;top:250px;width:1152px;height:150px"></div>
-<div class="label-caps at" style="left:24px;top:16px;line-height:16px">Janela da sessão que implementa</div>
-<div data-step="1" class="label-caps at" style="left:24px;top:264px;line-height:16px">Janela do subagente Explore</div>
+<div class="label-caps placed" style="left:24px;top:16px;line-height:16px">Janela da sessão que implementa</div>
+<div data-step="1" class="label-caps placed" style="left:24px;top:264px;line-height:16px">Janela do subagente Explore</div>
 <svg class="wires" aria-hidden="true">
-<path class="to" d="M174 100 L218 100"></path>
-<path data-step="1" class="to" d="M434 100 L478 100"></path>
-<path data-step="2" class="to" d="M672 100 L716 100"></path>
-<path data-step="2" class="to" d="M900 100 L944 100"></path>
-<path data-step="1" class="to" d="M328 148 L328 294"></path>
-<path data-step="1" class="to" d="M434 338 L478 338"></path>
-<path data-step="1" class="to" d="M672 338 L716 338"></path>
-<path data-step="2" class="to" d="M810 298 L810 152"></path>
+<path class="arrowhead" d="M174 100 L218 100"></path>
+<path data-step="1" class="arrowhead" d="M434 100 L478 100"></path>
+<path data-step="2" class="arrowhead" d="M672 100 L716 100"></path>
+<path data-step="2" class="arrowhead" d="M900 100 L944 100"></path>
+<path data-step="1" class="arrowhead" d="M328 148 L328 294"></path>
+<path data-step="1" class="arrowhead" d="M434 338 L478 338"></path>
+<path data-step="1" class="arrowhead" d="M672 338 L716 338"></path>
+<path data-step="2" class="arrowhead" d="M810 298 L810 152"></path>
 </svg>
 <div class="node" style="left:24px;top:52px;width:150px;height:96px">Tarefa<small class="mute">o pedido</small></div>
 <div class="node" style="left:222px;top:52px;width:212px;height:96px">Agent · Explore<small class="mute">a primeira ferramenta</small></div>
@@ -105,9 +105,9 @@
 <div data-step="1" class="node" style="left:222px;top:298px;width:212px;height:80px">Lê a árvore e os arquivos vizinhos</div>
 <div data-step="1" class="node" style="left:482px;top:298px;width:190px;height:80px">Busca regras e padrões</div>
 <div data-step="1" class="node" style="left:720px;top:298px;width:180px;height:80px">Raciocina e resume</div>
-<div data-step="1" class="label at" style="left:340px;top:203px;line-height:16px">pedido com formato e teto</div>
-<div data-step="2" class="label at" style="left:822px;top:203px;line-height:16px">só o texto final atravessa</div>
-<div data-step="1" class="mute at" style="left:948px;top:306px;width:180px;font-size:16px;line-height:1.35">Leituras, buscas e raciocínio ficam nesta janela.</div>
+<div data-step="1" class="label placed" style="left:340px;top:203px;line-height:16px">pedido com formato e teto</div>
+<div data-step="2" class="label placed" style="left:822px;top:203px;line-height:16px">só o texto final atravessa</div>
+<div data-step="1" class="mute placed" style="left:948px;top:306px;width:180px;font-size:16px;line-height:1.35">Leituras, buscas e raciocínio ficam nesta janela.</div>
 </div>
 </div>
 <p class="source">No exemplo da documentação, o subagente usa 9.890 tokens na janela dele e devolve 420 · context-window · 29.11.2026</p>
@@ -175,20 +175,20 @@
 <div class="body center">
 <div class="diagram" style="width:1152px;height:400px">
 <svg class="wires" aria-hidden="true">
-<path class="to" d="M230 100 L306 100"></path>
-<path data-step="1" class="to" d="M650 100 L816 100"></path>
-<path data-step="2" class="to" d="M480 200 L480 296"></path>
-<path data-step="2" class="to" d="M650 350 L816 350"></path>
+<path class="arrowhead" d="M230 100 L306 100"></path>
+<path data-step="1" class="arrowhead" d="M650 100 L816 100"></path>
+<path data-step="2" class="arrowhead" d="M480 200 L480 296"></path>
+<path data-step="2" class="arrowhead" d="M650 350 L816 350"></path>
 </svg>
 <div class="node" style="left:0;top:54px;width:230px;height:92px">Tarefa nova</div>
 <div class="node decision" style="left:310px;top:0;width:340px;height:200px;padding:0 72px">Arquivo nomeado e mudança que cabe numa função?</div>
 <div data-step="1" class="node is-accent" style="left:820px;top:54px;width:332px;height:92px">Siga direto ao Edit<small>sem subagente e sem digest</small></div>
 <div data-step="2" class="node" style="left:310px;top:300px;width:340px;height:100px">Delegue ao Explore<small class="mute">com formato e teto para o digest</small></div>
 <div data-step="2" class="node" style="left:820px;top:300px;width:332px;height:100px">Escreva sobre o digest<small class="mute">lendo só o que ele nomeia</small></div>
-<div data-step="1" class="label at" style="left:664px;top:74px;line-height:16px">sim</div>
-<div data-step="2" class="label at" style="left:494px;top:238px;line-height:16px">não</div>
-<div data-step="2" class="label at" style="left:650px;top:324px;width:170px;text-align:center;line-height:16px">com o digest</div>
-<div data-step="2" class="mute at" style="left:0;top:306px;width:250px;font-size:16px;line-height:1.35">Enquanto o Explore roda, a sessão não lê código: o que ela ler, ele vai trazer de novo.</div>
+<div data-step="1" class="label placed" style="left:664px;top:74px;line-height:16px">sim</div>
+<div data-step="2" class="label placed" style="left:494px;top:238px;line-height:16px">não</div>
+<div data-step="2" class="label placed" style="left:650px;top:324px;width:170px;text-align:center;line-height:16px">com o digest</div>
+<div data-step="2" class="mute placed" style="left:0;top:306px;width:250px;font-size:16px;line-height:1.35">Enquanto o Explore roda, a sessão não lê código: o que ela ler, ele vai trazer de novo.</div>
 </div>
 </div>
 <aside class="notes">Delegar tem custo fixo: o subagente leva uns dois minutos e gasta os tokens dele. Para mudança pequena, não compensa.</aside>

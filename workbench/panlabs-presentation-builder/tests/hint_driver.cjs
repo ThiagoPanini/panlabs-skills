@@ -1,11 +1,12 @@
 // The driver of the hint family's proofs (#287): what the six rulers that only point --
 // small-text, underfilled-area, long-note, slide-words, gradient, off-accent-hue -- prove
 // alike, written once beside proof_driver.cjs and imported by each of their proofs under
-// tests/rulers/. The four assertions of a ruler proof stay in proof_driver's rulerCase;
-// this adds what a HINT ruler owes on top of them.
+// tests/rulers/. The four assertions of a ruler proof stay in proof_driver's rulerCase,
+// and so do its reporter, its quoted line and its slide plant: this imports them and adds
+// what a HINT ruler owes on top (the review of #271 found them copied here).
 //
 //   approvedClean(ruler)  THE ENTRY RULE of the spec (#271, A checagem de render): the 46
-//                         slides of the gabarito and the 12 of decks/context-economy pass
+//                         slides of the kit-examples deck and the 12 of decks/context-economy pass
 //                         clean -- the ruler lists nothing on any of them, in either list.
 //                         rulerCase's clean is the smoke deck, a deck of pieces, not of
 //                         approved slides; a hint ruler is calibrated on these 58
@@ -13,7 +14,7 @@
 //                         alone: 110 words, a note of 30 words in two sentences, the
 //                         terracotta and the greys. { ruler, defect, plant, slide }: the
 //                         check finishes, exits 0, and the ruler says nothing on the slide
-//   hintCase(opts)        rulerCase's planted, accused and named, without its clean, for a
+//   hintCase(opts)        rulerCase with clean: false -- planted, accused, named -- for a
 //                         ruler the smoke deck itself earns: underfilled-area points at the
 //                         smoke's slide 4, a centred strip of numbers in a body three times
 //                         its height. The options of rulerCase, output aside
@@ -46,7 +47,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderCheck, entriesOf, SKILL, SMOKE } = require('./proof_driver.cjs');
+const { renderCheck, entriesOf, rulerCase, changeSlide, reporter, gist, SKILL, SMOKE } = require('./proof_driver.cjs');
 
 const DECKS = path.resolve(__dirname, '..', 'decks');
 // The line a ruler draws, read from the ruler itself: a threshold is named once, there.
@@ -59,18 +60,6 @@ function limit(ruler, name) {
 
 const shared = process.env.OUTPUT_DIR ? path.join(process.env.OUTPUT_DIR, 'hint-family') : fs.mkdtempSync(path.join(os.tmpdir(), 'hint-family-'));
 
-function reporter() {
-  const failures = [];
-  const check = (ok, message, repair) => {
-    console.log(ok ? `   ✓ ${message}` : `   ✗ ${message}\n     → ${repair}`);
-    if (!ok) failures.push(message);
-    return ok;
-  };
-  return { failures, check };
-}
-
-const gist = (out) => (out.split('\n').find((l) => /error|cannot|could not|no chrome|not reviewed/i.test(l))
-  || out.trim().split('\n').slice(-1)[0] || '').trim();
 const said = (entries) => entries.slice(0, 3).map((e) => `slide ${e.slide} ${e.place} ${e.measure}`).join('; ');
 
 // One check of one deck source, kept in the shared folder: checked once, read after.
@@ -91,25 +80,9 @@ function slideOf({ title = 'Um slide plantado.', subtitle = 'O defeito mora no c
     + `${body}\n<aside class="notes">${note}</aside>\n</section>`;
 }
 
-function withSlide(source, n, html) {
-  let seen = 0;
-  const at = source.replace(/<section class="slide[^"]*"[^>]*>[\s\S]*?<\/section>/g, (slide) => {
-    seen += 1;
-    return seen === n ? html : slide;
-  });
-  if (seen < n) throw new Error(`the source has ${seen} slide(s), none numbered ${n} to replace`);
-  return at;
-}
-
-function withNote(source, n, text) {
-  let seen = 0;
-  const at = source.replace(/<section class="slide[^"]*"[^>]*>[\s\S]*?<\/section>/g, (slide) => {
-    seen += 1;
-    return seen === n ? slide.replace(/<aside class="notes">[\s\S]*?<\/aside>/, `<aside class="notes">${text}</aside>`) : slide;
-  });
-  if (seen < n) throw new Error(`the source has ${seen} slide(s), none numbered ${n} to give a note`);
-  return at;
-}
+const withSlide = (source, n, html) => changeSlide(source, n, () => html);
+const withNote = (source, n, text) => changeSlide(source, n,
+  (slide) => slide.replace(/<aside class="notes">[\s\S]*?<\/aside>/, `<aside class="notes">${text}</aside>`));
 
 // Three cards in a row, one of them carrying `odd`: a body that fills.
 const cards = (odd) => '<div class="body grid cols-3">'
@@ -177,16 +150,16 @@ function family(ruler) {
 
 function approvedClean(ruler) {
   const { failures, check } = reporter();
-  const composed = path.join(shared, 'gabarito-source');
+  const composed = path.join(shared, 'kit-examples-source');
   if (!fs.existsSync(path.join(composed, 'source.html'))) {
-    const r = spawnSync('node', [path.join(__dirname, 'compose-gabarito.cjs'), composed], { encoding: 'utf8' });
+    const r = spawnSync('node', [path.join(__dirname, 'compose-kit-examples.cjs'), composed], { encoding: 'utf8' });
     if (r.status !== 0) {
-      check(false, 'approved: the gabarito composes from the kit\'s examples', `make compose-gabarito.cjs green first: ${gist(`${r.stdout}${r.stderr}`)}`);
+      check(false, 'approved: the kit-examples deck composes from the kit\'s examples', `make compose-kit-examples.cjs green first: ${gist(`${r.stdout}${r.stderr}`)}`);
       return failures;
     }
   }
   const decks = [
-    { name: 'gabarito', source: path.join(composed, 'source.html'), expected: path.join(DECKS, 'gabarito', 'expected.json') },
+    { name: 'kit-examples', source: path.join(composed, 'source.html'), expected: path.join(DECKS, 'kit-examples', 'expected.json') },
     { name: 'context-economy', source: path.join(DECKS, 'context-economy', 'source.html'), expected: path.join(DECKS, 'context-economy', 'expected.json') },
   ];
   for (const deck of decks) {
@@ -218,26 +191,8 @@ function quietCase({ ruler, defect, plant, slide }) {
   return failures;
 }
 
-function hintCase({ ruler, defect, plant, expect }) {
-  const { failures, check } = reporter();
-  const real = fs.readFileSync(SMOKE, 'utf8');
-  console.log(`   planting: ${defect}`);
-  const planted = plant(real);
-  if (!check(planted !== real, 'planted: the source carries the defect', `make the plant in ${ruler}.proof.cjs change the source it returns`)) return failures;
-  const run = renderCheck(SKILL, fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${ruler}-proof-`)), planted);
-  const accused = entriesOf(run.result, 'hints').filter((e) => e.ruler === ruler);
-  const crossed = entriesOf(run.result, 'failures').filter((e) => e.ruler === ruler);
-  if (check(run.result && accused.length > 0 && !crossed.length && run.code === 0,
-    `accused: ${ruler} lists the plant under hints, and the check exits ${run.code} (expected 0)`,
-    !run.result ? `make check.cjs finish and write photos/check.json: ${gist(run.out)}`
-      : accused.length && !crossed.length ? 'make check.cjs exit 0 here: a hint never moves the exit code'
-        : `make rulers/${ruler}.cjs export output 'hint' and return an entry for the planted slide`)) {
-    const hit = accused.find((e) => e.slide === expect.slide && typeof e.place === 'string' && e.place && expect.measure.test(String(e.measure)));
-    check(Boolean(hit) && run.out.includes(ruler) && run.out.includes('→'),
-      `named: the entry says slide ${expect.slide}, a place, and a measure matching ${expect.measure}`,
-      `make rulers/${ruler}.cjs name the slide, the place and the measure of what it found (it said: ${said(accused)}), and export the repair the check prints`);
-  }
-  return failures;
+function hintCase(opts) {
+  return rulerCase({ ...opts, output: 'hints', clean: false });
 }
 
 function familyCase(ruler) {

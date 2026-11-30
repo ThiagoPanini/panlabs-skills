@@ -29,7 +29,7 @@ As três medições abaixo são o que esta árvore mostrava no dia em que a dout
 
 ## A tese: ninguém roda a união
 
-O cabeçalho de `skills/panlabs-aws-diagrams/tests/run.sh` guarda a lição do #23 com todas as letras:
+O cabeçalho da suíte da `panlabs-aws-diagrams` guardava a lição do #23 com todas as letras (a suíte saiu da árvore no #235, e o texto continua no histórico):
 
 > *"as duas suítes estão verdes, cada uma contra o seu próprio motor; ninguém rodou a união"*
 
@@ -68,8 +68,8 @@ O número no nome não é enfeite: é o que liga a branch ao ticket em qualquer 
 ```bash
 gh issue edit <n> --add-assignee @me
 gh issue comment <n> --body 'Território
-posse: skills/panlabs-aws-diagrams/session/, skills/panlabs-aws-diagrams/tests/check-technical-parity.cjs
-acréscimo: skills/panlabs-aws-diagrams/SKILL.md, skills/panlabs-aws-diagrams/tests/run.sh'
+posse: skills/panlabs-presentation-builder/charts.py, workbench/panlabs-presentation-builder/tests/check-charts.cjs
+acréscimo: skills/panlabs-presentation-builder/SKILL.md, workbench/panlabs-presentation-builder/tests/run.sh'
 ```
 
 | Grau | Significa |
@@ -92,7 +92,7 @@ Achou cruzamento? **Não negocie o diff — pegue outro ticket.** Os comandos ac
 
 Três arquivos aqui são registros lineares cuja **ordem é carga**:
 
-- `skills/*/tests/run.sh` — a lista de `passo`. O cabeçalho dele diz: *"a ordem das camadas é a ordem em que uma falha invalida as seguintes"*.
+- `workbench/*/tests/run.sh` — a lista de `passo`, na ordem em que foram registrados. Essa ordem não é a da dependência: o cabeçalho diz de que cada camada depende (`.claude/rules/workbench-tests.md`).
 - `skills/*/SKILL.md` — as tabelas de ponteiro.
 - `CLAUDE.md` — a seção de skills.
 
@@ -132,11 +132,13 @@ A #36 rodando primeiro deixou a medida do custo: quem entrou depois dela **teve 
 O requisito é que **toda implementação termine com o código na `main`** — não numa branch, não num PR aberto.
 
 1. **A união** — compare o seu diff com o que entrou na `origin/main` enquanto você trabalhava, pelos dois `git diff --name-only` de [A tese: ninguém roda a união](#a-tese-ninguém-roda-a-união). Cruzou? `git rebase origin/main`, e leia de novo.
-2. `skills/<skill>/tests/run.sh` — verde **contra o resultado do rebase**, não contra a sua branch.
+2. `workbench/<skill>/tests/run.sh` — verde **contra o resultado do rebase**, não contra a sua branch.
 3. `gh pr create --fill --draft` no primeiro push; o corpo se escreve no fim, por quem tem o ticket na mão. `gh pr create` não é idempotente — a guarda é `gh pr list --head "$BRANCH" --state open`.
 4. `gh pr ready` e `gh pr merge --squash`. Squash porque a `main` guarda **um commit por ticket**: é o que torna um revert uma operação e não uma arqueologia.
 5. `git push origin --delete <branch>`.
 6. **A sessão só acaba quando `git log origin/main --oneline` mostra o commit.** Abrir o PR não é acabar.
+
+**Esperar a esteira tem teto, e a sessão relata com nada seu em segundo plano.** `timeout 900 gh pr checks <n> --watch --fail-fast` espera a esteira e devolve a vez em até quinze minutos. A suíte, a espera e o monitor que a sessão pôs em segundo plano terminam antes do relato: espere o fim deles, ou pare-os. Na fila da #271, um `gh pr checks --watch` ficou quatro horas vivo depois do merge, e quem olhava a fila a leu como trabalho parado.
 
 **`--delete-branch` falha aqui.** A flag troca o checkout para a `main`, e a `main` está ocupada pelo worktree principal (`git worktree list` mostra `/home/paninit/workspaces/panlabs-skills [main]`). Ela falha *depois* de já ter mergeado, e a sessão sai achando que não mergeou.
 
@@ -227,3 +229,13 @@ Esta seção dizia *"sem ruleset de branch, sem CI, sem required check"*, e **me
 **O que o `push` mede e o que o `pull_request` mede não é a mesma árvore.** O primeiro lê o que você empurrou; o segundo lê o **resultado do merge**, que é o que de fato aterrissa. A duplicata numa branch com PR aberto é de propósito, e é o mais perto que este repositório chega de rodar a união sem prometer que a roda — o portão continua sem saber que branches existem, só que agora uma das duas vezes que ele roda é sobre a árvore mergeada.
 
 **A tranca recusa o push, não só o merge — e isso foi medido, não suposto.** Um commit reprovando empurrado direto para a `main` volta com `GH013 - 2 of 2 required status checks are expected` e **não aterrissa nada**: não há esteira vermelha para olhar nesse caso, porque não chega a existir commit. Um PR vermelho fica `BLOCKED`, e o `gh pr merge --squash` é recusado pela política da base. O ruleset não tem bypass actor nenhum — a API responde `current_user_can_bypass: never` —, que é *"sem isenção e sem baseline"* dito em configuração em vez de em prosa.
+
+## Uma spec inteira, por `/implement-spec`
+
+A skill `/implement-spec` pede uma branch de integração e um subagente que mergeia nela. Aqui **a `main` é a branch de integração**: cada ticket aterrissa pelo próprio PR, como diz [A aterrissagem](#a-aterrissagem), e quem mergeia é o próprio implementador. Foi assim que a fila da #271 virou um commit por ticket na `main` (#291 a #308), e é o que mantém o revert uma operação.
+
+- **O orquestrador cria o worktree de cada ticket da fronteira à mão**, com `git worktree add .claude/worktrees/issue-N -b issue-N-<slug> origin/main`, e passa o caminho ao implementador. Assim a base é a `origin/main` do momento, e não o HEAD do checkout principal.
+- **O implementador recebe ponteiros:** o número do ticket, o caminho do worktree e um briefing comum gravado fora do repositório, com o território, a forma do vermelho, os limites, a aterrissagem e o relato curto. Um arquivo de notas entre tickets, que os próprios implementadores alimentam, leva ao ticket seguinte o que um deles descobriu e cabe a outro.
+- **A fronteira anda pelo grafo de `Blocked by`.** O movimento de terra roda sozinho, e o resto corre em paralelo. O render não corre em paralelo: a suíte espera a vez na trava, e o tempo dela mede o caminho crítico.
+- **A revisão de código roda depois do último ticket**, sobre `<commit anterior à fila>..origin/main`, num worktree destacado e só de leitura. A correção é mais um PR.
+- **A spec fecha quando não espera mais sub-issue.** A #271 ficou aberta para receber os tickets da revisão profunda.

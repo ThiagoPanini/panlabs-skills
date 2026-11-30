@@ -140,6 +140,10 @@
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
+#
+# EVERY STEP AND EVERY LAYER PRINTS ITS WALL TIME, and the last line sums them (#309).
+# The suite runs under a lock no other suite on the machine can share, so its length is
+# what a queue of parallel tickets waits on: cut where the times point, not by guess.
 set -uo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -183,10 +187,14 @@ trap 'rm -rf "$OUTPUT_DIR"' EXIT
 
 failed=0
 declare -a REDS=()
+declare -a LAYER_TIMES=()
+LAYER_START=$SECONDS
 step() {
   local title="$1"; shift
+  local start=$SECONDS
   printf '\n── %s\n' "$title"
   if "$@"; then :; else failed=1; REDS+=("$title"); echo "   ✗ RED"; fi
+  printf '   ⏱ %ss\n' "$((SECONDS - start))"
 }
 unproven() {
   echo "   ✗ the skill's rulers/$1.cjs has no proof"
@@ -204,6 +212,9 @@ orphaned() {
   return 1
 }
 end_layer() {
+  LAYER_TIMES+=("layer $1 · $((SECONDS - LAYER_START))s")
+  printf '\n──── layer %s took %ss\n' "$1" "$((SECONDS - LAYER_START))"
+  LAYER_START=$SECONDS
   if [ "$failed" -ne 0 ]; then
     printf '\n════ layer %s is RED -- the layers after it measure nothing until it is green\n' "$1"
     printf '   ✗ %s\n' "${REDS[@]}"
@@ -304,3 +315,4 @@ step "SKILL.md · the eight steps, and every command it cites against decks/smok
 end_layer 9
 
 printf '\n════ green -- every layer measured, nothing red\n'
+printf '════ wall time %ss: %s\n' "$SECONDS" "$(IFS=,; echo "${LAYER_TIMES[*]}" | sed 's/,/, /g')"

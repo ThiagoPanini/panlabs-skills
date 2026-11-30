@@ -27,6 +27,8 @@ Leia a **seção**, não o arquivo. A tabela saiu do que as sessões de fato abr
 | Como falar com o tracker, e as operações de wayfinding | `docs/agents/issue-tracker.md` |
 | Por que uma decisão é o que é | `docs/adr/` |
 | O que um termo significa aqui | `CONTEXT.md` § Vocabulário |
+| Só uma seção de uma spec ou ticket | `scripts/issue-section.sh <n> "<título>"` |
+| Orquestrar uma spec inteira com `/implement-spec` | `docs/agents/workflow.md` § Uma spec inteira, por `/implement-spec` |
 
 **No código, o índice é o cabeçalho.** 168 dos 169 arquivos de código deste repositório — `.py`, `.cjs` e `.sh` sob `skills/`, `workbench/` e `scripts/` — abrem com um comentário que declara a responsabilidade do arquivo e o ticket que o moldou; o único que não abre é o bundle vendorizado do ELK. `head -30` neles localiza mais barato do que `grep`, e muito mais barato do que ler. Os `workbench/<skill>/tests/run.sh` guardam no cabeçalho a ordem das camadas e o que cada uma mede: leia o cabeçalho, rode o script, e não leia o corpo.
 

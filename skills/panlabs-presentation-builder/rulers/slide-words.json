@@ -1,0 +1,4 @@
+{
+  "about": "The words-per-slide ceiling, drawn once for both instruments that count them: count.py on the source, rulers/slide-words.cjs on the render. Over WORDS_MAX words a slide is a hint.",
+  "WORDS_MAX": 110
+}

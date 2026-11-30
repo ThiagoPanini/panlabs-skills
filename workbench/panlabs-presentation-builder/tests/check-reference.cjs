@@ -24,7 +24,7 @@
 // THE PHOTOGRAPHER IS THE ONE THAT TOOK THE CAPTURES. They were taken by Chromium's
 // headless shell with its own font defaults, whole-pixel glyph advances; the full browser's
 // new headless mode places glyphs at sub-pixel positions, and every line of text drifts
-// from the captures -- 1 to 6% of every slide, measured on the gabarito. So this ruler
+// from the captures -- 1 to 6% of every slide, measured on the kit-examples deck. So this ruler
 // photographs through the newest headless shell in Playwright's cache, whatever CHROME_BIN
 // or the PATH would pick, and exits 3 (not compared) on a machine without one.
 //

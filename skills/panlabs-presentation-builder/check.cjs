@@ -13,7 +13,10 @@
 //   2  usage: no deck at that path
 //   3  NOT REVIEWED: no Chrome or Chromium on this machine. It is not a failure -- the
 //      deck goes out declared as not reviewed, and the message says what was missing
-//   4  NOT REVIEWED: the check itself broke (Chrome died, a ruler threw)
+//   4  NO VERDICT: the check itself broke (Chrome died, a ruler threw). Not the same as 3:
+//      the deck is not handed over as not reviewed -- the session fixes what the message
+//      points at and checks again, or says that the check broke and what to do (the
+//      review of #271)
 //
 // THE CHECK NEVER EDITS THE DECK. It reads deck.html and writes only into <out-dir>:
 // NN.png per slide, NN-0.png beside it for a slide built by steps (its beat zero),
@@ -321,8 +324,13 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(`not reviewed: the check could not run -- ${error.message}`);
-    process.exit(error.code === 'NO_CHROME' ? 3 : 4);
+    if (error.code === 'NO_CHROME') {
+      console.error(`not reviewed: the check could not run -- ${error.message}`);
+      process.exit(3);
+    }
+    console.error(`no verdict: the check broke -- ${error.message}. Fix what this points at, if it is the deck, and run the check again; `
+      + 'do not hand the deck over as ready, nor as not reviewed, until it passes');
+    process.exit(4);
   });
 }
 

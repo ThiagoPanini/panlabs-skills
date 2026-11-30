@@ -8,7 +8,7 @@
 // One plant per claim the check makes: a limit that misses the long title, one that points
 // at the subtitle sitting exactly at 95, the note's words counted as the slide's, the two
 // spans of a stack read as one word, a quoted formula taken for a use, a contrast pattern
-// wide enough to point at the gabarito's slide 08, a hint that moves the exit code, a slide
+// wide enough to point at the kit-examples deck's slide 08, a hint that moves the exit code, a slide
 // entry out of check.json's shape, and a count that gives up when no browser is found.
 const fs = require('fs');
 const path = require('path');
@@ -17,11 +17,14 @@ const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
 const ruler = path.join(__dirname, 'check-count.cjs');
 const real = path.join(SKILL, 'count.py');
 
-// A plant whose line moved plants nothing; assertion 1 of the driver then says so.
+// A plant whose line moved plants nothing; assertion 1 of the driver then says so. The
+// copy takes rulers/slide-words.json with it: count.py reads its words line there.
 function rewrite(from, to) {
   return (dir) => {
     const planted = path.join(dir, 'count.py');
     fs.writeFileSync(planted, fs.readFileSync(real, 'utf8').split(from).join(to));
+    fs.mkdirSync(path.join(dir, 'rulers'), { recursive: true });
+    fs.copyFileSync(path.join(SKILL, 'rulers', 'slide-words.json'), path.join(dir, 'rulers', 'slide-words.json'));
     return planted;
   };
 }
@@ -48,16 +51,21 @@ const PLANTS = [
     fix: /make count\.py point slide-words at slide 5/,
   },
   {
+    defect: 'count.py draws a words line of its own, 120, where the render ruler draws 110',
+    plant: rewrite("WORDS_MAX = json.loads(", "WORDS_MAX = 120 or json.loads("),
+    fix: /make count\.py point slide-words at slide 5/,
+  },
+  {
     defect: 'a quoted formula is taken for a use of it',
     plant: rewrite("bare = QUOTED.sub(' ', text)", 'bare = text'),
-    // The gabarito's slide 10 quoted the formula in its body until #282 declared that chart;
+    // The kit-examples deck's slide 10 quoted the formula in its body until #282 declared that chart;
     // the label now lives in the chart's JSON, which the count never reads.
     fix: /make count\.py leave these alone: ready-contrast · slide 10 · body «Não é X, é Y»/,
   },
   {
-    defect: 'the contrast pattern takes any «… é X. … é Y», and points at the gabarito\'s slide 08',
+    defect: 'the contrast pattern takes any «… é X. … é Y», and points at the kit-examples deck\'s slide 08',
     plant: rewrite('READY_CONTRAST = [\n', "READY_CONTRAST = [\n    re.compile(r'\\bé\\s[^\\n!?;:]{1,80}?\\.\\s*\\w+\\s+é\\b', re.I),\n"),
-    fix: /make count\.py leave the gabarito's slide 08 alone/,
+    fix: /make count\.py leave the kit-examples deck's slide 08 alone/,
   },
   {
     defect: 'a hint moves the exit code, as if it were a failure',

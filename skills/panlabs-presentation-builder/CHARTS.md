@@ -8,7 +8,7 @@ Gráfico nunca é digitado. Na fonte do deck você declara **dado, forma e desta
 </script></figure>
 ```
 
-O SVG sai estático dentro do arquivo único, sem biblioteca de gráfico. Cada marca de dado carrega o valor e a linha de contexto em `data-tip` e `data-tip-context`, que é o que a tooltip do palco lê.
+O SVG sai estático dentro do arquivo único, sem biblioteca de gráfico. Cada marca de dado carrega as três linhas da tooltip do palco: o rótulo em `data-tip-label`, o valor em `data-tip` e a linha de contexto em `data-tip-context`, uma conta sobre o dado da própria declaração, nunca um fato novo. Qual conta, o campo `context` escolhe.
 
 Declaração que não dá para desenhar (forma que não existe, destaque que não casa com nenhum rótulo, campo obrigatório faltando) não para a montagem: sai um `warning:` que diz o que trocar, e o lugar do gráfico fica marcado no slide, no tamanho declarado. Campo que nenhuma forma lê, como `color` ou `x0`, também vira aviso: o gráfico sai desenhado e o campo é ignorado.
 
@@ -31,13 +31,14 @@ Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --
 - `suffix`: o sufixo que cola no número, sem espaço, antes da unidade: `125` com `"suffix": "k"` sai «125k», e com `"unit": "R$"` sai «R$ 125k». O valor do dado continua escrito sem o sufixo.
 - `decimals`: casas decimais. Sem ele valem as do valor escrito com mais casas (`17.0` conta uma).
 - `about`: o que o gráfico mede, em poucas palavras. Não é desenhado: entra no `aria-label`, junto com o dado.
+- `context`: a conta que a tooltip mostra sob o valor, sempre sobre o dado da declaração. `"total"` é a parte do total («40% do total»), `"mean"` a diferença para a média das marcas do mesmo grupo («37,5 mil acima da média»), `"change"` a diferença para o valor de antes («+5 sobre 2024»), `"reference"` a diferença para a primeira referência declarada («58 kB abaixo de um deck inteiro») e `"span"` a amplitude de uma faixa. Cada forma aceita algumas e tem a sua padrão, a primeira da lista: `bars` e `columns`, total (média quando há valor negativo), média ou referência; `share`, total (média quando a unidade é `%`) ou média; `waterfall`, total ou média, e o total da cascata diz de quantas parcelas é a soma; `diverging`, a parte da linha («5,3% de 19»); `line`, média, mudança ou referência; `spark`, média ou mudança; `slope`, mudança («+2,8 desde» a primeira coluna) ou média; `range`, a amplitude. Outro valor vira aviso, com as que a forma aceita.
 - Uma linha de `data` é `["rótulo", valor]` ou `{"label": "rótulo", "value": valor}`. A forma longa é a que aceita `note` e `text`.
 
 Número sai em português (1.234,5). Não escreva `→ ← ≠ ≤ ≥` num rótulo: as fontes embutidas não têm esses sinais.
 
 Uma grafia de unidade por deck: o gráfico escreve o número como a prosa do deck o escreve. Se o texto diz «125k», o gráfico declara `"suffix": "k"`; se diz «125 mil», declara `"unit": "mil"`. Nunca as duas no mesmo deck.
 
-Nenhum tamanho do desenhador tem piso abaixo de 12 px: caixa pequena desce até ele e para. Só o aperto de muitas categorias numa caixa estreita ainda encolhe um rótulo a 11, e texto abaixo de 12 px é acusado; a saída é uma caixa maior, ou menos categorias.
+Nenhum tamanho do desenhador desce abaixo de 12 px: caixa pequena desce até ele e para, e o aperto de muitas categorias numa caixa estreita também. O rótulo que não cabe a 12 é cortado com reticências ou suprimido, e a saída é uma caixa maior, ou menos categorias.
 
 Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três.
 
@@ -155,7 +156,7 @@ Para intervalos numa mesma escala: estimativas, mínimo e máximo, prazo.
 Para a forma de uma série ao lado de um número ou dentro de uma célula, sem eixo.
 
 - `values`: a série. `x` é opcional e só nomeia os pontos na tooltip.
-- `highlight`: `"last"` (padrão), `"first"`, `"max"`, `"min"` ou um rótulo de `x`. O ponto ganha o acento e o valor é escrito à direita.
+- `highlight`: `"last"` (padrão), `"first"`, `"max"`, `"min"` ou um rótulo de `x`. O ponto ganha o acento e o valor é escrito à direita. Os nomes são esses, em inglês; o nome em português (`"último"`, `"primeiro"`, `"máximo"`, `"mínimo"`) vira aviso que diz o novo, e o minigráfico não é desenhado até a troca.
 
 ```json
 {"form": "spark", "width": 190, "height": 40, "values": [12, 15, 11, 17, 14, 19, 16, 21, 18, 24]}

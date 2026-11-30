@@ -6,18 +6,21 @@
 //
 // The plants, one per behaviour the ticket names:
 //   keys        → no longer advances
-//   click       a click on the slide no longer advances
+//   click       a click on the slide no longer advances; one on its left quarter goes back
 //   notes       n no longer opens the presenter notes
 //   overview    the tiles are sized by the width alone, as before #277, and the last row
 //               falls off a 16:9 window
-//   help        ? and h no longer open the key list
+//   help        ? and h no longer open the key list; the list leaves PageUp out; it stays
+//               in Portuguese in a deck declared in English (--lang en), and the page
+//               keeps pt-BR there
 //   fullscreen  f no longer asks for full screen
 //   still       ?still no longer freezes the stage
 //   scale       fit() no longer scales: the slide stays 1280 x 720 in any window
 //   print       the print rules are gone: the deck prints as the one slide in front
 // and, for the mouse (#281), plants in kit/kit.css too:
 //   hover       the rule of each piece retired in turn -- card, node, row, chart mark,
-//               and the accent block, as the draft of the kit left it; the card's border
+//               and the accent block, as the draft of the kit left it, and the decision's
+//               diamond, as #281 left it; the card's border
 //               lit under the mouse; the rows beside the one under the mouse dimmed
 //   tooltip     the tooltip loses its line of context
 //   touch       the hover rules no longer ask for a pointer that hovers; the tooltip
@@ -27,7 +30,7 @@
 // and, for the steps (#283):
 //   beats       the counter carries no beat dots; ← leaves the slide instead of taking
 //               a beat back; a slide reached from the one after it arrives at beat zero
-//   entrances   acende waits hidden, like surge; foco no longer dims what was said
+//   entrances   light waits hidden, like surge; focus no longer dims what was said
 //   beatHover   the beat's transition takes the hover's away, as the draft of the kit
 //               left it
 //   beatReduced reduced motion no longer stops the beat
@@ -42,23 +45,23 @@ const KIT = 'kit/kit.css';
 
 const PLANTS = [
   { step: 'keys', file: JS, defect: '→ no longer advances',
-    from: "if (k === 'ArrowRight' || k === 'ArrowDown'", to: "if (k === 'ArrowDown'",
+    from: 'keys: { ArrowRight: next, ArrowDown: next', to: 'keys: { ArrowDown: next',
     fix: /make → advance in the keydown handler of kit\/stage\.js/ },
   { step: 'click', file: JS, defect: 'a click on the slide no longer advances',
-    from: 'if (e.clientX < innerWidth / 4) prev(); else next();', to: 'if (e.clientX < innerWidth / 4) prev();',
+    from: 'if (String(getSelection())) return;\n    next();', to: 'if (String(getSelection())) return;',
     fix: /make a click on the stage call next\(\)/ },
   { step: 'notes', file: JS, defect: 'n no longer opens the presenter notes',
-    from: "else if (k === 'n') toggle(notes);", to: '',
+    from: 'keys: { n: function () { toggle(notes); } }', to: 'keys: {}',
     fix: /make n toggle \.stage-notes/ },
   { step: 'overview', file: JS, defect: 'the overview sizes its tiles by the width alone and its last row falls off a 16:9 window',
     from: 'var w = Math.min((innerWidth - gap * (c + 1)) / c, (innerHeight - gap * (r + 1)) / r * 1280 / 720);',
     to: 'var w = (innerWidth - gap * (c + 1)) / c;',
     fix: /layoutOverview\(\) pick the columns so every tile fits the window/ },
   { step: 'help', file: JS, defect: '? and h no longer open the key list',
-    from: "else if (k === '?' || k === 'h') toggle(help);", to: '',
+    from: "keys: { '?': toggleHelp, h: toggleHelp }", to: 'keys: {}',
     fix: /make \? and h toggle \.stage-help/ },
   { step: 'fullscreen', file: JS, defect: 'f no longer asks for full screen',
-    from: "else if (k === 'f')", to: "else if (k === 'planted-off')",
+    from: 'keys: { f: fullScreen }', to: "keys: { 'planted-off': fullScreen }",
     fix: /make f call document\.documentElement\.requestFullscreen\(\)/ },
   { step: 'still', file: JS, defect: '?still no longer freezes the stage',
     from: "if (/[?&]still\\b/.test(location.search)) stage.classList.add('is-still');", to: '',
@@ -120,19 +123,37 @@ const PLANTS = [
   { step: 'beats', file: JS, defect: 'a slide reached from the one after it arrives at beat zero',
     from: 'else if (here > 0) show(here - 1, steps[here - 1]);', to: 'else if (here > 0) show(here - 1, 0);',
     fix: /make prev\(\) in kit\/stage\.js show the slide before at its last beat/ },
-  { step: 'entrances', file: CSS, defect: 'acende waits hidden, like surge',
-    from: '[data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }', to: '',
-    fix: /give kit\/stage\.css \[data-step\]\[data-step-in="acende"\]:not\(\.is-on\) \{ opacity: 0\.22; filter: grayscale\(1\)/ },
-  { step: 'entrances', file: CSS, defect: 'foco no longer dims what was said',
-    from: '.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="foco"].is-on.is-said { opacity: 0.38; }', to: '',
-    fix: /give kit\/stage\.css a rule that dims to 38% a \[data-step-in="foco"\] block whose beat has passed/ },
+  { step: 'entrances', file: CSS, defect: 'light waits hidden, like surge',
+    from: '[data-step][data-step-in="light"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }', to: '',
+    fix: /give kit\/stage\.css \[data-step\]\[data-step-in="light"\]:not\(\.is-on\) \{ opacity: 0\.22; filter: grayscale\(1\)/ },
+  { step: 'entrances', file: CSS, defect: 'focus no longer dims what was said',
+    from: '.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="focus"].is-on.is-said { opacity: 0.38; }', to: '',
+    fix: /give kit\/stage\.css a rule that dims to 38% a \[data-step-in="focus"\] block whose beat has passed/ },
   { step: 'beatHover', file: CSS, defect: 'the beat\'s transition takes the hover\'s away, as the draft of the kit left it',
     from: ',\n    background 160ms var(--ease), fill 160ms var(--ease), stroke 160ms var(--ease);', to: ';',
     fix: /list the hover's transition, background 160ms var\(--ease\), in the \[data-step\] rule of kit\/stage\.css/ },
   { step: 'beatReduced', file: CSS, defect: 'reduced motion no longer stops the beat',
     from: '[data-step], .stage-beats > i { transition: none; }', to: '',
     fix: /an @media \(prefers-reduced-motion: reduce\) that sets transition: none on \[data-step\] and on the beat dots/ },
+  { step: 'click', file: JS, defect: 'a click on the left quarter goes back, as the deck of proof had it',
+    from: 'if (String(getSelection())) return;\n    next();', to: 'if (String(getSelection())) return;\n    if (e.clientX < innerWidth / 4) prev(); else next();',
+    fix: /make a click anywhere on the slide call next\(\)/ },
+  { step: 'help', file: JS, defect: 'the key list leaves PageUp out, as the assembler\'s list did',
+    from: "pt: ['← ↑ Backspace PgUp', 'volta']", to: "pt: ['← ↑ Backspace', 'volta']",
+    fix: /missing: pgup[\s\S]*write the key list from the KEYS table of kit\/stage\.js/ },
+  { step: 'help', file: JS, defect: 'the key list stays in Portuguese in a deck declared in English',
+    args: ['--lang', 'en'], from: "? 'pt' : 'en';", to: "? 'pt' : 'pt';",
+    fix: /\(en\)[\s\S]*in another language[\s\S]*write the key list from the KEYS table of kit\/stage\.js, in the stage's lang/ },
+  { step: 'help', file: 'assemble.py', defect: 'the page is pt-BR whatever language the deck declares',
+    args: ['--lang', 'en'], from: "'<html lang=\"%s\">' % html.escape(lang, quote=True)", to: "'<html lang=\"pt-BR\">'",
+    fix: /make assemble\.py write the lang the source's <title> declares/ },
+  { step: 'hover', file: KIT, defect: 'the decision\'s diamond no longer reacts to the mouse, as #281 left it',
+    from: '.stage:not(.is-idle) .node.decision:not(.is-accent):hover { background: rgba(255,255,255,0.14); }', to: '',
+    fix: /the rule \.node\.decision:not\(\.is-accent\):hover \{ background: rgba\(255,255,255,0\.14\); \}/ },
 ];
+
+// The skill tree a planted file sits in: kit/ files are one folder down, the rest at its root.
+const skillOf = (target) => path.resolve(path.dirname(target), path.basename(path.dirname(target)) === 'kit' ? '..' : '.');
 
 const failures = [];
 PLANTS.forEach((plant, i) => {
@@ -143,7 +164,7 @@ PLANTS.forEach((plant, i) => {
     defect: plant.defect,
     fix: plant.fix,
     // The target is the planted file; the skill tree it sits in is the one driven.
-    args: (target) => [SMOKE, '--skill', path.resolve(path.dirname(target), '..'), ...(target.startsWith(SKILL) ? [] : ['--only', plant.step])],
+    args: (target) => [SMOKE, '--skill', skillOf(target), ...(target.startsWith(SKILL) ? [] : ['--only', plant.step, ...(plant.args || [])])],
     green: i === PLANTS.length - 1,
     plant: (dir) => {
       const copy = path.join(dir, 'skill');

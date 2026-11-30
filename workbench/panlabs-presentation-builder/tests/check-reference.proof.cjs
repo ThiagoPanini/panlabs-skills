@@ -5,8 +5,14 @@
 //     the comparison goes red naming slide 2 alone, the share of its area and the box
 //   2 a ceiling registered for a slide that measures zero: red, saying to drop the entry
 //   3 a ceiling registered without its reason: red, saying to write the reason
-// and the real deck stays green against its approved captures.
+// and the real deck stays green against its approved captures. Then, without a plant, a
+// machine without the headless shell (HOME pointed at an empty folder, so Playwright's
+// cache is not there): the comparison does not run and says so out loud -- exit 3, NOT
+// COMPARED, the command that installs the shell -- and run.sh turns that exit red (the
+// review of #271: a layer that cannot run never passes in silence).
+const { spawnSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { proofCase, conclude } = require('./proof_driver.cjs');
 
@@ -62,4 +68,13 @@ const failures = [
     fix: /ceilings\.json gives slide 2 a ceiling with no reason\n\s+→ write in "why" what makes slide 2 differ/,
   }),
 ];
+
+console.log('   planting: a machine without the headless shell the captures were taken with');
+const home = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), 'check-reference-home-'));
+const bare = spawnSync('node', [RULER, SOURCE], { encoding: 'utf8', env: { ...process.env, HOME: home } });
+const said = `${bare.stdout || ''}${bare.stderr || ''}`;
+const loud = bare.status === 3 && /NOT COMPARED/.test(said) && /npx playwright install chromium-headless-shell/.test(said);
+console.log(loud ? '   ✓ no shell: exit 3, NOT COMPARED, naming the command that installs it'
+  : `   ✗ no shell: exit ${bare.status}, ${said.trim().split('\n').pop()}\n     → make check-reference exit 3 and print NOT COMPARED with \`npx playwright install chromium-headless-shell\` when ~/.cache/ms-playwright has no headless shell`);
+if (!loud) failures.push('no shell');
 conclude('check-reference', failures);

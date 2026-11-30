@@ -4,13 +4,15 @@
     python3 assemble.py <deck>/source.html               writes <deck>/deck.html
     python3 assemble.py <deck>/source.html --fragment    writes <deck>/deck.fragment.html
 
-The source is an HTML fragment: a <title> with the deck's name and one
-<section class="slide"> per slide, in order. The assembler writes the header strip and the
+The source is an HTML fragment: a <title> with the deck's name -- and, in its lang, the
+deck's language, pt-BR when it names none -- and one <section class="slide"> per slide, in
+order. The assembler writes the header strip and the
 page counter, inlines every icon cited by name, draws every declared chart with charts.py
 (#278), moves each presenter note to the notes panel, and joins the embedded fonts, the
 kit's CSS and the stage runtime into a single file saved beside the source. --fragment
 writes the same deck without doctype, html, head or body, for a host page that supplies
-its own shell.
+its own shell. The deck's language goes on <html> and on the stage, where the stage
+runtime reads it to write the key list (the review of #271).
 
 It validates no vocabulary and refuses no markup. What it cannot do -- an icon name the
 skill does not carry, a chart declaration the drawer cannot draw -- it prints as a warning
@@ -58,16 +60,13 @@ FLOW_ARROW = (
     'stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M1 6H34"></path>'
     '<path d="M33 2.5L39 6L33 9.5Z" style="fill:currentColor;stroke:none"></path></svg>'
 )
-# The key list is deck text, so it is written in the deck's language.
-HELP = '\n'.join([
-    '→ ↓ espaço   avança',
-    '← ↑ ⌫        volta',
-    'início fim   primeiro e último',
-    'o            visão geral',
-    'n            notas de quem apresenta',
-    'f            tela cheia',
-    '?            esta lista',
-])
+# The language a deck is written in when its <title> names none.
+LANG = 'pt-BR'
+# The entrances a block built by steps takes in data-step-in (#283), and the Portuguese
+# names they once had (the review of #271): an old or unknown one is warned, and the block
+# rises, the default entrance.
+ENTRANCES = ('light', 'focus')
+RENAMED_ENTRANCES = {'acende': 'light', 'foco': 'focus'}
 # What the assembler could not do stays on the slide as a dashed, labelled box in the
 # mono face -- seen in the photo and on the projector, never silently dropped.
 WARNING_CSS = (
@@ -108,7 +107,29 @@ def inline_icon(tag, number):
         html.escape(size, quote=True), html.escape(size, quote=True), body)
 
 
-def draw_chart(extra, raw, number):
+def with_class(opening, name):
+    """The opening tag with one more class."""
+    return re.sub(r'\bclass="([^"]*)"', lambda m: 'class="%s %s"' % (m.group(1), name), opening, count=1)
+
+
+def draw_figure(match, number):
+    """Every <figure> whose class names chart, whatever else it carries: drawn from its
+    JSON declaration, kept as it stands when it already holds an <svg>, and marked and
+    warned when it holds neither -- a chart never leaves the slide silently."""
+    opening, body = match.group(1), match.group(2)
+    if not re.search(r'\bclass="(?:[^"]*\s)?chart(?:\s[^"]*)?"', opening):
+        return match.group(0)
+    declared = re.fullmatch(r'\s*<script type="application/json">(.*?)</script>\s*', body, re.S)
+    if declared:
+        return draw_chart(opening, declared.group(1), number)
+    if '<svg' in body:
+        return match.group(0)
+    warnings.append('slide %d: chart not drawn: the figure holds no <script type="application/json"> '
+                    'declaration -- put the chart\'s JSON inside it, and nothing else' % number)
+    return '%s%s</figure>' % (with_class(opening, 'assembly-warning'), 'gráfico sem declaração')
+
+
+def draw_chart(opening, raw, number):
     """A declared chart is drawn by charts.py into its own figure. One that cannot be drawn
     stays marked at the size it declared, and the warning says what to change."""
     try:
@@ -127,15 +148,14 @@ def draw_chart(extra, raw, number):
             if ignored:
                 warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
                                 'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
-            return '<figure class="chart"%s>%s</figure>' % (extra, svg)
+            return '%s%s</figure>' % (opening, svg)
     spec = spec if isinstance(spec, dict) else {}
     warnings.append('slide %d: chart not drawn (form: %s): %s' % (number, spec.get('form'), reason))
     size = ''
     if isinstance(spec.get('width'), (int, float, Decimal)) and isinstance(spec.get('height'), (int, float, Decimal)):
         size = ' style="width:%dpx;height:%dpx"' % (spec['width'], spec['height'])
     form = spec.get('form') if isinstance(spec.get('form'), str) else 'sem forma'
-    return '<figure class="chart assembly-warning"%s%s>gráfico não desenhado · %s</figure>' % (
-        extra, size, html.escape(form))
+    return '%s>gráfico não desenhado · %s</figure>' % (with_class(opening, 'assembly-warning')[:-1] + size, html.escape(form))
 
 
 def font_faces():
@@ -165,16 +185,23 @@ def build_slide(section, number, total, notes):
         left = attr(opening, 'data-head') or ''
         right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
         inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
-    inner = re.sub(r'<figure class="chart"([^>]*)>\s*<script type="application/json">(.*?)</script>\s*</figure>',
-                   lambda m: draw_chart(m.group(1), m.group(2), number), inner, flags=re.S)
+    inner = re.sub(r'(<figure\b[^>]*>)(.*?)</figure>', lambda m: draw_figure(m, number), inner, flags=re.S)
+    for entrance in re.findall(r'\bdata-step-in="([^"]*)"', inner):
+        if entrance in RENAMED_ENTRANCES:
+            warnings.append('slide %d: data-step-in="%s" is now "%s" -- the block rises until it is renamed'
+                            % (number, entrance, RENAMED_ENTRANCES[entrance]))
+        elif entrance not in ENTRANCES:
+            warnings.append('slide %d: unknown step entrance data-step-in="%s" -- write "light" or "focus", or drop '
+                            'the attribute for the default, which rises' % (number, entrance))
     inner = re.sub(r'<i\b[^>]*\bdata-icon="[^"]*"[^>]*>\s*</i>', lambda m: inline_icon(m.group(0), number), inner)
-    inner = re.sub(r'<i class="to">\s*</i>', '<i class="to">%s</i>' % FLOW_ARROW, inner)
+    inner = re.sub(r'<i class="arrow">\s*</i>', '<i class="arrow">%s</i>' % FLOW_ARROW, inner)
     return '%s%s</section>' % (opening, inner)
 
 
 def assemble(source, fragment=False):
-    title = re.search(r'<title>(.*?)</title>', source, re.S)
-    title = title.group(1).strip() if title else 'Deck'
+    title = re.search(r'<title\b([^>]*)>(.*?)</title>', source, re.S)
+    lang = (attr(title.group(1), 'lang') if title else None) or LANG
+    title = title.group(2).strip() if title else 'Deck'
     sections = re.findall(r'<section\b[^>]*>.*?</section>', source, re.S)
     if not sections:
         raise SystemExit('no <section class="slide"> in the source: write one section per slide')
@@ -188,9 +215,9 @@ def assemble(source, fragment=False):
     uses_gap = any(re.search(r'class="[^"]*\bmissing\b', s) for s in slides)
     body = [
         ARROW_MARKER + (GAP_HATCH if uses_gap else ''),
-        '<main class="stage">', '\n'.join(slides), '</main>',
+        '<main class="stage" lang="%s">' % html.escape(lang, quote=True), '\n'.join(slides), '</main>',
         '<aside class="stage-notes" hidden>', '\n'.join(notes), '</aside>',
-        '<pre class="stage-help" hidden>%s</pre>' % HELP,
+        '<pre class="stage-help" hidden></pre>',
         '<div class="stage-tip" hidden></div>',
         '<script>', stage_js, '</script>',
     ]
@@ -201,7 +228,7 @@ def assemble(source, fragment=False):
                          + body + ['']), len(sections)
     return '\n'.join([
         '<!doctype html>',
-        '<html lang="pt-BR">',
+        '<html lang="%s">' % html.escape(lang, quote=True),
         '<head>',
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',

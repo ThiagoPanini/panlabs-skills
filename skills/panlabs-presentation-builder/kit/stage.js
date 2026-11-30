@@ -4,7 +4,9 @@
 // (compiler/stage.html) -- same keys, same rule that a slide behind is shown whole.
 // Every command here is driven by script in the maintainer's suite since #277, which also
 // made the overview fit the window in both directions. #283 gave a slide built by steps
-// its beat dots, the mark the foco entrance dims by, and deck.beat() for the render check.
+// its beat dots, the mark the focus entrance dims by, and deck.beat() for the render check.
+// Since the review of #271 one table holds the keys and the key list painted from them, in
+// the deck's language, and a click only advances.
 (function () {
   var stage = document.querySelector('.stage');
   var slides = [].slice.call(stage.querySelectorAll(':scope > .slide'));
@@ -45,7 +47,7 @@
   }
 
   // A slide behind is whole, the one in front shows up to its beat, one ahead waits at beat
-  // zero. On the slide in front a block whose beat has passed is marked .is-said: the foco
+  // zero. On the slide in front a block whose beat has passed is marked .is-said: the focus
   // entrance dims it.
   function paintSteps() {
     slides.forEach(function (slide, i) {
@@ -126,6 +128,36 @@
 
   function toggle(panel) { panel.hidden = !panel.hidden; }
 
+  function toggleHelp() { toggle(help); }
+  function fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+
+  // The keys, and the key list painted from them: one table, so the list can neither name
+  // a key the stage ignores nor leave out one it answers. The list is deck text, written in
+  // the deck's language -- the lang the assembler puts on the stage: Portuguese for pt,
+  // English for any other. The click has no key; it is in the list because it moves the deck.
+  // Backspace is spelled out: the embedded Paper Mono has the sideways arrows, not ⌫.
+  var KEYS = [
+    { keys: { ArrowRight: next, ArrowDown: next, ' ': next, PageDown: next },
+      pt: ['→ ↓ espaço PgDn', 'avança'], en: ['→ ↓ space PgDn', 'next'] },
+    { keys: { ArrowLeft: prev, ArrowUp: prev, Backspace: prev, PageUp: prev },
+      pt: ['← ↑ Backspace PgUp', 'volta'], en: ['← ↑ Backspace PgUp', 'back'] },
+    { keys: {}, pt: ['clique', 'avança'], en: ['click', 'next'] },
+    { keys: { Home: function () { show(0, 0); }, End: function () { show(slides.length - 1, 0); } },
+      pt: ['início fim', 'primeiro e último'], en: ['Home End', 'first and last'] },
+    { keys: { o: function () { setOverview(true); } }, pt: ['o', 'visão geral'], en: ['o', 'overview'] },
+    { keys: { n: function () { toggle(notes); } }, pt: ['n', 'notas de quem apresenta'], en: ['n', 'speaker notes'] },
+    { keys: { f: fullScreen }, pt: ['f', 'tela cheia'], en: ['f', 'full screen'] },
+    { keys: { '?': toggleHelp, h: toggleHelp }, pt: ['? h', 'esta lista'], en: ['? h', 'this list'] },
+    { keys: { Escape: function () { notes.hidden = true; help.hidden = true; } },
+      pt: ['esc', 'fecha notas e lista'], en: ['Esc', 'closes notes and list'] },
+  ];
+  var language = /^pt\b/i.test(stage.getAttribute('lang') || document.documentElement.lang || 'pt') ? 'pt' : 'en';
+  var column = Math.max.apply(null, KEYS.map(function (entry) { return entry[language][0].length; })) + 3;
+  help.textContent = KEYS.map(function (entry) {
+    var line = entry[language];
+    return line[0] + new Array(column - line[0].length + 1).join(' ') + line[1];
+  }).join('\n');
+
   document.addEventListener('keydown', function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -141,20 +173,12 @@
       layoutOverview();
       return e.preventDefault();
     }
-    if (k === 'ArrowRight' || k === 'ArrowDown' || k === ' ' || k === 'PageDown') next();
-    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'Backspace' || k === 'PageUp') prev();
-    else if (k === 'Home') show(0, 0);
-    else if (k === 'End') show(slides.length - 1, 0);
-    else if (k === 'o') setOverview(true);
-    else if (k === 'n') toggle(notes);
-    else if (k === '?' || k === 'h') toggle(help);
-    else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
-    else if (k === 'Escape') { notes.hidden = true; help.hidden = true; }
-    else return;
-    e.preventDefault();
+    for (var i = 0; i < KEYS.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(KEYS[i].keys, k)) { KEYS[i].keys[k](); return e.preventDefault(); }
+    }
   });
 
-  // A click moves the deck like a clicker does: the left quarter goes back, the rest goes on.
+  // A click moves the deck on, as a clicker's button does, wherever it lands on the slide.
   // It also gives the page keyboard focus when it is shown inside a frame.
   stage.addEventListener('click', function (e) {
     if (overview) {
@@ -163,7 +187,7 @@
       return;
     }
     if (String(getSelection())) return;
-    if (e.clientX < innerWidth / 4) prev(); else next();
+    next();
   });
 
   // The tooltip follows the mouse over a chart mark (#281): the label, the value and one

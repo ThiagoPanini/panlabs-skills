@@ -27,7 +27,7 @@ function repertoire() {
 
 module.exports = {
   output: 'failure',
-  repair: 'rewrite each character the embedded faces lack with one they have, or draw it (an arrow is .to or .wires, a mark is an icon) -- the faces are subsets, and an emoji is never one',
+  repair: 'rewrite each character the embedded faces lack with one they have, or draw it (an arrow is .arrow or .wires, a mark is an icon) -- the faces are subsets, and an emoji is never one',
 
   // In the page: every character this slide paints, each with the first place it is in.
   inSlide: function (slide) {

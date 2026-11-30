@@ -16,9 +16,11 @@
 //     limits and the formula in each of the four places are pointed at, each at its slide
 //     with its excerpt, and nothing else is -- not the slides sitting exactly at 44, 95
 //     and 110, not the words of a note or of a chart declaration, not a quoted formula, not
-//     a plain negation, not two cards read as one sentence, not the gabarito's slide 08
+//     a plain negation, not two cards read as one sentence, not the kit-examples deck's slide 08
 //     contrast. The slide one word over reaches 111 only if the two spans of a stack count
-//     as two words, as the browser paints them;
+//     as two words, as the browser paints them. The words line is the render ruler's
+//     WORDS_MAX (rulers/slide-words.json, drawn once for both): the two slides sit at it
+//     and one over it, so a count.py that draws a line of its own goes red here;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
 //     verdict, rulers, document and slides, every entry naming ruler, slide, place and
 //     measure, and failures always empty;
@@ -26,8 +28,8 @@
 //     CHROME_BIN unset) the count still runs and finds the same hints -- and the render
 //     check, run under that same environment, must say it found no browser (exit 3), or
 //     the browser was not hidden and the case proves nothing;
-//   - the two decks the owner approved count clean: the gabarito, joined from the skill's
-//     kit/examples by compose-gabarito.cjs, and decks/context-economy. An approved slide
+//   - the two decks the owner approved count clean: the kit-examples deck, joined from the skill's
+//     kit/examples by compose-kit-examples.cjs, and decks/context-economy. An approved slide
 //     pointed at means the limit or the pattern is wrong, not the slide.
 // For each approved deck it prints the longest title, subtitle and slide, with the slide
 // that holds it: the margin the limits keep over what was approved.
@@ -43,6 +45,8 @@ const WORKBENCH = path.resolve(__dirname, '..');
 const COUNTER = path.resolve(process.argv[2] || path.join(SKILL, 'count.py'));
 const RENDER_CHECK = path.join(SKILL, 'check.cjs');
 const RULERS = ['title-length', 'subtitle-length', 'slide-words', 'ready-contrast'];
+// The line the render check's slide-words draws: count.py must draw the same one.
+const { WORDS_MAX } = require(path.join(SKILL, 'rulers', 'slide-words.cjs'));
 
 const words = (n) => Array.from({ length: n }, (_, i) => ['a', 'sessão', 'lê', 'o', 'arquivo'][i % 5]).join(' ');
 
@@ -65,14 +69,14 @@ const PLANTED = `<title>A contagem plantada</title>
 <aside class="notes">O subtítulo passa de 95.</aside>
 </section>
 <section class="slide" data-head="04 · Cento e dez">
-<div class="body"><p>${words(110)}</p></div>
+<div class="body"><p>${words(WORDS_MAX)}</p></div>
 <figure class="chart"><script type="application/json">
 {"form": "bars", "about": "Palavras da declaração do gráfico, que o montador desenha e esta contagem não lê", "data": [["Uma barra com rótulo comprido", 1], ["Outra barra com rótulo comprido", 2]]}
 </script></figure>
 <aside class="notes">${words(25)}</aside>
 </section>
 <section class="slide" data-head="05 · Cento e onze">
-<div class="body"><p>${words(107)}</p><div class="stack gap-8"><span class="t-26">Cento e dez</span><span class="p-20 mute">palavras.</span></div></div>
+<div class="body"><p>${words(WORDS_MAX - 3)}</p><div class="stack gap-8"><span class="t-26">Cento e dez</span><span class="p-20 mute">palavras.</span></div></div>
 <aside class="notes">Uma palavra acima do limite: duas peças de uma pilha são duas linhas, e «dez» e «palavras» duas palavras.</aside>
 </section>
 <section class="slide" data-head="06 · No título">
@@ -105,7 +109,7 @@ const PLANTED = `<title>A contagem plantada</title>
 const EXPECTED = [
   { slide: 2, ruler: 'title-length', place: 'A primeira linha chega com 125k tokens na janela.', measure: /\b49 characters\b/ },
   { slide: 3, ruler: 'subtitle-length', place: 'Antes de editar, a sessão explora na própria janela: lê arquivos, roda comandos e decide o que ler a seguir.', measure: /\b108 characters\b/ },
-  { slide: 5, ruler: 'slide-words', place: 'the slide', measure: /\b111 words\b/ },
+  { slide: 5, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 6, ruler: 'ready-contrast', place: 'não é o problema. É a fila.', where: 'title' },
   { slide: 7, ruler: 'ready-contrast', place: 'É mais do que um relatório, é um mapa da sessão.', where: 'subtitle' },
   { slide: 8, ruler: 'ready-contrast', place: 'Não só mede o gasto, mas também a janela.', where: 'body' },
@@ -225,11 +229,11 @@ if (verdict(control.status === 3, `hidden: the render check, in the same environ
 }
 
 console.log('── the approved decks');
-const gabarito = path.join(scratch, 'gabarito');
-const composed = spawnSync(process.execPath, [path.join(__dirname, 'compose-gabarito.cjs'), gabarito], { encoding: 'utf8' });
+const kitExamples = path.join(scratch, 'kit-examples');
+const composed = spawnSync(process.execPath, [path.join(__dirname, 'compose-kit-examples.cjs'), kitExamples], { encoding: 'utf8' });
 const approved = [['decks/context-economy', path.join(WORKBENCH, 'decks', 'context-economy', 'source.html')]];
-if (verdict(composed.status === 0, 'the gabarito joined from kit/examples', `fix compose-gabarito.cjs first: ${(composed.stdout || '').trim().split('\n').slice(-2).join(' | ')}`)) {
-  approved.unshift(['decks/gabarito', path.join(gabarito, 'source.html')]);
+if (verdict(composed.status === 0, 'the kit-examples deck joined from kit/examples', `fix compose-kit-examples.cjs first: ${(composed.stdout || '').trim().split('\n').slice(-2).join(' | ')}`)) {
+  approved.unshift(['decks/kit-examples', path.join(kitExamples, 'source.html')]);
 }
 for (const [name, file] of approved) {
   const run = count(file);
@@ -238,10 +242,10 @@ for (const [name, file] of approved) {
   const found = entries(run.result, 'hints');
   verdict(!found.length, `${name}: ${run.result.count} approved slides, no hint`,
     `make count.py count ${name} clean -- an approved slide pointed at means the limit or the pattern is wrong: raise the limit to the approved value and say which slide set it, or narrow the pattern to the formula. It gave: ${found.map(show).join(' | ')}`);
-  if (name === 'decks/gabarito') {
+  if (name === 'decks/kit-examples') {
     const eight = run.result.slides[7];
-    verdict(eight && !eight.hints.length, 'decks/gabarito: slide 08, «O slide é a parte fácil. Difícil é ter uma história que ele prove.», not pointed at',
-      'make count.py leave the gabarito\'s slide 08 alone: its contrast says something of the subject, and the formula is «não é X, é Y»');
+    verdict(eight && !eight.hints.length, 'decks/kit-examples: slide 08, «O slide é a parte fácil. Difícil é ter uma história que ele prove.», not pointed at',
+      'make count.py leave the kit-examples deck\'s slide 08 alone: its contrast says something of the subject, and the formula is «não é X, é Y»');
   }
   const longest = (key) => run.result.slides.reduce((best, s) => ((s.counted && s.counted[key]) > (best.counted ? best.counted[key] || 0 : 0) ? s : best), {});
   const margin = ['title', 'subtitle', 'words'].map((key) => {

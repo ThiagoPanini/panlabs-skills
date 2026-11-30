@@ -18,7 +18,7 @@ WHAT IT COUNTS, every finding a HINT -- a pointer for the self-review, never a f
   ready-contrast   the formula of NARRATIVE.md section 9 -- «Não é X, é Y», «Não é sobre X, é
                    sobre Y», «É mais do que um X, é um Y», «Não só X, mas também Y» -- in the
                    title, the subtitle, the body or the note. A contrast that says something
-                   of the subject is not the formula (the gabarito's slide 08: «O slide é a
+                   of the subject is not the formula (the kit-examples deck's slide 08: «O slide é a
                    parte fácil. Difícil é ter uma história que ele prove.»), and a quoted
                    formula is a mention, not a use.
 A word is what the render check's word count takes from the painted slide: a run that
@@ -43,7 +43,8 @@ from pathlib import Path
 
 TITLE_MAX = 44
 SUBTITLE_MAX = 95
-WORDS_MAX = 110
+# The words-per-slide ceiling is the render ruler's, drawn once in rulers/slide-words.json.
+WORDS_MAX = json.loads((Path(__file__).resolve().parent / 'rulers' / 'slide-words.json').read_text(encoding='utf-8'))['WORDS_MAX']
 
 RULERS = [
     {'name': 'title-length', 'output': 'hint',

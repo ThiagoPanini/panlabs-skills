@@ -20,9 +20,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 
 /* Build by steps (#267, #283). A block with data-step="N" enters at the Nth advance, by one
    of three entrances: surge, the default -- it waits hidden 10 px below its place and rises
-   into it; data-step-in="acende" -- it waits on the slide as a colourless ghost at 22% and
-   lights up; data-step-in="foco" -- it rises like surge and dims to 38% once a later beat
-   is on screen. A beat takes 360 ms on the kit's curve.
+   into it; data-step-in="light" -- it waits on the slide as a colourless ghost at 22% and
+   lights up; data-step-in="focus" -- it rises like surge and dims to 38% once a later beat
+   is on screen. The skill's prose calls the three Surge, Acende and Foco. A beat takes 360 ms on the kit's curve.
    The beat's transition lists the hover's own beside it (kit.css: background, fill and
    stroke at 160 ms): a block holds one `transition`, and the later rule would otherwise
    take the hover's away from a card or node built by steps. The frozen stage, the overview
@@ -32,8 +32,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
     background 160ms var(--ease), fill 160ms var(--ease), stroke 160ms var(--ease);
 }
 [data-step]:not(.is-on) { opacity: 0; transform: translateY(10px); }
-[data-step][data-step-in="acende"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }
-.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="foco"].is-on.is-said { opacity: 0.38; }
+[data-step][data-step-in="light"]:not(.is-on) { opacity: 0.22; filter: grayscale(1); transform: none; }
+.stage:not(.is-still):not(.is-overview) [data-step][data-step-in="focus"].is-on.is-said { opacity: 0.38; }
 .stage.is-still [data-step] { transition: none; }
 .stage.is-overview [data-step] { opacity: 1; transform: none; filter: none; transition: none; }
 

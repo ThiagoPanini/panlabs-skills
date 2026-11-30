@@ -114,6 +114,15 @@
 #                        session reads before it writes a slide. It opens no browser and
 #                        stands on nothing above it.
 #
+#   9  THE JOURNEY       check-journey proves it measures (a SKILL.md that lost step 4 of
+#                        the journey, and one that cites the assembler under a wrong name,
+#                        must each go red naming the repair), then SKILL.md carries the
+#                        eight steps of the journey as numbered sections, in order, and
+#                        every command it cites runs as written, from the skill folder,
+#                        against a scratch copy of decks/smoke (#289): SKILL.md is all the
+#                        session that builds a deck reads first. It runs check.cjs, so it
+#                        stands on the render check of layers 1 and 2.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -263,5 +272,11 @@ echo "════ layer 8 · the catalog ════"
 step "check-catalog proves it measures" node "$HERE/check-catalog.proof.cjs"
 step "kit/KIT.md · every class and attribute of the kit's CSS" node "$HERE/check-catalog.cjs" "$SKILL/kit/KIT.md"
 end_layer 8
+
+echo
+echo "════ layer 9 · the journey ════"
+step "check-journey proves it measures" node "$HERE/check-journey.proof.cjs"
+step "SKILL.md · the eight steps, and every command it cites against decks/smoke" node "$HERE/check-journey.cjs" "$SKILL/SKILL.md"
+end_layer 9
 
 printf '\n════ green -- every layer measured, nothing red\n'

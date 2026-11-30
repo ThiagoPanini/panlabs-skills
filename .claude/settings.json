@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x \"$CLAUDE_PROJECT_DIR/scripts/sync-main.sh\" ] && \"$CLAUDE_PROJECT_DIR/scripts/sync-main.sh\"; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

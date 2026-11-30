@@ -31,7 +31,7 @@ Você está começando a implementar. A meta é chegar ao primeiro `Edit` com a 
 
 3. **Aja sobre o digest.** O vizinho que veio verbatim você clona, e não relê. Dos demais, leia só o que o digest nomeia, e só o que faltou, em fatia estreita (`offset`/`limit`, `sed -n`). O digest é o **orçamento de leitura**. **E leia junto:** todas as fatias de um arquivo num comando só, e os arquivos que você vai editar numa passada — a sessão do #240 gastou 25 turnos em 76 kB, um turno por fatia, e o volume era legítimo; os turnos não.
 
-4. **Issue enxuta.** Só o ticket-alvo, campos nomeados: `gh issue view N --json title,body,labels`. **A spec não é leitura de implementação**: cada ticket da fila é autocontido, e a spec — #207 tem 28 kB, #237 tem 41 kB — entra só pela seção que o ticket cita, e só se ele citar. Irmãs e `--comments` entram com necessidade real declarada.
+4. **Issue enxuta.** Só o ticket-alvo, campos nomeados: `gh issue view N --json title,body,labels`. **A spec não é leitura de implementação**: cada ticket da fila é autocontido, e a spec — #207 tem 28 kB, #237 tem 41 kB, e a #271, de 54 kB, foi buscada inteira 30 vezes pela fila dela — entra só pela seção que o ticket cita, e só se ele citar: `scripts/issue-section.sh <spec> "<título>"` imprime só aquela seção, e `--list` dá os títulos. Irmãs e `--comments` entram com necessidade real declarada.
 
 5. **Vá direto ao vermelho.** O digest já é o plano — plante o defeito na prova, veja a régua ficar vermelha, e só então o verde. É a forma de toda régua desta casa: plantado, vermelho, mensagem que nomeia o conserto, verde contra o corpus real.
 

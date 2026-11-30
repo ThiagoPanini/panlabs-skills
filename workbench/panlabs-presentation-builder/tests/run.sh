@@ -105,6 +105,15 @@
 #                        because the registry is append-only --, so check-count.cjs may also
 #                        be run by itself.
 #
+#   8  THE CATALOG       check-catalog proves it measures (a class of kit.css the catalog
+#                        never names, one reached only inside @media, a modifier chained
+#                        onto a documented class, an attribute of stage.css, a class named
+#                        only in prose must each go red naming the repair), then every class
+#                        and every attribute the kit's stylesheets select must be named in
+#                        the code of kit/KIT.md (#288): the catalog is what the composing
+#                        session reads before it writes a slide. It opens no browser and
+#                        stands on nothing above it.
+#
 # THIS FILE IS A REGISTRY, AND REGISTRIES HERE ARE APPEND-ONLY (docs/agents/workflow.md
 # § Registro é append-only). A new step goes at the END of the layer it belongs to; a new
 # layer goes after the last one. Never in the middle, never reordering.
@@ -185,6 +194,7 @@ step "decks/gabarito · composed from the kit's examples" node "$HERE/compose-ga
 step "decks/gabarito" node "$HERE/check-deck.cjs" "$OUTPUT_DIR/gabarito/source.html"
 step "decks/context-economy" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy/source.html"
 step "decks/context-economy-steps" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
+step "decks/gap · the gap piece around a number, a chart, a card and a cell" node "$HERE/check-deck.cjs" "$WORKBENCH/decks/gap/source.html"
 end_layer 1
 
 echo
@@ -209,6 +219,7 @@ step "decks/warnings" node "$HERE/check-render.cjs" "$WORKBENCH/decks/warnings/s
 step "decks/gabarito" node "$HERE/check-render.cjs" "$OUTPUT_DIR/gabarito/source.html"
 step "decks/context-economy" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy/source.html"
 step "decks/context-economy-steps" node "$HERE/check-render.cjs" "$WORKBENCH/decks/context-economy-steps/source.html"
+step "decks/gap · no ruler accuses the gap piece" node "$HERE/check-render.cjs" "$WORKBENCH/decks/gap/source.html"
 end_layer 2
 
 echo
@@ -246,5 +257,11 @@ echo "════ layer 7 · the count without a browser ════"
 step "check-count proves it measures" node "$HERE/check-count.proof.cjs"
 step "count.py · the planted source, the gabarito, decks/context-economy" node "$HERE/check-count.cjs" "$SKILL/count.py"
 end_layer 7
+
+echo
+echo "════ layer 8 · the catalog ════"
+step "check-catalog proves it measures" node "$HERE/check-catalog.proof.cjs"
+step "kit/KIT.md · every class and attribute of the kit's CSS" node "$HERE/check-catalog.cjs" "$SKILL/kit/KIT.md"
+end_layer 8
 
 printf '\n════ green -- every layer measured, nothing red\n'

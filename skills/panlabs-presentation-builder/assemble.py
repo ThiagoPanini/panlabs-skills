@@ -41,6 +41,18 @@ ARROW_MARKER = (
     '<path d="M0 0 L4 2 L0 4 Z" style="stroke:none;fill:#8F8F8F;fill:context-stroke"></path></marker>'
     '</defs></svg>'
 )
+# The gap's hatch (#288): the clip path through which .missing::before in kit.css paints
+# the ground's --missing-hatch -- the approved slide 16's hatch, lines at 45 degrees, 10 px
+# apart and 1.5 px thick, over any box up to the slide's size. Written only into a deck that
+# uses the piece. A clip path in the document paints in the frame the piece paints in; an
+# image, even a data: one, decodes after it, and the render check's photo misses it.
+HATCH_STEP, HATCH_THICK = 10 * 2 ** 0.5, 1.5 * 2 ** 0.5
+GAP_HATCH = (
+    '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
+    '<clipPath id="kit-hatch"><path d="%s"></path></clipPath></defs></svg>'
+    % ''.join('M%.2f 720l720-720h%.2fl-720 720z' % (-720 + k * HATCH_STEP, HATCH_THICK)
+              for k in range(int(2000 / HATCH_STEP) + 2))
+)
 FLOW_ARROW = (
     '<svg width="40" height="12" viewBox="0 0 40 12" aria-hidden="true" style="fill:none;stroke:currentColor;'
     'stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M1 6H34"></path>'
@@ -173,8 +185,9 @@ def assemble(source, fragment=False):
     stage_css = (KIT / 'stage.css').read_text(encoding='utf-8')
     stage_js = (KIT / 'stage.js').read_text(encoding='utf-8')
     fonts = font_faces()
+    uses_gap = any(re.search(r'class="[^"]*\bmissing\b', s) for s in slides)
     body = [
-        ARROW_MARKER,
+        ARROW_MARKER + (GAP_HATCH if uses_gap else ''),
         '<main class="stage">', '\n'.join(slides), '</main>',
         '<aside class="stage-notes" hidden>', '\n'.join(notes), '</aside>',
         '<pre class="stage-help" hidden>%s</pre>' % HELP,

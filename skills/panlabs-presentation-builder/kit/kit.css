@@ -216,3 +216,28 @@
 @media (prefers-reduced-motion: reduce) {
   .card, .node, .rows > *, .chart [data-tip] { transition: none; }
 }
+
+/* ── The gap (#288): a fact the deck needs and nothing gave, marked where it would stand ─
+   It takes the place and the size of the block it stands for -- a number, a chart's box,
+   a card, a table cell -- and is drawn as the approved slide 16 draws it: a dashed edge
+   at the ink's 70%, a 45-degree hatch at its 20%, and the label in mono, never in the
+   accent. The hatch is the ground's own token cut by #kit-hatch, the clip path the
+   assembler writes once into a deck that uses the piece: not a gradient (the render check
+   points at every gradient), not an svg pattern per gap (its id would repeat), and not an
+   image, which decodes a frame after the piece paints and leaves the check's photo
+   without its hatch. Both grounds of exception repaint it by the token. What sits inside
+   sits on a plate of the ground, so the hatch never runs under a letter. */
+:root { --missing-edge: rgba(255,255,255,0.7); --missing-hatch: rgba(255,255,255,0.2); }
+.slide.on-accent, .slide.on-white { --missing-edge: rgba(10,10,10,0.7); --missing-hatch: rgba(10,10,10,0.2); }
+.missing {
+  position: relative; box-sizing: border-box; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 12px; border: 1.5px dashed var(--missing-edge); border-radius: 4px; overflow: hidden;
+  text-align: center;
+}
+.missing::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-color: var(--missing-hatch); clip-path: url(#kit-hatch);
+}
+.missing > * { position: relative; padding: 5px 10px; background: var(--bg); }
+.missing-tag { font-family: var(--mono); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }

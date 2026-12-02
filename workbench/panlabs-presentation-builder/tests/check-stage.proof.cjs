@@ -9,10 +9,12 @@
 //   click       a click on the slide no longer advances; one on its left quarter goes back
 //   notes       n no longer opens the presenter notes
 //   overview    the tiles are sized by the width alone, as before #277, and the last row
-//               falls off a 16:9 window
+//               falls off a 16:9 window; (#320) End, Home, PgDn and PgUp no longer move the
+//               focus, ? h and f no longer answer inside it, the notes and the list stay
+//               on the grid, and they are not given back when it leaves
 //   help        ? and h no longer open the key list; the list leaves PageUp out; it stays
 //               in Portuguese in a deck declared in English (--lang en), and the page
-//               keeps pt-BR there
+//               keeps pt-BR there; (#320) the list leaves out the overview's line, Enter
 //   fullscreen  f no longer asks for full screen
 //   still       ?still no longer freezes the stage
 //   scale       fit() no longer scales: the slide stays 1280 x 720 in any window
@@ -29,7 +31,8 @@
 //   reduced     reduced motion no longer stops the highlight transition
 // and, for the steps (#283):
 //   beats       the counter carries no beat dots; ← leaves the slide instead of taking
-//               a beat back; a slide reached from the one after it arrives at beat zero
+//               a beat back; a slide reached from the one after it arrives at beat zero;
+//               (#320) leaving the overview on the slide in front zeroes its beat
 //   entrances   light waits hidden, like surge; focus no longer dims what was said
 //   beatHover   the beat's transition takes the hover's away, as the draft of the kit
 //               left it
@@ -150,6 +153,37 @@ const PLANTS = [
   { step: 'hover', file: KIT, defect: 'the decision\'s diamond no longer reacts to the mouse, as #281 left it',
     from: '.stage:not(.is-idle) .node.decision:not(.is-accent):hover { background: rgba(255,255,255,0.14); }', to: '',
     fix: /the rule \.node\.decision:not\(\.is-accent\):hover \{ background: rgba\(255,255,255,0\.14\); \}/ },
+  // (#320) the overview: the keys the list names, the panels, the beat of the slide it leaves on.
+  { step: 'overview', file: JS, defect: 'End no longer takes the focus to the last tile in the overview',
+    from: 'Home: 0, End: slides.length - 1,', to: 'Home: 0,',
+    fix: /make End in the overview of kit\/stage\.js move the focus to the last slide/ },
+  { step: 'overview', file: JS, defect: 'Home no longer takes the focus to the first tile in the overview',
+    from: 'Home: 0, End: slides.length - 1,', to: 'End: slides.length - 1,',
+    fix: /make Home in the overview of kit\/stage\.js move the focus to the first slide/ },
+  { step: 'overview', file: JS, defect: 'PgDn no longer takes the focus down a row in the overview',
+    from: 'PageDown: focus + cols, ', to: '',
+    fix: /make PgDn and PgUp in the overview of kit\/stage\.js move the focus a row/ },
+  { step: 'overview', file: JS, defect: 'PgUp no longer takes the focus up a row in the overview',
+    from: 'PageUp: focus - cols, ', to: '',
+    fix: /make PgDn and PgUp in the overview of kit\/stage\.js move the focus a row/ },
+  { step: 'overview', file: JS, defect: '? and h are swallowed in the overview, as before #320',
+    from: "{ '?': toggleHelp, h: toggleHelp }, overview: true,", to: "{ '?': toggleHelp, h: toggleHelp },",
+    fix: /leave \? and h to the KEYS table inside the overview of kit\/stage\.js/ },
+  { step: 'overview', file: JS, defect: 'f is swallowed in the overview, as before #320',
+    from: '{ f: fullScreen }, overview: true,', to: '{ f: fullScreen },',
+    fix: /leave f to the KEYS table inside the overview of kit\/stage\.js/ },
+  { step: 'overview', file: JS, defect: 'the notes and the list stay on the grid when the overview opens, as before #320',
+    from: 'notes.hidden = true;\n      help.hidden = true;\n      layoutOverview();', to: 'layoutOverview();',
+    fix: /make setOverview\(true\) in kit\/stage\.js hide \.stage-notes and \.stage-help and remember them/ },
+  { step: 'overview', file: JS, defect: 'the notes are not given back when the overview leaves',
+    from: '    notes.hidden = aside.notes;\n    help.hidden = aside.help;\n', to: '',
+    fix: /make setOverview\(false\) in kit\/stage\.js open the notes again when they were open before the overview/ },
+  { step: 'help', file: JS, defect: 'the key list leaves out the overview\'s line, Enter with it',
+    from: "    { keys: {}, pt: ['← → ↑ ↓ enter esc', 'na visão geral: escolhe, vai, sai'], en: ['← → ↑ ↓ Enter Esc', 'in the overview: pick, go, leave'] },\n", to: '',
+    fix: /missing: enter[\s\S]*write the key list from the KEYS table of kit\/stage\.js/ },
+  { step: 'beats', file: JS, defect: 'leaving the overview on the slide in front zeroes its beat, as before #320',
+    from: 'show(to, to === here ? step : 0);', to: 'show(to, 0);',
+    fix: /make setOverview\(false, n\) in kit\/stage\.js keep step when n is the slide in front/ },
 ];
 
 // The skill tree a planted file sits in: kit/ files are one folder down, the rest at its root.

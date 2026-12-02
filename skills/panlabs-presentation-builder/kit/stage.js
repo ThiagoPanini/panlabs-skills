@@ -6,7 +6,8 @@
 // made the overview fit the window in both directions. #283 gave a slide built by steps
 // its beat dots, the mark the focus entrance dims by, and deck.beat() for the render check.
 // Since the review of #271 one table holds the keys and the key list painted from them, in
-// the deck's language, and a click only advances.
+// the deck's language, and a click only advances. #320 made the overview answer the keys the
+// list names, put the panels away while it is open, and keep the beat on the slide it leaves on.
 (function () {
   var stage = document.querySelector('.stage');
   var slides = [].slice.call(stage.querySelectorAll(':scope > .slide'));
@@ -117,14 +118,35 @@
     return cols;
   }
 
+  // The panels sit on the screen's edge, not on a tile, so the overview puts them away when
+  // it opens (the notes would cover the last rows of the grid) and gives them back as they
+  // were when it leaves, the notes saying the slide it leaves on (#320). A list opened inside
+  // the overview does not outlive it.
+  var aside = { notes: true, help: true };
+
+  // Leaving by a jump to another slide shows that slide at its start; leaving on the slide
+  // already in front -- Esc, o, Enter or a click on its own tile -- keeps the beat it was at.
   function setOverview(on, jumpTo) {
     overview = on;
     stage.classList.toggle('is-overview', on);
-    if (on) { focus = here; layoutOverview(); return; }
+    if (on) {
+      focus = here;
+      aside = { notes: notes.hidden, help: help.hidden };
+      notes.hidden = true;
+      help.hidden = true;
+      layoutOverview();
+      return;
+    }
+    notes.hidden = aside.notes;
+    help.hidden = aside.help;
     slides.forEach(function (slide) { slide.style.transform = ''; slide.classList.remove('is-focus'); });
     fit();
-    show(typeof jumpTo === 'number' ? jumpTo : here, typeof jumpTo === 'number' ? 0 : step);
+    var to = typeof jumpTo === 'number' ? jumpTo : here;
+    show(to, to === here ? step : 0);
   }
+
+  // Home and End: a jump to the slide already in front leaves its beat alone (#320).
+  function jump(n) { show(n, n === here ? step : 0); }
 
   function toggle(panel) { panel.hidden = !panel.hidden; }
 
@@ -134,7 +156,9 @@
   // The keys, and the key list painted from them: one table, so the list can neither name
   // a key the stage ignores nor leave out one it answers. The list is deck text, written in
   // the deck's language -- the lang the assembler puts on the stage: Portuguese for pt,
-  // English for any other. The click has no key; it is in the list because it moves the deck.
+  // English for any other. Two lines hold no key of the table: the click, and the overview's
+  // own (the arrows, Enter and Esc are the handler's, below); both move the deck, so both are listed.
+  // A line marked overview still answers while the overview is open.
   // Backspace is spelled out: the embedded Paper Mono has the sideways arrows, not ⌫.
   var KEYS = [
     { keys: { ArrowRight: next, ArrowDown: next, ' ': next, PageDown: next },
@@ -142,12 +166,13 @@
     { keys: { ArrowLeft: prev, ArrowUp: prev, Backspace: prev, PageUp: prev },
       pt: ['← ↑ Backspace PgUp', 'volta'], en: ['← ↑ Backspace PgUp', 'back'] },
     { keys: {}, pt: ['clique', 'avança'], en: ['click', 'next'] },
-    { keys: { Home: function () { show(0, 0); }, End: function () { show(slides.length - 1, 0); } },
+    { keys: { Home: function () { jump(0); }, End: function () { jump(slides.length - 1); } },
       pt: ['início fim', 'primeiro e último'], en: ['Home End', 'first and last'] },
     { keys: { o: function () { setOverview(true); } }, pt: ['o', 'visão geral'], en: ['o', 'overview'] },
+    { keys: {}, pt: ['← → ↑ ↓ enter esc', 'na visão geral: escolhe, vai, sai'], en: ['← → ↑ ↓ Enter Esc', 'in the overview: pick, go, leave'] },
     { keys: { n: function () { toggle(notes); } }, pt: ['n', 'notas de quem apresenta'], en: ['n', 'speaker notes'] },
-    { keys: { f: fullScreen }, pt: ['f', 'tela cheia'], en: ['f', 'full screen'] },
-    { keys: { '?': toggleHelp, h: toggleHelp }, pt: ['? h', 'esta lista'], en: ['? h', 'this list'] },
+    { keys: { f: fullScreen }, overview: true, pt: ['f', 'tela cheia'], en: ['f', 'full screen'] },
+    { keys: { '?': toggleHelp, h: toggleHelp }, overview: true, pt: ['? h', 'esta lista'], en: ['? h', 'this list'] },
     { keys: { Escape: function () { notes.hidden = true; help.hidden = true; } },
       pt: ['esc', 'fecha notas e lista'], en: ['Esc', 'closes notes and list'] },
   ];
@@ -162,18 +187,23 @@
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (overview) {
+      // In the overview the keys move the focus, not the deck; Enter and Esc leave. The only
+      // lines of the table that still answer are the ones marked overview: ? h and f.
       var cols = layoutOverview();
-      if (k === 'ArrowRight') focus = Math.min(slides.length - 1, focus + 1);
-      else if (k === 'ArrowLeft') focus = Math.max(0, focus - 1);
-      else if (k === 'ArrowDown') focus = Math.min(slides.length - 1, focus + cols);
-      else if (k === 'ArrowUp') focus = Math.max(0, focus - cols);
-      else if (k === 'Enter' || k === ' ') return setOverview(false, focus), e.preventDefault();
-      else if (k === 'Escape' || k === 'o') return setOverview(false), e.preventDefault();
-      else return;
-      layoutOverview();
-      return e.preventDefault();
+      var moves = {
+        ArrowRight: focus + 1, ArrowLeft: focus - 1, ArrowDown: focus + cols, ArrowUp: focus - cols,
+        PageDown: focus + cols, PageUp: focus - cols, Home: 0, End: slides.length - 1,
+      };
+      if (Object.prototype.hasOwnProperty.call(moves, k)) {
+        focus = Math.max(0, Math.min(slides.length - 1, moves[k]));
+        layoutOverview();
+        return e.preventDefault();
+      }
+      if (k === 'Enter' || k === ' ') return setOverview(false, focus), e.preventDefault();
+      if (k === 'Escape' || k === 'o') return setOverview(false), e.preventDefault();
     }
     for (var i = 0; i < KEYS.length; i++) {
+      if (overview && !KEYS[i].overview) continue;
       if (Object.prototype.hasOwnProperty.call(KEYS[i].keys, k)) { KEYS[i].keys[k](); return e.preventDefault(); }
     }
   });

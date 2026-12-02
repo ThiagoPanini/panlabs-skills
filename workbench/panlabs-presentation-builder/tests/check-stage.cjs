@@ -22,11 +22,16 @@
 //   notes       n opens the presenter notes with the line of the slide in front, the
 //               line follows the deck, n and Escape close them
 //   overview    o shows every slide whole inside the window, side by side; the arrows
-//               and Enter, or a click on a tile, lead to the chosen slide; Escape leaves
+//               and Enter, or a click on a tile, lead to the chosen slide; Escape leaves;
+//               (#320) Home and End take the focus to the first and the last tile, PgDn
+//               and PgUp a row, ? h and f answer inside it as outside; the notes and the
+//               list open before it leave the grid bare and come back when it leaves, so
+//               no tile has a panel on its centre
 //   help        ? and h open the key list, written in the deck's language (the lang of
 //               the stage and of the page: Portuguese for pt, English otherwise; --lang
 //               declares the deck in another one) and naming every command, every key
-//               the stage answers and the click; ? and Escape close it
+//               the stage answers (Enter, the overview's, included) and the click; ? and
+//               Escape close it
 //   fullscreen  f enters full screen and f leaves it (the browser is told to grant it:
 //               a headless browser refuses full screen to every page by default)
 //   still       outside ?still the entrance moves; under ?still, walked the way the
@@ -55,7 +60,8 @@
 //               in view and something besides; → reveals one beat at a time and ← takes
 //               one back; the dots beside the counter are one per advance, lit up to the
 //               beat on screen; past the last beat → leaves the slide; and reached by ←
-//               from the slide after it, the slide is whole
+//               from the slide after it, the slide is whole; (#320) o and Enter, or a click
+//               on its own tile, bring the slide back at the beat it was left at
 //   entrances   surge waits hidden 10 px below its place, light waits as a colourless
 //               ghost at 22%, focus waits like surge and dims to 38% once a later beat is
 //               on screen; each is whole at its beat, and the beat takes 360 ms
@@ -135,6 +141,16 @@ function painted() {
     tiles: slides.map((s) => { const r = s.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }),
     window: [innerWidth, innerHeight],
   };
+}
+
+// The slides whose centre is painted by something that is not the slide: a panel sits on
+// the tile (#320). Slide numbers, 1-based.
+function covered() {
+  return [...document.querySelectorAll('.stage > .slide')].map((slide, i) => {
+    const r = slide.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit && slide.contains(hit) ? 0 : i + 1;
+  }).filter(Boolean);
 }
 
 // The slide in front and every element in it, in slide coordinates.
@@ -403,6 +419,12 @@ async function withMouse(d) {
   if (m && !(await m.browser.evaluate("() => matchMedia('(hover: hover)').matches"))) throw new Error(`Chrome started with ${MOUSE[0]} still reports no pointer that hovers`);
   return m;
 }
+// Resolves true once full screen is (or is not) on, as asked; false after 2 s.
+const fullScreenIs = (d, want) => d.browser.evaluate(`() => new Promise((done) => {
+  if (Boolean(document.fullscreenElement) === ${want}) return done(true);
+  document.addEventListener('fullscreenchange', () => done(Boolean(document.fullscreenElement) === ${want}), { once: true });
+  setTimeout(() => done(false), 2000);
+})`);
 const missing = (piece) => red(`the deck has no ${piece.name} on a dark slide, so how it meets the mouse is not measured`,
   'drive this step with a deck that has one of each piece on the dark ground -- the smoke deck has');
 
@@ -505,6 +527,80 @@ const STEPS = {
     s = await d.state();
     judge(s.front === pick && s.painted.length === 1, `Escape leaves the overview on the slide it opened from, slide ${pick} (${d.where(s)})`,
       `make Escape close the overview without moving, in ${RUNTIME}`);
+
+    // (#320) The keys the key list names answer inside the overview too: the first and the
+    // last tile, a row up and down, and the keys of the stage that are no deck move.
+    const inOverview = async (...keys) => { await d.open(1); await d.press('o'); for (const key of keys) await d.press(key); return d.state(); };
+    const across = (tiles) => tiles.filter(([, y]) => near(y, tiles[0][1], 1)).length;
+    s = await inOverview('End', 'Enter');
+    judge(s.front === d.count && s.painted.length === 1, `in the overview End takes the focus to the last tile and Enter opens it: slide ${d.count} (${d.where(s)})`,
+      `make End in the overview of ${RUNTIME} move the focus to the last slide, and Home to the first, before Enter opens it`);
+    s = await inOverview('End', 'Home', 'Enter');
+    judge(s.front === 1 && s.painted.length === 1, `in the overview Home takes the focus back to the first tile: slide 1 (${d.where(s)})`,
+      `make Home in the overview of ${RUNTIME} move the focus to the first slide, and End to the last`);
+    await d.open(1);
+    await d.press('o');
+    const cols = across((await d.state()).tiles);
+    await d.press('PageDown');
+    await d.press('Enter');
+    s = await d.state();
+    const below = Math.min(d.count, 1 + cols);
+    judge(s.front === below && s.painted.length === 1, `in the overview PgDn takes the focus down a row, ${cols} tiles across: slide ${below} (${d.where(s)})`,
+      `make PgDn and PgUp in the overview of ${RUNTIME} move the focus a row, as ↓ and ↑ do`);
+    await d.press('o');
+    await d.press('PageUp');
+    await d.press('Enter');
+    s = await d.state();
+    const above = Math.max(1, below - cols);
+    judge(s.front === above && s.painted.length === 1, `in the overview PgUp takes the focus up a row: slide ${above} (${d.where(s)})`,
+      `make PgDn and PgUp in the overview of ${RUNTIME} move the focus a row, as ↓ and ↑ do`);
+    await d.open(1);
+    await d.press('o');
+    await d.press('?');
+    s = await d.state();
+    const listed = s.help !== null;
+    await d.press('h');
+    s = await d.state();
+    judge(listed && s.help === null, `in the overview ? opens the key list and h closes it (${listed ? 'opened' : '? did nothing'}, ${s.help === null ? 'closed' : 'still open'})`,
+      `leave ? and h to the KEYS table inside the overview of ${RUNTIME}: mark their line overview: true and let the overview's branch fall through to it`);
+    await d.press('?');
+    await d.press('Escape');
+    s = await d.state();
+    judge(s.painted.length === 1 && s.help === null, `Escape leaves the overview and the key list opened inside it (${s.painted.length} painted, ${s.help === null ? 'list closed' : 'list still open'})`,
+      `make setOverview() in ${RUNTIME} give the panels back as they were before the overview, so the list opened inside it does not outlive it`);
+    await d.open(1);
+    await d.press('o');
+    const entering = fullScreenIs(d, true);
+    await d.press('f');
+    const entered = await entering;
+    const leaving = fullScreenIs(d, false);
+    await d.press('f');
+    const left = entered && await leaving;
+    judge(entered && left, `in the overview f enters full screen and f leaves it (${entered ? 'entered' : 'never entered'}, ${left ? 'left' : 'never left'})`,
+      `leave f to the KEYS table inside the overview of ${RUNTIME}: mark its line overview: true`);
+
+    // (#320) Panels open before the overview do not sit on the grid: they are put away when
+    // it opens and given back when it leaves, the note of the slide it leaves on. The window
+    // is low, so the grid reaches down to where the notes panel sits.
+    const noted = Math.max(1, d.notes.findIndex(Boolean) + 1);
+    await d.resize(DRIVE[0], 300);
+    try {
+      await d.open(noted);
+      await d.press('n');
+      const before = await d.state();
+      await d.press('o');
+      s = await d.state();
+      const under = await run(d, covered);
+      judge(before.notes !== null && s.notes === null && !under.length,
+        `with the notes open, the overview shows the grid bare: notes ${s.notes === null ? 'put away' : 'still painted on it'}, ${under.length ? `${under.length} of ${d.count} tiles have something on their centre (${under.slice(0, 6).join(', ')})` : `no tile of ${d.count} has anything on its centre`}`,
+        `make setOverview(true) in ${RUNTIME} hide .stage-notes and .stage-help and remember them, so no panel sits over a tile`);
+      await d.press('Escape');
+      s = await d.state();
+      judge(s.painted.length === 1 && s.notes !== null, `Escape leaves the overview and gives the notes back (${s.painted.length} painted, notes ${s.notes === null ? 'still closed' : 'open'})`,
+        `make setOverview(false) in ${RUNTIME} open the notes again when they were open before the overview`);
+    } finally {
+      await d.resize(...DRIVE);
+    }
   },
 
   async help(d) {
@@ -515,7 +611,7 @@ const STEPS = {
       pt: ['avança', 'volta', 'clique', 'primeiro', 'último', 'visão geral', 'notas', 'tela cheia', 'esta lista', 'espaço'],
       en: ['next', 'back', 'click', 'first', 'last', 'overview', 'notes', 'full screen', 'this list', 'space'],
     };
-    const KEYNAMES = ['pgdn', 'pgup', 'backspace', 'esc', '?'];
+    const KEYNAMES = ['pgdn', 'pgup', 'backspace', 'esc', 'enter', '?'];
     const FOREIGN = {
       pt: /\b(next|previous|back|first|last|overview|notes|full ?screen|help|keys?|click|space)\b/gi,
       en: /(avança|volta|primeiro|último|visão|notas|tela cheia|clique|espaço|lista)/gi,
@@ -550,16 +646,11 @@ const STEPS = {
   },
 
   async fullscreen(d) {
-    const wait = (want) => d.browser.evaluate(`() => new Promise((done) => {
-      if (Boolean(document.fullscreenElement) === ${want}) return done(true);
-      document.addEventListener('fullscreenchange', () => done(Boolean(document.fullscreenElement) === ${want}), { once: true });
-      setTimeout(() => done(false), 2000);
-    })`);
     await d.open(1);
-    const entering = wait(true);
+    const entering = fullScreenIs(d, true);
     await d.press('f');
     const entered = await entering;
-    const leaving = wait(false);
+    const leaving = fullScreenIs(d, false);
     await d.press('f');
     const left = entered && await leaving;
     judge(entered && left, `f enters full screen and f leaves it (${entered ? 'entered' : 'never entered'}, ${left ? 'left' : 'never left'})`,
@@ -817,6 +908,22 @@ const STEPS = {
       judge(whole.ok, `reached by ← from slide ${n + 1}, slide ${n} is whole (${whole.told})`,
         `make prev() in ${RUNTIME} show the slide before at its last beat: a slide reached from behind is whole`);
     }
+
+    // (#320) The overview does not undo the beats shown: back on the slide it left from, by
+    // Enter or by a click on its own tile, the slide keeps its beat.
+    await d.open(n);
+    await d.press('ArrowRight');
+    await d.press('o');
+    await d.press('Enter');
+    const entered = at(await look(), n, 1);
+    judge(entered.ok, `o then Enter on the same slide keeps beat 1 of ${total} (${entered.told})`,
+      `make setOverview(false, n) in ${RUNTIME} keep step when n is the slide in front, and show(n, 0) only for another slide`);
+    await d.press('o');
+    const [x, y, w, h] = (await d.state()).tiles[n - 1];
+    await d.click(Math.round(x + w / 2), Math.round(y + h / 2));
+    const clicked = at(await look(), n, 1);
+    judge(clicked.ok, `o then a click on its own tile keeps beat 1 of ${total} (${clicked.told})`,
+      `make a click on a tile in ${RUNTIME} leave the overview through setOverview(false, n), which keeps the beat when n is the slide in front`);
   },
 
   async entrances(d) {

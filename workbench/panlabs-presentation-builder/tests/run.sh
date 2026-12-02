@@ -144,8 +144,33 @@
 # EVERY STEP AND EVERY LAYER PRINTS ITS WALL TIME, and the last line sums them (#309).
 # The suite runs under a lock no other suite on the machine can share, so its length is
 # what a queue of parallel tickets waits on: cut where the times point, not by guess.
+#
+# ONE LAYER WHEN THAT IS ALL YOU NEED (#344): `run.sh --layer 7`, or `--layer 2,4`. A layer
+# not asked for runs nothing, except what a chosen layer reads from layer 1 (the kit-examples
+# deck that layers 2, 5 and 6 measure), and the last line names the layers that ran. A partial
+# run is for iterating on a ticket; landing still asks for the whole suite green.
+#
+# THE TURN AT THE LOCK GOES BY ARRIVAL (#344), through scripts/render-queue.sh: a bare
+# `flock -w` hands the lock to whichever waiter the kernel wakes, and in the review of #271
+# four agents lost that scrum for 37 minutes straight. Without the script, a bare flock.
 set -uo pipefail
 export PYTHONDONTWRITEBYTECODE=1
+
+ONLY_LAYERS=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    --layer) ONLY_LAYERS="${args[$((i + 1))]:-}"; i=$((i + 1)) ;;
+    --layer=*) ONLY_LAYERS="${args[$i]#--layer=}" ;;
+    -h|--help) echo "usage: run.sh [--layer N[,N...]] -- the layers, and what each one measures, are in this file's header"; exit 0 ;;
+    *) echo "unknown argument '${args[$i]}': run.sh takes only --layer N[,N...]"; exit 2 ;;
+  esac
+done
+if [ -n "$ONLY_LAYERS" ] && ! [[ "$ONLY_LAYERS" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+  echo "--layer takes layer numbers, comma-separated (--layer 7, --layer 2,4): got '$ONLY_LAYERS'"
+  exit 2
+fi
+wants_layer() { [ -z "$ONLY_LAYERS" ] || [[ ",$ONLY_LAYERS," == *",$1,"* ]]; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKBENCH="$(cd "$HERE/.." && pwd)"
@@ -157,6 +182,11 @@ SKILL="$(cd "$HERE/../../../skills/panlabs-presentation-builder" && pwd)" || {
 RENDER_LOCK=/tmp/panlabs-presentation-builder.render.lock
 RENDER_WAIT=1800
 if [ -z "${PANLABS_RENDER_LOCK_HELD:-}" ]; then
+  RENDER_QUEUE="$HERE/../../../scripts/render-queue.sh"
+  if [ -x "$RENDER_QUEUE" ]; then
+    PANLABS_RENDER_LOCK_HELD=1 "$RENDER_QUEUE" --lock "$RENDER_LOCK" --wait "$RENDER_WAIT" -- bash "$HERE/run.sh" "$@"
+    exit $?
+  fi
   if ! command -v flock >/dev/null 2>&1; then
     echo "flock is missing: install util-linux -- the suite waits its turn to render with it"
     exit 1
@@ -189,8 +219,17 @@ failed=0
 declare -a REDS=()
 declare -a LAYER_TIMES=()
 LAYER_START=$SECONDS
+LAYER_NOW=1
+declare -a LAYERS_RUN=()
 step() {
   local title="$1"; shift
+  if ! wants_layer "$LAYER_NOW"; then
+    # Not asked for: run nothing, except the kit-examples deck that layers 2, 5 and 6 read.
+    if [[ "$*" == *compose-kit-examples.cjs* ]] && { wants_layer 2 || wants_layer 5 || wants_layer 6; }; then
+      "$@" >/dev/null || { failed=1; REDS+=("$title"); }
+    fi
+    return 0
+  fi
   local start=$SECONDS
   printf '\n── %s\n' "$title"
   if "$@"; then :; else failed=1; REDS+=("$title"); echo "   ✗ RED"; fi
@@ -212,6 +251,18 @@ orphaned() {
   return 1
 }
 end_layer() {
+  LAYER_NOW=$(($1 + 1))
+  if ! wants_layer "$1"; then
+    printf '\n──── layer %s skipped (--layer %s)\n' "$1" "$ONLY_LAYERS"
+    LAYER_START=$SECONDS
+    if [ "$failed" -ne 0 ]; then
+      printf '\n════ what layer %s prepares for --layer %s is RED\n' "$1" "$ONLY_LAYERS"
+      printf '   ✗ %s\n' "${REDS[@]}"
+      exit 1
+    fi
+    return 0
+  fi
+  LAYERS_RUN+=("$1")
   LAYER_TIMES+=("layer $1 · $((SECONDS - LAYER_START))s")
   printf '\n──── layer %s took %ss\n' "$1" "$((SECONDS - LAYER_START))"
   LAYER_START=$SECONDS
@@ -314,5 +365,15 @@ step "check-journey proves it measures" node "$HERE/check-journey.proof.cjs"
 step "SKILL.md · the eight steps, and every command it cites against decks/smoke" node "$HERE/check-journey.cjs" "$SKILL/SKILL.md"
 end_layer 9
 
-printf '\n════ green -- every layer measured, nothing red\n'
+if [ -n "$ONLY_LAYERS" ]; then
+  for n in ${ONLY_LAYERS//,/ }; do
+    if [[ " ${LAYERS_RUN[*]} " != *" $n "* ]]; then
+      printf '\n════ --layer %s: this suite has no layer %s -- the layers are in its header\n' "$ONLY_LAYERS" "$n"
+      exit 2
+    fi
+  done
+  printf '\n════ green -- only layer %s measured (--layer); landing still asks for the whole suite green\n' "$ONLY_LAYERS"
+else
+  printf '\n════ green -- every layer measured, nothing red\n'
+fi
 printf '════ wall time %ss: %s\n' "$SECONDS" "$(IFS=,; echo "${LAYER_TIMES[*]}" | sed 's/,/, /g')"

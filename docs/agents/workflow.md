@@ -239,3 +239,11 @@ A skill `/implement-spec` pede uma branch de integração e um subagente que mer
 - **A fronteira anda pelo grafo de `Blocked by`.** O movimento de terra roda sozinho, e o resto corre em paralelo. O render não corre em paralelo: a suíte espera a vez na trava, e o tempo dela mede o caminho crítico.
 - **A revisão de código roda depois do último ticket**, sobre `<commit anterior à fila>..origin/main`, num worktree destacado e só de leitura. A correção é mais um PR.
 - **A spec fecha quando não espera mais sub-issue.** A #271 ficou aberta para receber os tickets da revisão profunda.
+
+## A evidência que um ticket cita
+
+Um ticket que cita evidência fora do git (a planta, a foto, o protótipo, a transcrição de uma corrida) cita um caminho que precisa continuar existindo até o ticket fechar. O #269 e o #290 citavam pastas de `tmp/panlabs-presentation-builder/` que já tinham sumido quando a revisão profunda da #271 as procurou, e o achado que dependia delas teve de ser medido de novo.
+
+- **Onde mora:** `tmp/<skill>/<tema>/`, na raiz do checkout principal. O `tmp/` é ignorado pelo git e **não existe dentro de um worktree**: o ticket diz isso uma vez, e cita o caminho absoluto.
+- **Quando sai:** quando o último ticket aberto que a cita fecha, e não antes. Quem limpa `tmp/` confere antes com `gh issue list --state open --search "<pasta>"`.
+- **O que não cabe ali:** arquivo acima de uns 8 MB (um CSV de dado aberto, um PDF de relatório) fica de fora, com a fonte pública citada no lugar. A revisão da #271 guarda a lista dos pulados em `PULADOS-POR-TAMANHO.txt`.

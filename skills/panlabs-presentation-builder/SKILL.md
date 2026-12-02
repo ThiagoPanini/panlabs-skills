@@ -65,6 +65,8 @@ Conflito de visão é o pedido e o material sustentarem duas mensagens centrais 
 
 Sem conflito, siga calado. Pedido vago ou vazio não é conflito: escolha a leitura mais provável e anote a escolha na nota de trabalho. Fato que falta vira lacuna. Duas leituras que levam à mesma mensagem e mudam só o porquê também não param o trabalho: escolha a que resiste melhor à objeção da plateia e anote por quê.
 
+Aparência pedida também não é conflito de visão: cor, gradiente, fonte e sombra são os do kit, e o deck sai nele, sem parar. A recusa vai numa linha para a nota de trabalho e para o item «Pedido não atendido» da nota de entrega, no passo 7.
+
 ## 5. Compor
 
 Componha o deck inteiro, no visual final, numa fonte só: o `source.html` da pasta do deck, na forma de «A fonte do deck», no fim deste arquivo. Abra só a referência que for usar:
@@ -138,6 +140,7 @@ Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar 
 - No máximo três passes de correção depois da primeira montagem. O laço acaba antes se um passe não achar nada.
 - Todo passe que mexeu em algo é seguido de nova checagem e novo olhar. No deck de prova, o passe 1 criou dois defeitos, e o passe 2 os tirou.
 - Reprovação se corrige. Indício você julga: corrija o que for defeito, e o que sobrar no teto vai para a nota de entrega, slide a slide, com o motivo.
+- Pedido de quem pede não mantém indício de regra do kit, como `gradient` e `off-accent-hue`: corrija-o, e a recusa vai para o item «Pedido não atendido» da nota de entrega.
 - Slide reprovado não é entregue. Se o terceiro passe não limpar um slide, refaça-o com uma composição mais simples do kit, que passe, e anote qual slide foi simplificado e por quê. O deck só sai com reprovação à vista se nem o slide refeito passar, e então o defeito abre a nota de entrega.
 
 ### Sem navegador
@@ -152,16 +155,18 @@ Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide.
 
 1. Na primeira linha, quando houver: o aviso de que o deck não foi renderizado nem revisto, com o motivo; o de que a checagem quebrou, com a mensagem e o que fazer; ou a reprovação que ficou no slide refeito.
 2. A mensagem central, numa linha.
-3. As lacunas, cada uma com o slide e o que falta, ou a frase de que não há lacuna.
-4. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
-5. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
-6. O slide simplificado, com o motivo.
-7. Onde o deck diverge do material: o que o material diz, o que a fonte primária diz e a data da leitura.
+3. Pedido não atendido, quando o pedido ou a crítica pediu aparência fora do kit (cor, gradiente, fonte, sombra): uma linha, no molde «Pedido não atendido: <o quê>, porque a aparência é a do kit, única, e não muda por pedido». Nunca na primeira linha, que é dos avisos.
+4. As lacunas, cada uma com o slide e o que falta, ou a frase de que não há lacuna.
+5. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
+6. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
+7. O slide simplificado, com o motivo.
+8. Onde o deck diverge do material: o que o material diz, o que a fonte primária diz e a data da leitura.
 
 As conferências de narrativa não viram item da nota. Sem render, a nota abre com «Deck não renderizado nem revisto: não há Chrome nem Chromium na máquina.» Uma nota de deck renderizado, com as outras partes:
 
 ```text
 Mensagem central: delegar o reconhecimento corta o custo da sessão antes da primeira linha.
+Pedido não atendido: o fundo em degradê verde e a serifa, porque a aparência é a do kit, única, e não muda por pedido.
 Lacunas: slide 07, a amostra do teste A/B, que o material não informa.
 Indício que ficou: slide 04, 112 palavras; o texto é a legenda do gráfico, e cortá-lo tira a leitura.
 Passos: slide 06, três avanços.
@@ -172,6 +177,8 @@ Diverge do material: slide 03, a citação saiu da página; o slide usa o texto 
 ## 8. A crítica
 
 A crítica é texto livre, que aponta slides por número. Corrija o que ela alcança, seja um slide, um padrão no deck inteiro ou a narrativa, e nada além, sem pedir confirmação. Só pergunte de novo sob a regra do conflito de visão, passo 4.
+
+A aparência é a do kit também na crítica: cor, gradiente, fonte e sombra. O pedido que a muda não se atende, o deck não muda, e a rodada diz numa linha, no item «Pedido não atendido» da nota de entrega (passo 7), que o visual é o do kit e por quê. A recusa registrada na nota de trabalho vale para as rodadas seguintes, e a retomada não a reabre.
 
 1. Guarde a versão anterior ao lado: copie o `source.html` e o `deck.html` para uma pasta `v1/` dentro da pasta do deck na primeira rodada, `v2/` na segunda, e assim por diante.
 2. Edite a fonte. Reescreva a fala de cada slide que mudou.

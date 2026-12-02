@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Two families:
+// way the session that follows it reads it, from the brief to the delivery note. Three families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central
@@ -15,15 +15,22 @@
 //             <arquivo> a subtitle file of the material corpus. A wrong script name, a flag
 //             the script refuses, a command cited before the one that makes its input, or a
 //             placeholder this check cannot stand in for goes red.
+//   refusal   a look the kit does not carry (a green, a gradient, a serif) is refused, and the
+//             refusal has a place (#318): step 4 says a requested look is not a conflict of
+//             vision, step 6 says a hint from a kit rule is fixed and never kept by request,
+//             step 7's delivery list has the fixed item "Pedido não atendido" after the
+//             central message, and step 8 says the critique cannot change the look either and
+//             that the round says so in that item. Each is found by its key word, never by
+//             its wording: the sentence stays the author's.
 //
 //   node check-journey.cjs [<SKILL.md>]
 //
 // With no argument it reads the skill's SKILL.md. The commands always run from the real skill
 // folder: a planted copy of SKILL.md changes the text, never the scripts.
 //
-// WHAT IT DELIBERATELY DOES NOT MEASURE: the wording of a step (reword any paragraph and it
-// stays green), the ceilings and the parts of the delivery note (read, not matched), what a
-// command prints, and the paths SKILL.md cites -- the structure gate's references family
+// WHAT IT DELIBERATELY DOES NOT MEASURE: the wording of a step beyond the key words of the
+// refusal family (reword any other paragraph and it stays green), the ceilings and the other
+// parts of the delivery note (read, not matched), what a command prints, and the paths SKILL.md cites -- the structure gate's references family
 // (scripts/check-skills.sh) owns those. It opens a browser through check.cjs, so it stands on
 // the render check of layers 1 and 2.
 const fs = require('fs');
@@ -104,6 +111,53 @@ function judgeSteps(headings) {
   return out;
 }
 
+// The body of each numbered section, keyed by its number: the lines between "## N. …" and the
+// next "## " heading, fences included.
+function sections(text) {
+  const bodies = new Map();
+  let at = null;
+  let fenced = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    else if (!fenced && /^## /.test(line)) {
+      const h = line.match(/^## (\d+)\./);
+      at = h ? Number(h[1]) : null;
+      if (at !== null) bodies.set(at, []);
+      continue;
+    }
+    if (at !== null) bodies.get(at).push(line);
+  }
+  return bodies;
+}
+
+// A look the kit does not carry is refused, and the refusal has a place (#318).
+function judgeRefusal(bodies) {
+  const body = (n) => (bodies.get(n) || []).join('\n');
+  const out = [];
+  if (!/aparência/i.test(body(4))) {
+    out.push('refusal: step 4 (the vision conflict) never says that a look the request asks for is not a conflict -- ' +
+      'add a line to "## 4." saying the look is the kit\'s, the deck leaves in the kit, and the refusal goes to the work note');
+  }
+  if (!/gradient/.test(body(6)) || !/off-accent-hue/.test(body(6))) {
+    out.push('refusal: step 6 (assemble, measure and look) does not say that a hint from a kit rule (gradient, off-accent-hue) ' +
+      'is fixed and never kept because the request asked for it -- add that line to "### Corrigir e repetir"');
+  }
+  const items = (bodies.get(7) || []).filter((line) => /^\d+\.\s/.test(line));
+  const refused = items.findIndex((line) => /pedido não atendido/i.test(line));
+  const central = items.findIndex((line) => /mensagem central/i.test(line));
+  if (refused < 0) {
+    out.push('refusal: step 7 (deliver) has no "Pedido não atendido" item in the delivery note\'s list -- ' +
+      'add it right after the central message, as "Pedido não atendido: <o quê>, porque <regra>"');
+  } else if (central >= 0 && refused < central) {
+    out.push('refusal: step 7 (deliver) lists "Pedido não atendido" before the central message -- move it right after the central message');
+  }
+  if (!/aparência/i.test(body(8)) || !/pedido não atendido/i.test(body(8))) {
+    out.push('refusal: step 8 (the critique) never says that the look stays the kit\'s when the critique asks for another -- ' +
+      'add a sentence to "## 8." saying that request is not met, the deck does not change, and the round says so in the "Pedido não atendido" item');
+  }
+  return out;
+}
+
 const quote = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 
 function judgeCommands(commands) {
@@ -148,6 +202,6 @@ function judgeCommands(commands) {
 const target = path.resolve(process.argv[2] || path.join(SKILL, 'SKILL.md'));
 if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of the skill's SKILL.md`]);
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
-const reds = [...judgeSteps(headings), ...judgeCommands(commands)];
+const reds = [...judgeSteps(headings), ...judgeRefusal(sections(fs.readFileSync(target, 'utf8'))), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit in place, ${commands.length} command(s) ran against the smoke deck`);

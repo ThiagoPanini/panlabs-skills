@@ -42,6 +42,10 @@ Três orçamentos: quanto o pacote pesa, quantas linhas o `SKILL.md` tem, e se t
 
 A árvore de `panlabs-aws-diagrams` chegou a **29 dos 30 MB** e ninguém soube até uma auditoria manual, porque nada media isso antes do empacotador rodar — e o que a encheu foi render que o `.gitignore` escondia do `git status`, mas que o empacotador oficial leva assim mesmo, porque ele também não lê `.gitignore`. Esta família mede o mesmo universo que o empacotador leva, pela mesma razão. O teto de linhas é mais baixo do que os 500 que o campo inteiro repete como conselho, e ao contrário deles **reprova**: as duas skills passam com folga hoje, e o número existe para que nenhuma dobre de tamanho sem alguém decidir isso. A cerca aberta engole tudo que vem depois dela para o próximo leitor, agente incluído, e a leitura não se recupera no meio do arquivo. Ver [`weight.sh`](../../scripts/checks/weight.sh).
 
+### `hard-wrap` — a regra que só morava em prosa
+
+Todo parágrafo, item de lista e citação de um `.md` de skill é uma linha física. A regra estava no `CLAUDE.md` desde o começo e não reprovava nada: valia até a sessão que nunca a leu escrever um parágrafo quebrado, e a quebra só aparece nas duas horas em que atrapalha, ao editar a frase e ao ler o diff. Ela é mecânica (a linha continua a de cima, ou não), então reprova e nomeia a linha. O detector mora em [`scripts/hard-wrap.py`](../../scripts/hard-wrap.py), e o [`scripts/issue-lint.sh`](../../scripts/issue-lint.sh) roda o mesmo detector sobre corpo de issue, PR e comentário, que o portão não lê. Texto de terceiro fica de fora, grafado como o dono o grafou: arquivo sob `vendor/` e arquivo `LICENSE*`. É a primeira família que precisa de `python3`. Ver [`hard-wrap.sh`](../../scripts/checks/hard-wrap.sh) (#344).
+
 ## O que nunca virou checagem
 
 Neste repositório **tudo que entra reprova**: regra que não vale reprovar não vale ser checagem. As que sobram estão abaixo, e sobram por uma de duas razões — nenhuma máquina consegue julgá-las, ou o falso positivo custaria mais do que o defeito. São **regras de sessão**: ninguém as aplica além de você.

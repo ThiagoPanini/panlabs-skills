@@ -4,9 +4,7 @@ Onde moram as agent skills desta casa, e o portão que mede se cada uma está be
 
 ## O reconhecimento sai da janela
 
-A implementação começa **delegando o reconhecimento a um subagente `Explore`** e agindo sobre o **digest** que ele devolve, com teto declarado. O digest é o orçamento de leitura: o que ele nomeia se lê em fatia estreita, o resto fica de fora. O schema, a ordem e o checklist de aterrissagem estão em `.claude/context-economy-protocol.md` — o hook injeta esse arquivo quando `/implement` começa, e ele vale igual para a sessão que chega a escrever código por outro caminho.
-
-Medido em 133 sessões deste repositório (2026-09-12): explorar dentro da própria janela leva a primeira escrita a **125k tokens** de mediana — 35k de `Read` e `Bash` crus, 47k do raciocínio nos 54 turnos que os orquestram, 46k de baseline. A primeira sessão sob o protocolo, a do #240, chegou lá com 105k em 48 turnos; a irmã do #239, sem ele, com 233k em 80. Uma sessão típica lia `workflow.md` inteiro (24 kB), os dois `SKILL.md` (18 e 35 kB), os dois `workbench/<skill>/tests/run.sh` (24 e 35 kB) e a spec inteira (28 a 41 kB) antes da primeira linha. Nenhum deles é leitura de implementação: cada ticket é autocontido, e a seção certa custa um décimo do arquivo.
+A implementação começa **delegando o reconhecimento a um subagente `Explore`** e agindo sobre o **digest** que ele devolve, com teto declarado. O digest é o orçamento de leitura: o que ele nomeia se lê em fatia estreita, o resto fica de fora. O schema, a ordem e o checklist de aterrissagem estão em `.claude/context-economy-protocol.md` — o hook injeta esse arquivo quando `/implement` começa, e ele vale igual para a sessão que chega a escrever código por outro caminho. A medida que sustenta a regra está no protocolo, § «A medida».
 
 ## Onde perguntar antes de procurar
 
@@ -29,6 +27,8 @@ Leia a **seção**, não o arquivo. A tabela saiu do que as sessões de fato abr
 | O que um termo significa aqui | `CONTEXT.md` § Vocabulário |
 | Só uma seção de uma spec ou ticket | `scripts/issue-section.sh <n> "<título>"` |
 | Orquestrar uma spec inteira com `/implement-spec` | `docs/agents/workflow.md` § Uma spec inteira, por `/implement-spec` |
+| Rodar uma camada só da suíte; a vez na trava de render | `workbench/<skill>/tests/run.sh --layer N` (cabeçalho do `run.sh`); `scripts/render-queue.sh --help` |
+| Corrida a frio de uma skill, fora do repositório | `scripts/cold-run.sh --help` |
 
 **No código, o índice é o cabeçalho.** 168 dos 169 arquivos de código deste repositório — `.py`, `.cjs` e `.sh` sob `skills/`, `workbench/` e `scripts/` — abrem com um comentário que declara a responsabilidade do arquivo e o ticket que o moldou; o único que não abre é o bundle vendorizado do ELK. `head -30` neles localiza mais barato do que `grep`, e muito mais barato do que ler. Os `workbench/<skill>/tests/run.sh` guardam no cabeçalho a ordem das camadas e o que cada uma mede: leia o cabeçalho, rode o script, e não leia o corpo.
 
@@ -40,7 +40,7 @@ A fronteira mora numa camada, chave de contrato inclusive; a `description` dentr
 
 ## Markdown não leva quebra de linha rígida
 
-**Parágrafo, item de lista e citação são cada um UMA linha física**, por mais longos que fiquem. A quebra gravada só aparece nas duas horas em que atrapalha: ao editar a frase e ao ler o diff. Vale para todo `.md` deste repo **e para corpo de issue, comentário e PR**. Bloco de código, tabela, título e regra horizontal ficam como estão.
+**Parágrafo, item de lista e citação são cada um UMA linha física**, por mais longos que fiquem, em todo `.md` deste repo **e em corpo de issue, comentário e PR**. O portão mede isso nas skills (família `hard-wrap`); para o resto, `scripts/issue-lint.sh <arquivo>` antes do `gh`.
 
 ## Sessões paralelas — as quatro regras antes da primeira escrita
 

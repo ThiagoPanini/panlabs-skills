@@ -50,6 +50,10 @@ O detalhe mora em `docs/agents/workflow.md` § A aterrissagem, e aqui fica o que
 - [ ] PR aberto `--draft` no primeiro push, com a guarda `gh pr list --head "$BRANCH" --state open`; corpo escrito no fim, por quem tem o ticket na mão; `gh pr ready` depois; `gh pr merge --squash` **sem** `--delete-branch`.
 - [ ] `git log origin/main --oneline` mostra o commit. Antes disso a sessão não acabou.
 
+## A medida
+
+Medido em 133 sessões deste repositório (2026-09-12): explorar dentro da própria janela leva a primeira escrita a **125k tokens** de mediana — 35k de `Read` e `Bash` crus, 47k do raciocínio nos 54 turnos que os orquestram, 46k de baseline. A primeira sessão sob o protocolo, a do #240, chegou lá com 105k em 48 turnos; a irmã do #239, sem ele, com 233k em 80. Uma sessão típica lia `workflow.md` inteiro (24 kB), os dois `SKILL.md` (18 e 35 kB), os dois `workbench/<skill>/tests/run.sh` (24 e 35 kB) e a spec inteira (28 a 41 kB) antes da primeira linha. Nenhum deles é leitura de implementação: cada ticket é autocontido, e a seção certa custa um décimo do arquivo.
+
 ## Para medir de novo
 
 `python3 ~/.claude/ctx-audit.py .` — instrumento local da máquina do mantenedor, fora deste repositório. Ele lê os transcripts do repositório e de cada worktree, corta cada sessão na primeira escrita — `Edit`/`Write`, ou pelo shell: `cat >`, `sed -i`, `python3 - <<` —, e devolve a mediana, a repartição por componente e os arquivos abertos antes dela. `--since=` e `--until=` recortam por data de início da sessão, para um A/B antes e depois de uma mudança; `--per-session` imprime uma linha por sessão. Os números acima são os dele, e envelhecem: quem mudar este protocolo ou o `CLAUDE.md` re-mede antes de afirmar efeito, e separa o que foi medido do que é esperado.

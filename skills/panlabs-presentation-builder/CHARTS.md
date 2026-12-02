@@ -38,7 +38,7 @@ Número sai em português (1.234,5). Não escreva `→ ← ≠ ≤ ≥` num rót
 
 Uma grafia de unidade por deck: o gráfico escreve o número como a prosa do deck o escreve. Se o texto diz «125k», o gráfico declara `"suffix": "k"`; se diz «125 mil», declara `"unit": "mil"`. Nunca as duas no mesmo deck.
 
-Nenhum tamanho do desenhador desce abaixo de 12 px: caixa pequena desce até ele e para, e o aperto de muitas categorias numa caixa estreita também. O rótulo que não cabe a 12 é cortado com reticências ou suprimido, e a saída é uma caixa maior, ou menos categorias.
+Nenhum tamanho do desenhador desce abaixo de 12 px: caixa pequena desce até ele e para, e o aperto de muitas categorias numa caixa estreita também. O rótulo que não cabe a 12 é cortado com reticências ou suprimido, e a saída é uma caixa maior, ou menos categorias. Um nome cortado mantém três letras ao menos, e dois nomes que só diferem no fim são cortados no meio, para continuarem distintos; numa caixa em que as colunas de `columns` ou de `waterfall` não comportam três letras do nome, o desenhador recusa o gráfico (o montador avisa «chart not drawn») e a saída é a mesma: caixa mais larga, `bars` no lugar ou menos categorias.
 
 Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três.
 
@@ -58,7 +58,8 @@ Para comparar categorias, principalmente com nome longo ou mais de seis linhas.
 
 - `data`: as linhas, na ordem em que aparecem. Valor negativo vai para a esquerda do zero.
 - `reference`: `{"value": 109, "label": "um deck inteiro"}` desenha a linha tracejada de referência, com o rótulo no alto.
-- Nome longo ou caixa estreita: o nome sobe para cima da barra e o valor vai para a direita, sozinho.
+- Nome longo ou caixa estreita: o nome sobe para cima da barra e o valor vai para a direita, sozinho. O vão da barra ao nome seguinte é o dobro do vão do nome à própria barra; se as barras só coubessem mais finas que 6 px, os nomes ficam ao lado das barras.
+- Com `reference`, o valor que a linha cortaria salta para depois dela só se o salto for curto; senão fica junto da barra e a linha é interrompida atrás dele.
 
 ```json
 {"form": "bars", "unit": "kB", "highlight": "SVG próprio da skill", "data": [["SVG próprio da skill", 0], ["uPlot", 51], ["Chart.js", 213], ["Highcharts", 280], ["ECharts", 1122], ["Plotly", 4821]], "reference": {"value": 109, "label": "um deck inteiro"}}
@@ -76,7 +77,7 @@ Para duas a seis categorias de nome curto. Com até três, o valor de cada colun
 
 ## `line` — linha, área e várias séries
 
-Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque ganha o número grande; acima disso só o destaque é escrito.
+Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque ganha o número grande; acima disso só o destaque é escrito. Os valores ficam todos do mesmo lado dos pontos, acima ou, se acima não couber, abaixo; só quando nenhum lado serve o desenhador reserva uma linha de espaço sob o menor valor e refaz a conta.
 
 - `values`: uma série. `series`: várias, cada uma `{"name": "…", "values": […]}`; `"reference": true` numa série a desenha tracejada.
 - `x`: o rótulo de cada ponto. `ticks: false` esconde esses rótulos sem tirar o nome dos pontos.
@@ -99,7 +100,7 @@ Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque
 
 Para as partes de um todo, até cinco. Acima disso use `bars`.
 
-- `data`: as partes, na ordem da barra. O número grande é o valor, e o percentual é calculado; com `unit: "%"` o valor já é o percentual.
+- `data`: as partes, na ordem da barra. O número grande é o valor, e o percentual é calculado; com `unit: "%"` o valor já é o percentual. Dois números grandes vizinhos ficam a meio corpo um do outro, no mínimo; para isso o número encolhe, e a menor parte sem destaque perde o texto, antes de eles se colarem.
 
 ```json
 {"form": "share", "height": 268, "accent": false, "highlight": "modelos de slide", "data": [["modelos de slide", 21], ["diagramas", 14], ["gráficos", 10]]}
@@ -134,7 +135,7 @@ Para mostrar de que parcelas um total é feito, ou o que levou de um valor a out
 Para dois lados opostos por categoria: a favor e contra, ganho e perda.
 
 - `sides`: o nome do lado esquerdo e o do direito.
-- `data`: `{"label": "…", "note": "…", "values": [esquerda, direita]}`, os dois sem sinal; ou `{"label": "…", "value": -12}`, um número com sinal, que vai para o lado dele. `note` é a linha de apoio sob o nome.
+- `data`: `{"label": "…", "note": "…", "values": [esquerda, direita]}`, os dois sem sinal; ou `{"label": "…", "value": -12}`, um número com sinal: a barra vai para o lado dele, e o número, quando negativo, fica na ponta esquerda da barra (o positivo fica na coluna da direita). `note` é a linha de apoio sob o nome.
 
 ```json
 {"form": "diverging", "height": 404, "sides": ["contra", "a favor"], "data": [{"label": "Coerência", "note": "cortar o acessório", "values": [1, 18]}, {"label": "Sinalização", "note": "destacar o essencial", "values": [2, 26]}, {"label": "Redundância", "note": "não repetir a fala na tela", "values": [4, 8]}], "highlight": "Sinalização"}
@@ -144,7 +145,7 @@ Para dois lados opostos por categoria: a favor e contra, ganho e perda.
 
 Para intervalos numa mesma escala: estimativas, mínimo e máximo, prazo.
 
-- `data`: `{"label": "…", "from": 1, "to": 8}` para uma faixa, `{"label": "…", "value": 80}` para um ponto. `note` é a linha de apoio sob o nome, e `text` troca o que é escrito ao lado da marca (`"45 min a 2 h"`).
+- `data`: `{"label": "…", "from": 1, "to": 8}` para uma faixa, `{"label": "…", "value": 80}` para um ponto. `note` é a linha de apoio sob o nome, e `text` troca o que é escrito ao lado da marca (`"45 min a 2 h"`). Os valores ficam todos à direita das marcas, e a escala cede a largura que for preciso para a linha mais longa também caber ali.
 - A linha em destaque ganha o número grande.
 
 ```json

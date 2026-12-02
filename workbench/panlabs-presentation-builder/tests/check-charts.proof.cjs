@@ -6,7 +6,12 @@
 // as "125 k" where the figure's data-expect-text asks for "125k", a mark whose context
 // line is its label again (what the drawer wrote before the review of #271), and a
 // tooltip that is not the one the figure's data-expect-tip pins. The plants are written
-// to scratch copies; the tracked corpus is never touched.
+// to scratch copies; the tracked corpus is never touched. Seven plants more (#322), one for
+// each measurement the review of #271 asked of the drawer's labels: a name cut to one
+// letter, two cut names that read alike, two big numbers closer than half their size, names
+// set over their bars with no more room above than below, value labels on both sides of
+// their marks, a value written far from its own mark, and a box too narrow for its names
+// (the drawer refuses it, and the ruler reports what the assembler said).
 const fs = require('fs');
 const path = require('path');
 const { proofCase, plantInSlide, conclude } = require('./proof_driver.cjs');
@@ -21,6 +26,19 @@ function chart(name, text, attrs = '', tip = 'data-tip-label="Um" data-tip="12" 
     + `<rect x="0" y="80" width="300" height="40" style="fill:var(--bar)" ${tip}></rect>`
     + `${text}</svg></figure>`;
 }
+
+// A 400 x 240 chart built by hand: the marks and texts it is given, nothing else.
+function drawn(name, attrs, inner) {
+  return `<figure class="chart" data-spec="${name}"${attrs}>`
+    + '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240" fill="none">'
+    + `${inner}</svg></figure>`;
+}
+const mark = (tag, geometry, label, value) => `<${tag} ${geometry} style="fill:var(--ink)" data-tip-label="${label}" data-tip="${value}" data-tip-context="40% do total"></${tag}>`;
+const ink = (x, y, size, text, extra = '') => `<text x="${x}" y="${y}" font-size="${size}"${extra} style="fill:var(--ink)">${text}</text>`;
+
+// Sixteen regions in 560 x 300: the names cannot keep three letters, and the drawer says so.
+const CROWDED = ['Norte', 'Sul', 'Leste', 'Oeste', 'Centro', 'Litoral', 'Serra', 'Vale', 'Planalto', 'Campos', 'Agreste', 'Sertão',
+  'Pampa', 'Cerrado', 'Mata', 'Delta'].map((name, i) => `["${name}", ${10 + 3 * i}]`).join(', ');
 
 function plantChart(html) {
   return (dir) => {
@@ -70,5 +88,75 @@ conclude('check-charts', [
     defect: 'a chart in the corpus copy writes a context sum other than the one its data-expect-tip works out',
     plant: plantChart(chart('planted-tip', '', ' data-expect-tip="Um|12|40% do total"', 'data-tip-label="Um" data-tip="12" data-tip-context="25% do total"')),
     fix: /planted-tip[^\n]*no mark's tooltip reads "Um\|12\|40% do total", which data-expect-tip asks for \(the first mark reads "Um \| 12 \| 25% do total"\)\n\s+→ make charts.py write the tooltip the declaration gives/,
+  }),
+  // #322: a name the drawer cut to one letter («N…» for «Norte»).
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy paints a name cut down to one letter',
+    plant: plantChart(drawn('planted-stub', '', mark('rect', 'x="0" y="80" width="300" height="40"', 'Norte', '10') + ink(20, 40, 20, 'N…'))),
+    fix: /planted-stub[^\n]*the name "N…" keeps 1 letter\(s\) once cut\n\s+→ make charts.py keep three letters of every name it cuts, and refuse the drawing \(SpecError\)/,
+  }),
+  // #322: two names that differ only at the end, cut to the same text.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy paints two cut names that read alike',
+    plant: plantChart(drawn('planted-twins', '', mark('rect', 'x="0" y="80" width="300" height="40"', 'Um', '10')
+      + ink(100, 160, 14, 'Manutenção corretiva de…', ' text-anchor="middle"') + ink(300, 160, 14, 'Manutenção corretiva de…', ' text-anchor="middle"'))),
+    fix: /planted-twins[^\n]*the cut names "Manutenção corretiva de…" and "Manutenção corretiva de…" read alike\n\s+→ make charts.py tell the cut names apart/,
+  }),
+  // #322: «152» and «5.334» set 10 px apart at 72 px.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy paints two big numbers closer than half their size',
+    plant: plantChart(drawn('planted-crowded-numbers', '', mark('rect', 'x="0" y="150" width="300" height="40"', 'Um', '152')
+      + ink(140, 100, 72, '152', ' text-anchor="end"') + ink(150, 100, 72, '5.334'))),
+    fix: /planted-crowded-numbers[^\n]*the big numbers "152" and "5.334"[^\n]*closer than half their size\n\s+→ make charts.py separate numbers set side by side by at least half their size/,
+  }),
+  // #322: the name of the second bar sits 6.8 px under the first bar and 9.6 px over its own.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy sets the name of a bar nearer the bar above than its own',
+    plant: plantChart(drawn('planted-squeezed', '', mark('rect', 'x="0" y="30" width="300" height="28"', 'Um', '12') + ink(0, 22, 20, 'Um')
+      + mark('rect', 'x="0" y="94" width="200" height="28"', 'Dois', '8') + ink(0, 80, 20, 'Dois'))),
+    fix: /planted-squeezed[^\n]*"Dois" is [\d.]+ px from its own bar and [\d.]+ px from the bar above\n\s+→ make charts.py leave the gap from a bar to the next name at twice the gap from a name to its own bar/,
+  }),
+  // #322: two numbers over their points and one under, in a figure that asks for one side.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy writes its value labels on both sides of the points',
+    plant: plantChart(drawn('planted-sides', ' data-expect-one-side', mark('circle', 'cx="60" cy="120" r="6"', 'a', '12')
+      + mark('circle', 'cx="160" cy="120" r="6"', 'b', '18') + mark('circle', 'cx="260" cy="120" r="6"', 'c', '25')
+      + ink(60, 92, 24, '12', ' text-anchor="middle"') + ink(160, 92, 24, '18', ' text-anchor="middle"') + ink(260, 160, 24, '25', ' text-anchor="middle"'))),
+    fix: /planted-sides[^\n]*the value labels sit on both sides of their marks, 2 above \(12, 18\) against 1 below \(25\), and data-expect-one-side asks for one\n\s+→ make charts.py choose one side for every value label of the chart/,
+  }),
+  // #322: a value written 200 px from its bar, as when a reference line pushed it away.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy writes a value far from its own mark',
+    plant: plantChart(drawn('planted-far', ' data-expect-near="10,6 mil"', mark('rect', 'x="0" y="60" width="100" height="40"', 'Voltar em 36 meses', '10,6 mil')
+      + ink(300, 88, 20, '10,6 mil'))),
+    fix: /planted-far[^\n]*the value "10,6 mil" is [\d.]+ px from its mark \(\d+ px at most\)\n\s+→ keep each value label beside its own mark/,
+  }),
+  // #322: sixteen columns in a box that holds no name with three letters: the drawer refuses
+  // the drawing, and the ruler passes on what the assembler said.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart declared in the corpus copy asks for sixteen columns in a box too narrow for their names',
+    plant: plantChart(`<figure class="chart" data-spec="planted-narrow"><script type="application/json">{"form": "columns", "width": 560, "height": 300, "data": [${CROWDED}]}</script></figure>`),
+    fix: /did not draw a declared chart -- slide 1: chart not drawn \(form: columns\): columns: the name "Norte" does not fit its column at 12 px[^\n]*\n\s+→ change the declaration as the warning says/,
   }),
 ]);

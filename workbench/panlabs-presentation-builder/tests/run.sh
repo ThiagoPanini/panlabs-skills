@@ -47,7 +47,14 @@
 #                        tracked deck under decks/ is assembled beside its source,
 #                        photographed at 1280 x 720 and judged against the expected.json
 #                        beside it. If the file is not built, not self-contained or not
-#                        painted, there is nothing for any later layer to measure.
+#                        painted, there is nothing for any later layer to measure. Last in
+#                        the layer, check-source (#319) proves it measures (eleven copies of
+#                        the assembler, each with one reading of a hand-written source put
+#                        back -- a comment read as markup, a tag that ends at a > inside an
+#                        attribute, a section closed at the first </section> -- must go red
+#                        naming the repair), then plants each of those sources and judges
+#                        what the stage paints and what the assembler warns. It stands on
+#                        nothing above it.
 #
 #   2  THE RENDER CHECK  check-render proves it measures (a deck that fails goes red; a
 #                        new ruler is found by scan and its hint leaves the exit code
@@ -292,6 +299,8 @@ done
 for deck in "${DECKS[@]}"; do
   step "decks/${deck%%=*}" node "$HERE/check-deck.cjs" "${deck#*=}"
 done
+step "check-source proves it measures" node "$HERE/check-source.proof.cjs"
+step "malformed sources · what the assembler reads from them" node "$HERE/check-source.cjs"
 end_layer 1
 
 echo

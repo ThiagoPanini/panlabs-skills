@@ -217,6 +217,7 @@ Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>`, 
 - Conteúdo: HTML comum sobre o kit. Estilo inline vale para a geometria do que é único; cor e fonte vêm dos tokens.
 - Ícone: `<i data-icon="search" data-size="40"></i>`, com o nome do ícone no Lucide. O montador embute só os usados.
 - Gráfico: nunca é digitado. Um `<figure class="chart">` declara dado, forma e destaque num JSON, e o montador desenha o SVG.
+- Marcação mal fechada: o montador lê a fonte como o HTML lê (o comentário `<!-- -->` não entra no deck, o `>` dentro de aspas não fecha a tag, e uma `<section>` usada como bloco fecha com o próprio `</section>`), e avisa o que não consegue fazer: uma `<section>` sem `class="slide"` ou sem `</section>`, um `data-icon` que não virou ícone, e tudo o que estiver fora de uma `<section>`, como um `<style>` no topo, que ele descarta. O estilo vai inline no slide.
 
 ## Os comandos, por inteiro
 

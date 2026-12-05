@@ -1,5 +1,5 @@
 {
-  "slides": 5,
+  "slides": 6,
   "background": "#0A0A0A",
   "backgrounds": {},
   "icons": {
@@ -13,7 +13,8 @@
   },
   "charts": {
     "3": 1,
-    "5": 2
+    "5": 2,
+    "6": 1
   },
   "warnings": [
     "unknown icon: no-such-icon",
@@ -22,7 +23,8 @@
     "slide 3: chart drawn, but no form reads color -- drop it",
     "slide 4: data-step-in=\"acende\" is now \"light\"",
     "slide 4: chart not drawn (form: spark): spark: \"highlight\": \"último\" is now \"last\"",
-    "slide 5: chart not drawn: the figure holds no <script type=\"application/json\"> declaration"
+    "slide 5: chart not drawn: the figure holds no <script type=\"application/json\"> declaration",
+    "slide 6: chart drawn, but its years 2012, 2019, 2022, 2024, 2025 are 7, 3, 2, 1 years apart"
   ],
   "steps": {
     "4": 1

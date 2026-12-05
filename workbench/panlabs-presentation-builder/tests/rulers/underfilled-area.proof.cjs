@@ -14,7 +14,8 @@
 //     text in the middle band (the context-economy 12 has dividers and is clean),
 //   - a chart of two bars in a tall box, the void between them: the extent of the box says
 //     full, the ink says a hole (the "gap" kind, which the compositor of a cold run had
-//     grown the figure into, to obey the old height line).
+//     grown the figure into, to obey the old height line). The drawer no longer draws that
+//     hole (#323: it centres the block), so the plant is an svg drawn by hand.
 //
 // THE LINES, one plant each: a low card at the top of the body (height), a narrow card
 // (width), and the content hanging low under a gap (hangs low). The plants go through
@@ -35,8 +36,9 @@ const body = (html, style = '') => `<div class="body"${style ? ` style="${style}
 const box = (height) => `<div style="height:${height}px;border:1px solid var(--rule);background:var(--surface)"></div>`;
 // The hero of a cold run: a giant number beside a bars chart of the given height and marks.
 const chart = (height, data) => `<figure class="chart" style="flex:none;align-self:center"><script type="application/json">${JSON.stringify({ form: 'bars', width: 596, height, unit: '%', about: 'Pedidos de demissão durante o experimento', highlight: data[1][0], accent: false, data })}</script></figure>`;
+// A chart with a hole between its two marks, set down by hand: 162 px of nothing in a box of 290.
+const HOLE = '<figure class="chart" style="flex:none;align-self:center"><svg xmlns="http://www.w3.org/2000/svg" width="596" height="290" viewBox="0 0 596 290" fill="none" role="img" aria-label="Duas barras"><rect x="0" y="20" width="420" height="44" rx="4" fill="var(--bar)"/><rect x="0" y="226" width="280" height="44" rx="4" fill="var(--accent)"/></svg></figure>';
 const hero = (figure) => `<div class="body" style="display:flex;gap:56px"><div style="width:500px;flex:none;display:flex;align-items:center"><div class="t-num-xl accent nowrap" style="font-size:196px">−33%</div></div>${figure}</div>`;
-const TWO = [['Escritório, cinco dias', 7.2], ['Híbrido, dois dias em casa', 4.8]];
 const SIX = [['Escritório, cinco dias', 7.2], ['Escritório, quatro dias', 6.9], ['Híbrido, três dias em casa', 6.1], ['Híbrido, dois dias em casa', 4.8], ['Híbrido, um dia em casa', 5.4], ['Remoto, cinco dias', 5.9]];
 const plant = (title, bodyHtml, subtitle = 'O defeito mora no corpo.') => (source) => withSlide(source, 2, slideOf({ title, subtitle, body: bodyHtml }));
 
@@ -125,8 +127,8 @@ conclude('underfilled-area', [
   // The void between the marks of a chart: two bars in a box of 290 px, beside a giant number.
   ...hintCase({
     ruler: 'underfilled-area',
-    defect: 'slide 2 draws a bars chart of two marks in a box of 290 px, with 135 px of void between them',
-    plant: plant('Duas barras num vão.', hero(chart(290, TWO))),
+    defect: 'slide 2 sets down a chart of two marks in a box of 290 px, with 162 px of void between them',
+    plant: plant('Duas barras num vão.', hero(HOLE)),
     expect: { slide: 2, measure: /^the chart leaves \d+ px empty between its marks, \d+(\.\d)?% of its height, over 35%/ },
   }),
   // The strip of numbers centred in a body: it keeps its hint, and the hint no longer says to centre.

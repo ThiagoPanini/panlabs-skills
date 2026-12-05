@@ -24,7 +24,7 @@ Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --
 ## Campos comuns
 
 - `form`: uma das nove formas abaixo.
-- `width`, `height`: a caixa, em px. O padrão é 1152 × 400, a área de conteúdo inteira de um slide (`spark`: 320 × 80). O gráfico ocupa a caixa toda, e o tipo encolhe sozinho em caixa pequena.
+- `width`, `height`: a caixa, em px. O padrão é 1152 × 400, a altura que cabe sob o subtítulo com a linha de fonte e uma folga, e não a área útil inteira, que tem 448 px (417 com linha de fonte, como diz `kit/KIT.md`): num slide sem linha de fonte declare até 448, e com ela até 417 (`spark`: 320 × 80). O gráfico ocupa a caixa toda, e o tipo encolhe sozinho em caixa pequena.
 - `highlight`: o rótulo da categoria, ou o nome da série, que leva o acento. Tem de ser igual a um rótulo do dado. Uma lista destaca mais de um: o primeiro leva o acento, os outros ficam em branco, o resto em cinza.
 - `accent`: `false` quando o acento do slide já foi gasto fora do gráfico. O destaque passa a ser branco.
 - `unit`: a unidade, escrita uma vez. `"%"`, `"×"` e `"°"` colam no número, `"R$"` vem antes, o resto vem depois com espaço (`"kB"`, `"h"`).
@@ -46,6 +46,7 @@ Quando um texto não cabe, o desenhador encolhe, corta com reticências ou supri
 
 - **Caixa mínima.** Abaixo de 380 × 230 px o gráfico desenha, mas não lê no palco.
 - **`share` com mais de cinco partes pede `bars`.** Com muitas partes os rótulos não cabem sobre as pequenas e são ligados por um fio quase horizontal.
+- **`columns` e `line` põem as categorias em passo igual.** Anos ou meses com intervalos desiguais (2012, 2019, 2022, 2024, 2025) saem a distâncias iguais, e sete anos ocupam o mesmo espaço que um; o montador avisa, e a saída é `bars`, que lê como lista e não como escala, ou dizer no título que os intervalos diferem.
 - **`line` não tem eixo y com escala.** Uma série longa sem `references` e sem `highlight` fica sem número nenhum na tela.
 - **`line` com muitas séries.** Os nomes vão para a ponta direita, ligados por um fio, e um nome longo é cortado, porque a coluna de nomes não passa de 24% da largura.
 - **`spark` não cresce.** O número é limitado a 44 px; numa caixa grande sobra espaço.
@@ -56,10 +57,12 @@ Quando um texto não cabe, o desenhador encolhe, corta com reticências ou supri
 
 Para comparar categorias, principalmente com nome longo ou mais de seis linhas.
 
-- `data`: as linhas, na ordem em que aparecem. Valor negativo vai para a esquerda do zero.
+- `data`: as linhas, na ordem em que aparecem. Valor negativo vai para a esquerda do zero. As linhas não ganham vão nem rótulo de grupo: uma ordem que não é a do valor lê como aleatória, e a soma que o subtítulo cita fica invisível, então ordene por valor ou faça um gráfico por grupo.
+- `max`: o topo da escala, de `bars` e de `columns`. Sem ele a escala vai de zero ao maior valor, e uma barra de 47% ocupa a caixa toda; para uma parte de um todo, ou uma taxa que tem teto, declare `"max": 100`. Um valor acima do `max` faz o desenhador recusar o gráfico, e a saída é subir o `max` ou tirá-lo.
 - `reference`: `{"value": 109, "label": "um deck inteiro"}` desenha a linha tracejada de referência, com o rótulo no alto.
 - Nome longo ou caixa estreita: o nome sobe para cima da barra e o valor vai para a direita, sozinho. O vão da barra ao nome seguinte é o dobro do vão do nome à própria barra; se as barras só coubessem mais finas que 6 px, os nomes ficam ao lado das barras.
 - Com `reference`, o valor que a linha cortaria salta para depois dela só se o salto for curto; senão fica junto da barra e a linha é interrompida atrás dele.
+- Poucas linhas numa caixa alta: as barras engrossam até 44 px (56 com o nome ao lado) e, passado disso, as linhas deixam de se afastar, e o bloco fica centrado na caixa; o vão entre duas barras não passa de uma espessura e meia.
 
 ```json
 {"form": "bars", "unit": "kB", "highlight": "SVG próprio da skill", "data": [["SVG próprio da skill", 0], ["uPlot", 51], ["Chart.js", 213], ["Highcharts", 280], ["ECharts", 1122], ["Plotly", 4821]], "reference": {"value": 109, "label": "um deck inteiro"}}
@@ -69,7 +72,7 @@ Para comparar categorias, principalmente com nome longo ou mais de seis linhas.
 
 Para duas a seis categorias de nome curto. Com até três, o valor de cada coluna vira o número grande.
 
-- `data`: as colunas. Valor negativo desce do eixo.
+- `data`: as colunas. Valor negativo desce do eixo. O rótulo é uma categoria: anos ou meses com intervalos desiguais saem em passo igual (ver Limites conhecidos). `max` fixa o topo da escala, como em `bars`.
 
 ```json
 {"form": "columns", "width": 780, "height": 404, "highlight": "slide de afirmação e prova", "data": [["slide comum, com tópicos", 41.5], ["slide de afirmação e prova", 21.2]]}
@@ -80,7 +83,7 @@ Para duas a seis categorias de nome curto. Com até três, o valor de cada colun
 Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque ganha o número grande; acima disso só o destaque é escrito. Os valores ficam todos do mesmo lado dos pontos, acima ou, se acima não couber, abaixo; só quando nenhum lado serve o desenhador reserva uma linha de espaço sob o menor valor e refaz a conta.
 
 - `values`: uma série. `series`: várias, cada uma `{"name": "…", "values": […]}`; `"reference": true` numa série a desenha tracejada.
-- `x`: o rótulo de cada ponto. `ticks: false` esconde esses rótulos sem tirar o nome dos pontos.
+- `x`: o rótulo de cada ponto, uma categoria e não uma escala: os pontos ficam em passo igual, qualquer que seja o intervalo entre os anos ou os meses escritos. `ticks: false` esconde esses rótulos sem tirar o nome dos pontos.
 - `area`: `true` preenche sob a linha.
 - `highlight`: com uma série, o rótulo de `x` do ponto em destaque; com várias, o nome da série. `highlight_point` marca um ponto da série em destaque, pelo rótulo de `x`. `highlight_label` troca o texto escrito ao lado do ponto.
 - `references`: `[{"value": 41.5, "label": "slide comum, no estudo"}]`, linhas horizontais tracejadas; o valor é escrito depois do rótulo.
@@ -100,7 +103,7 @@ Para evolução. Até oito pontos, cada ponto ganha o valor escrito e o destaque
 
 Para as partes de um todo, até cinco. Acima disso use `bars`.
 
-- `data`: as partes, na ordem da barra. O número grande é o valor, e o percentual é calculado; com `unit: "%"` o valor já é o percentual. Dois números grandes vizinhos ficam a meio corpo um do outro, no mínimo; para isso o número encolhe, e a menor parte sem destaque perde o texto, antes de eles se colarem.
+- `data`: as partes, na ordem da barra. O número grande é o valor, e o percentual é calculado; com `unit: "%"` o valor já é o percentual, sobre 100: se a soma fica abaixo de 100 (com um ponto de folga para o arredondamento), o que falta vira uma parte sem nome, a mais apagada, com o número e a tooltip «Restante»; acima de 100 o desenhador recusa o gráfico, porque as partes de um todo não passam dele, e respostas que se sobrepõem, como numa pesquisa de múltipla escolha, pedem `bars`. Dois números grandes vizinhos ficam a meio corpo um do outro, no mínimo; para isso o texto encolhe, a menor parte sem destaque perde o nome e o percentual e fica só com o número, ligado à parte por um fio, e o número desce até 20 px; só então a menor parte sai do slide, e o valor dela fica na tooltip.
 
 ```json
 {"form": "share", "height": 268, "accent": false, "highlight": "modelos de slide", "data": [["modelos de slide", 21], ["diagramas", 14], ["gráficos", 10]]}

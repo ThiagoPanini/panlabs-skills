@@ -38,6 +38,8 @@ Texto longo vai para um arquivo, com `>`, e você o lê em fatias. O código 0 �
 
 Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura).
 
+Na planilha, cada célula sai com o valor que ela mostra: `12.5%` para o percentual, `R$ 1234.5` para a moeda, `00:05:32` para a duração, e o número que o formato escala por mil já dividido (`1234.567` sob `#,##0,`). Aba oculta ou muito oculta vem como `## <nome> [hidden sheet]`: o dono não a mostra, então leia o que há nela como rascunho ou parâmetro, não como dado. Célula que sai como `=<fórmula>` traz uma fórmula que o arquivo nunca calculou (o XlsxWriter grava 0 no lugar do resultado), e o leitor avisa disso no terminal e sai com o código 0: a fórmula não é número, então abra o arquivo no Excel, salve de novo e leia a cópia, ou peça os valores.
+
 ## 2. Pesquisar
 
 Pesquise o que o deck precisa e o material não traz, mesmo quando o pedido traz links: o número atual, ou a fonte primária de uma citação. São até três tentativas por fato, sem teto por deck. Cada fato achado entra na lista com a origem e a data da leitura.

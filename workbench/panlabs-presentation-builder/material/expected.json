@@ -50,5 +50,65 @@
       "O primeiro número é a espera: 38% menor."
     ],
     "absent": ["-->", "00:00", "<i>"]
+  },
+  "duration-mmss.xlsx": {
+    "first": "## Tempo",
+    "last": "Farol | 23:00 | 00:12:34 | 2026-09-30 23:59:59",
+    "contains": [
+      "Equipe | Abertura (h:mm) | TMA (mm:ss) | Fechado em",
+      "Cartografia | 08:30 | 00:05:32 | 2026-07-31 14:30:45",
+      "Correnteza | 13:45 | 00:00:45 | 2026-08-31 09:05:00"
+    ]
+  },
+  "duration-hours.xlsx": {
+    "first": "## Horas",
+    "last": "Setembro | 160:00 | 160 | 160:00:00 | 120:00",
+    "contains": [
+      "Julho | 37:30 | 37 | 37:30:00 | 62:05",
+      "Agosto | 12:00 | 12 | 12:00:00 | 00:45"
+    ]
+  },
+  "percent-and-scale.xlsx": {
+    "first": "## Resultado",
+    "last": "Farol | 150% | 50% | 987.654 | 987654 | 987.654321",
+    "contains": [
+      "Cartografia | 12.5% | 40% | 1234.567 | 1234567 | 1234.56789",
+      "Correnteza | 3% | 35% | 2500 | 2500000 | 2500"
+    ]
+  },
+  "formulas-xlsxwriter.xlsx": {
+    "first": "## Resumo",
+    "last": "Total | =SUM(B2:B4) | =SUM(C2:C4) | =SUM(D2:D4) | =D5/B5",
+    "contains": [
+      "Cartografia | R$ 1200 | R$ 800 | =B2-C2 | =D2/B2",
+      "Farol | R$ 2300 | R$ 1900 | =B4-C4 | =D4/B4"
+    ],
+    "warns": ["10 cells hold a formula", "Resumo!D2", "save it again"]
+  },
+  "formulas-openpyxl.xlsx": {
+    "first": "## Chamados",
+    "last": "Média |  | =AVERAGE(C2:C5)",
+    "contains": [
+      "Norte | Atlas | 210",
+      "Total |  | =SUM(C2:C5)"
+    ],
+    "warns": ["2 cells hold a formula", "Chamados!C6", "save it again"]
+  },
+  "hidden-sheets.xlsx": {
+    "first": "## Atendimento",
+    "last": "taxa | 0.07",
+    "contains": [
+      "## Rascunho antigo [hidden sheet]",
+      "Total (versão descartada) | 4321",
+      "## Parâmetros [hidden sheet]"
+    ],
+    "absent": ["## Atendimento [hidden sheet]"]
+  },
+  "currency.xlsx": {
+    "first": "## Preços",
+    "last": "Mouse | R$ 98 | $75.25 | -€2 | 0.1 | 42",
+    "contains": [
+      "Notebook | R$ 1234.5 | $99.9 | €15.5 | 0.07 | 1234567890123460"
+    ]
   }
 }

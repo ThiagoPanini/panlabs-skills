@@ -6,16 +6,17 @@
 // counts, a dash glued between two words, a capital label broken by hand mid-phrase, and a
 // statement whose line ends in a preposition.
 //
-// Three plants sit just inside the line and the ruler must leave them alone: an orphan in
+// Four plants sit just inside the line and the ruler must leave them alone: an orphan in
 // small text (the approved slides carry thirty-odd, all under 24 px), a capital label whose
-// two lines are two facts (cold run C4 slide 01, a false alarm of the prototype), and a
-// capital label that wraps by itself (kit example 43, the owner's reference). approvedClean
-// holds the same line from the other side: the 58 approved slides list nothing.
+// two lines are two facts (cold run C4 slide 01, a false alarm of the prototype), a capital
+// label that wraps by itself (kit example 43, the owner's reference), and a cover broken by
+// hand after an article, as the approved one is. approvedClean holds the same line from the
+// other side: the 58 approved slides list nothing.
 const { rulerCase, conclude } = require('../proof_driver.cjs');
 const { approvedClean, quietCase, withSlide, slideOf, limit } = require('../hint_driver.cjs');
 
 const ORPHAN_SIZE = limit('line-breaks', 'ORPHAN_SIZE');
-const STATEMENT_SIZE = limit('line-breaks', 'STATEMENT_SIZE');
+const DISPLAY_SIZE = limit('line-breaks', 'DISPLAY_SIZE');
 
 // A slide with no title: one block of large text in the middle of the stage, as a closing,
 // a statement or a quote is composed.
@@ -95,6 +96,11 @@ conclude('line-breaks', [
     })),
     slide: 2,
   }),
+  ...quietCase({
+    ruler: 'line-breaks',
+    defect: `slide 2 breaks a cover title by hand after "da", at a size from ${DISPLAY_SIZE} px, as the approved cover «Fora da / janela.» does`,
+    plant: (source) => withSlide(source, 2, bare('<h1 class="t-cover" style="margin:0">Fora da<br>janela.</h1>')),
+    slide: 2,
+  }),
   ...approvedClean('line-breaks'),
 ]);
-void STATEMENT_SIZE;

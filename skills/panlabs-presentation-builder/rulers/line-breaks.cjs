@@ -19,10 +19,13 @@
 //            Two facts on two lines («Turma de jornalistas / 15 minutos») end in neither,
 //            and a label that wraps by itself in its column is not measured: kit example 43,
 //            which the owner approved, carries one
-//   phrase   a line of a block at PHRASE_SIZE px or more that is not the last and ends in an
-//            article, a preposition or a conjunction («Pergunte com / quem ele está»). The
-//            approved slides carried four, at 84 to 112 px, and were corrected with the
-//            ruler (#327); a proper name parted in two stays with the eye
+//   phrase   a line of a block from PHRASE_SIZE px up to DISPLAY_SIZE that is not the last and
+//            ends in an article, a preposition or a conjunction («Pergunte com / quem ele
+//            está»). The approved slides carried four, at 84 to 112 px, and were corrected
+//            with the ruler (#327). From DISPLAY_SIZE up -- the cover at 196 px, the
+//            transition at 232 -- the lines are broken by hand to fill the width, as
+//            kit/KIT.md asks of a cover, and the owner's approved cover is «Fora da /
+//            janela.»: they stay with the eye, like a proper name parted in two
 //
 // A line is what the browser painted: each word's box is read, and the words that share a
 // row are one line. The page only reads; judge holds the thresholds, so each is named here
@@ -33,6 +36,7 @@ const STATEMENT_SIZE = 84;
 const STATEMENT_LINES = 2;
 const DASH_SIZE = 34;
 const PHRASE_SIZE = 84;
+const DISPLAY_SIZE = 150;
 // What a line must not end on in large text: the articles, the prepositions and the
 // conjunctions of Portuguese and of English, in lower case, whole. A short list on purpose:
 // every word on it is one a phrase cannot end on.
@@ -53,6 +57,7 @@ module.exports = {
   STATEMENT_LINES,
   DASH_SIZE,
   PHRASE_SIZE,
+  DISPLAY_SIZE,
 
   // In the page: each block of text on the slide with its lines -- the words of the line,
   // how many are words, whether a <br> opens it, and its size.
@@ -177,8 +182,8 @@ module.exports = {
           if (!next.br && /^(R\$|US\$|€|\$)?\d[\d.,]*%?$/.test(tail) && (UNIT.test(head) || /^\p{Ll}/u.test(head))) {
             say('number', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, the number parted from what it counts`);
           }
-          if (line.size >= PHRASE_SIZE && functional(tail)) {
-            say('phrase', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, a break in the middle of a phrase at ${line.size} px (limit: no article, preposition or conjunction at the end of a line from ${PHRASE_SIZE} px)`);
+          if (line.size >= PHRASE_SIZE && line.size < DISPLAY_SIZE && functional(tail)) {
+            say('phrase', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, a break in the middle of a phrase at ${line.size} px (limit: no article, preposition or conjunction at the end of a line from ${PHRASE_SIZE} to ${DISPLAY_SIZE} px)`);
           }
         });
 

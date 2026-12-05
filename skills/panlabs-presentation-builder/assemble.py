@@ -5,8 +5,8 @@
     python3 assemble.py <deck>/source.html --fragment    writes <deck>/deck.fragment.html
 
 The source is an HTML fragment: a <title> with the deck's name -- and, in its lang, the
-deck's language, pt-BR when it names none -- and one <section class="slide"> per slide, in
-order. The assembler writes the header strip and the
+deck's language (or the lang of an <html> around it), pt-BR when it names none -- and one
+<section class="slide"> per slide, in order. The assembler writes the header strip and the
 page counter, inlines every icon cited by name, draws every declared chart with charts.py
 (#278), moves each presenter note to the notes panel, and joins the embedded fonts, the
 kit's CSS and the stage runtime into a single file saved beside the source. --fragment
@@ -19,8 +19,10 @@ skill does not carry, a chart declaration the drawer cannot draw, a <section> th
 closed or has no class="slide", something written outside every slide -- it prints as a
 warning that says what to change and leaves visible on the slide, and the assembly still
 finishes. It reads the source as HTML reads it where that matters: a comment is not read,
-a > inside a quoted attribute ends no tag, and a <section> used as a block does not end
-the slide (#319). Everything it reads lives inside this skill, found from this file's own
+a > inside a quoted attribute ends no tag, a <section> used as a block does not end
+the slide (#319), and an attribute is read in either quote, bare, in any case -- an icon by
+its data-icon, an arrow, a chart and a note by their class, whatever else the tag carries
+(#321). Everything it reads lives inside this skill, found from this file's own
 folder.
 """
 import base64
@@ -85,24 +87,30 @@ warnings = []
 _icon_nodes = None
 
 
-def attr(tag, name):
-    found = re.search(r'\b%s="([^"]*)"' % re.escape(name), tag)
-    return found.group(1) if found else None
-
-
 # A tag's attributes up to its closing >, stepping over a quoted value: a > inside "..." or
 # '...' is HTML like any other and ends nothing (#319). Every pattern that reads a tag is
 # built on it.
 ATTRS = r'''(?:"[^"]*"|'[^']*'|[^>"'])*'''
 SECTION_TAG = re.compile(r'<(/?)section\b(%s)>' % ATTRS, re.I)
 # What a source may hold outside its slides and lose nothing visible: the document shell.
-SHELL = re.compile(r'<!doctype\b[^>]*>|</?(?:html|head|body)\s*>|<meta\b%s>' % ATTRS, re.I)
+SHELL = re.compile(r'<!doctype\b[^>]*>|</?(?:html|head|body)\b%s>|<meta\b%s>' % (ATTRS, ATTRS), re.I)
+# One attribute of a tag, read the way HTML reads it (#321): the name in any case, and a value
+# in double quotes, in single quotes or bare -- or none at all.
+ATTR_PAIR = re.compile(r'''([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?''')
+
+
+def attr(tag, name):
+    """The value of an attribute of a tag: None when the tag has no such attribute, and an
+    empty string when it has it with no value."""
+    for found in ATTR_PAIR.finditer(tag):
+        if found.group(1).lower() == name:
+            return next((value for value in found.groups()[1:] if value is not None), '')
+    return None
 
 
 def classes(opening):
-    """The class names of an opening tag, in either quote."""
-    found = re.search(r'(?<![\w-])class\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', opening)
-    return ((found.group(1) or found.group(2) or '') if found else '').split()
+    """The class names of an opening tag, in either quote or bare."""
+    return (attr(opening, 'class') or '').split()
 
 
 def without_comments(source):
@@ -193,9 +201,44 @@ def inline_icon(tag, number):
         html.escape(size, quote=True), html.escape(size, quote=True), body)
 
 
+def rewrite_attr(opening, name, change):
+    """The opening tag with one attribute rewritten as change(its value, or None when it has none):
+    one attribute, in whatever quote it was written, never a second one the browser would ignore."""
+    for found in ATTR_PAIR.finditer(opening):
+        if found.group(1).lower() == name:
+            old = next((value for value in found.groups()[1:] if value is not None), '')
+            return '%s%s="%s"%s' % (opening[:found.start()], name, change(old).replace('"', '&quot;'), opening[found.end():])
+    body, close = (opening[:-2], '/>') if opening.endswith('/>') else (opening[:-1], '>')
+    return '%s %s="%s"%s' % (body.rstrip(), name, change(None).replace('"', '&quot;'), close)
+
+
 def with_class(opening, name):
     """The opening tag with one more class."""
-    return re.sub(r'\bclass="([^"]*)"', lambda m: 'class="%s %s"' % (m.group(1), name), opening, count=1)
+    return rewrite_attr(opening, 'class', lambda old: '%s %s' % (old, name) if old else name)
+
+
+def with_style(opening, declarations):
+    """The opening tag with declarations added to the style it has, or in a style of its own."""
+    return rewrite_attr(opening, 'style', lambda old: '%s;%s' % (old.strip().rstrip(';'), declarations) if old and old.strip() else declarations)
+
+
+# A chart's declaration is the <script> of a figure whose type is application/json, in either
+# quote and with any other attribute; a <figcaption> may sit beside it (#321).
+SCRIPT = re.compile(r'<script\b(%s)>(.*?)</script\s*>' % ATTRS, re.S | re.I)
+FIGCAPTION = re.compile(r'<figcaption\b%s>.*?</figcaption\s*>' % ATTRS, re.S | re.I)
+
+
+def clip(text, size=60):
+    text = ' '.join(text.split())
+    return text if len(text) <= size else text[:size] + '...'
+
+
+def declaration(body):
+    """The JSON of the figure's declaration, and what the figure holds before and after it."""
+    for script in SCRIPT.finditer(body):
+        if (attr(script.group(1), 'type') or '').strip().lower() == 'application/json':
+            return script.group(2), body[:script.start()], body[script.end():]
+    return None
 
 
 def draw_figure(match, number):
@@ -203,21 +246,23 @@ def draw_figure(match, number):
     JSON declaration, kept as it stands when it already holds an <svg>, and marked and
     warned when it holds neither -- a chart never leaves the slide silently."""
     opening, body = match.group(1), match.group(2)
-    if not re.search(r'\bclass="(?:[^"]*\s)?chart(?:\s[^"]*)?"', opening):
+    if 'chart' not in classes(opening):
         return match.group(0)
-    declared = re.fullmatch(r'\s*<script type="application/json">(.*?)</script>\s*', body, re.S)
-    if declared:
-        return draw_chart(opening, declared.group(1), number)
+    found = declaration(body)
+    if found:
+        return draw_chart(opening, found[0], number, found[1], found[2])
     if '<svg' in body:
         return match.group(0)
+    held = clip(body)
     warnings.append('slide %d: chart not drawn: the figure holds no <script type="application/json"> '
-                    'declaration -- put the chart\'s JSON inside it, and nothing else' % number)
+                    'declaration%s -- put the chart\'s JSON inside it, and nothing else' % (number, ' (it holds "%s")' % held if held else ''))
     return '%s%s</figure>' % (with_class(opening, 'assembly-warning'), 'gráfico sem declaração')
 
 
-def draw_chart(opening, raw, number):
-    """A declared chart is drawn by charts.py into its own figure. One that cannot be drawn
-    stays marked at the size it declared, and the warning says what to change."""
+def draw_chart(opening, raw, number, before='', after=''):
+    """A declared chart is drawn by charts.py into its own figure, with what stood beside the
+    declaration kept beside the drawing. One that cannot be drawn stays marked at the size it
+    declared, and the warning says what to change."""
     try:
         spec = json.loads(raw, parse_float=Decimal)
     except json.JSONDecodeError as error:
@@ -234,14 +279,18 @@ def draw_chart(opening, raw, number):
             if ignored:
                 warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
                                 'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
-            return '%s%s</figure>' % (opening, svg)
+            extra = clip(FIGCAPTION.sub('', before + after))
+            if extra:
+                warnings.append('slide %d: the chart\'s figure holds more than its declaration ("%s") -- it stays beside the drawing: '
+                                'a figure holds the chart\'s JSON and, at most, a <figcaption>' % (number, extra))
+            return '%s%s%s%s</figure>' % (opening, before, svg, after)
     spec = spec if isinstance(spec, dict) else {}
     warnings.append('slide %d: chart not drawn (form: %s): %s' % (number, spec.get('form'), reason))
-    size = ''
+    marked = with_class(opening, 'assembly-warning')
     if isinstance(spec.get('width'), (int, float, Decimal)) and isinstance(spec.get('height'), (int, float, Decimal)):
-        size = ' style="width:%dpx;height:%dpx"' % (spec['width'], spec['height'])
+        marked = with_style(marked, 'width:%dpx;height:%dpx' % (spec['width'], spec['height']))
     form = spec.get('form') if isinstance(spec.get('form'), str) else 'sem forma'
-    return '%s>gráfico não desenhado · %s</figure>' % (with_class(opening, 'assembly-warning')[:-1] + size, html.escape(form))
+    return '%sgráfico não desenhado · %s</figure>' % (marked, html.escape(form))
 
 
 def font_faces():
@@ -264,24 +313,61 @@ def has_own_strip(inner):
     return bool(first) and 'head' in classes(first.group(1))
 
 
+def flag_unread(inner, number):
+    """What the source writes in a form the assembler does not read is warned with the form it
+    does, and marked on the slide where it can be: an icon or an arrow on a tag it cannot draw
+    in, a chart in anything but a <figure>. The reading is by name and class, never by the exact
+    text, so nothing of these is dropped without a word (#321)."""
+    def look(tag):
+        name, here = tag.group(1).lower(), tag.group(2)
+        icon = attr(here, 'data-icon')
+        if icon is not None:
+            warnings.append('slide %d: data-icon="%s" sits on a tag the assembler cannot turn into an icon: write it as '
+                            '<i data-icon="%s"></i>, with nothing inside' % (number, icon, icon) if icon else
+                            'slide %d: a data-icon with no name sits on a <%s>: write it as <i data-icon="search"></i>, '
+                            'with the name of the icon and nothing inside' % (number, name))
+        own = classes(here)
+        if 'arrow' in own and not re.match(r'\s*<svg\b', tag.string[tag.end():], re.I):
+            warnings.append('slide %d: <%s class="arrow"> %s, so no arrow is drawn in it: write it as <i class="arrow"></i>, '
+                            'with nothing inside' % (number, name, 'holds something' if name == 'i' else 'is not an <i>'))
+        if 'chart' in own and name != 'figure':
+            warnings.append('slide %d: <%s class="chart"> is not a <figure>, so no chart is drawn in it: write it as '
+                            '<figure class="chart"><script type="application/json">...</script></figure>' % (number, name))
+            return '%sgráfico não desenhado · não é um <figure>' % with_class(tag.group(0), 'assembly-warning')
+        return tag.group(0)
+    return re.sub(r'<([a-zA-Z][a-zA-Z0-9]*)\b(%s)>' % ATTRS, look, inner)
+
+
 def build_slide(opening, inner, number, total, notes):
     if 'slide' not in classes(opening):
         had = classes(opening)
         warnings.append('slide %d: the <section> %s, so the stage will not show it and the spoken line of every later slide '
                         'shifts -- write class="slide"' % (number, 'has class="%s"' % ' '.join(had) if had else 'has no class'))
 
-    # Presenter notes leave the slide: they are spoken, not shown.
+    # Presenter notes leave the slide: they are spoken, not shown. The <aside> is the one whose
+    # class names notes, in either quote and with any other attribute (#321). The line goes in a
+    # <div>, which holds whatever block the author wrote, and its NN / NN in a class of its own,
+    # so nothing of the author's is taken for the label.
+    taken = []
+
     def take_note(match):
-        notes.append('<p data-note-for="%d" hidden><b>%02d / %02d</b>%s</p>' % (number, number, total, match.group(1).strip()))
+        if 'notes' not in classes(match.group(1)):
+            return match.group(0)
+        taken.append(number)
+        notes.append('<div data-note-for="%d" hidden><span class="note-count">%02d / %02d</span>%s</div>'
+                     % (number, number, total, match.group(2).strip()))
         return ''
-    inner, taken = re.subn(r'<aside class="notes">(.*?)</aside>', take_note, inner, flags=re.S)
+    inner = re.sub(r'<aside\b(%s)>(.*?)</aside\s*>' % ATTRS, take_note, inner, flags=re.S | re.I)
     if not taken:
-        warnings.append('slide %d: no presenter note' % number)
+        other = re.search(r'<aside\b%s>' % ATTRS, inner, re.I)
+        warnings.append('slide %d: no presenter note%s' % (number, (
+            ' -- the slide holds %s, which is not read as one: write the spoken line in an <aside class="notes">' % clip(other.group(0), 40))
+            if other else ''))
     if not has_own_strip(inner) and attr(opening, 'data-head') != 'none':
         left = attr(opening, 'data-head') or ''
         right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
         inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
-    inner = re.sub(r'(<figure\b%s>)(.*?)</figure>' % ATTRS, lambda m: draw_figure(m, number), inner, flags=re.S)
+    inner = re.sub(r'(<figure\b%s>)(.*?)</figure\s*>' % ATTRS, lambda m: draw_figure(m, number), inner, flags=re.S | re.I)
     for entrance in re.findall(r'\bdata-step-in="([^"]*)"', inner):
         if entrance in RENAMED_ENTRANCES:
             warnings.append('slide %d: data-step-in="%s" is now "%s" -- the block rises until it is renamed'
@@ -289,24 +375,31 @@ def build_slide(opening, inner, number, total, notes):
         elif entrance not in ENTRANCES:
             warnings.append('slide %d: unknown step entrance data-step-in="%s" -- write "light" or "focus", or drop '
                             'the attribute for the default, which rises' % (number, entrance))
-    # An icon is an empty <i>, closed or self-closed; one that holds something, or is no <i>,
-    # stays as written, and is warned: left open, the browser would carry the rest of the
-    # slide, and every slide after it, inside it.
-    inner = re.sub(r'<i\b(%s)(?:/>|>\s*</i>)' % ATTRS,
-                   lambda m: inline_icon(m.group(0), number) if attr(m.group(1), 'data-icon') is not None else m.group(0), inner)
-    for tag in re.finditer(r'<[a-zA-Z][a-zA-Z0-9]*\b(%s)>' % ATTRS, inner):
-        if attr(tag.group(1), 'data-icon') is not None:
-            warnings.append('slide %d: data-icon="%s" sits on a tag the assembler cannot turn into an icon: write it as '
-                            '<i data-icon="%s"></i>, with nothing inside' % (number, attr(tag.group(1), 'data-icon'), attr(tag.group(1), 'data-icon')))
-    inner = re.sub(r'<i class="arrow">\s*</i>', '<i class="arrow">%s</i>' % FLOW_ARROW, inner)
+    # An icon is an empty <i>, closed or self-closed, and so is an arrow: the icon is the one that
+    # names data-icon, the arrow the one whose class names arrow, which keeps every other attribute
+    # it carries (KIT.md gives the arrow that arrives at a node the node's data-step). One that
+    # holds something, or is no <i>, stays as written, and is warned: left open, the browser would
+    # carry the rest of the slide, and every slide after it, inside it.
+    def draw_empty(match):
+        if attr(match.group(1), 'data-icon') is not None:
+            return inline_icon(match.group(0), number)
+        if 'arrow' in classes(match.group(1)):
+            return '<i%s>%s</i>' % (match.group(1), FLOW_ARROW)
+        return match.group(0)
+    inner = re.sub(r'<i\b(%s)(?:/>|>\s*</i\s*>)' % ATTRS, draw_empty, inner, flags=re.I)
+    inner = flag_unread(inner, number)
     return '%s%s</section>' % (opening, inner)
 
 
 def assemble(source, fragment=False):
     source = without_comments(source)
-    title = re.search(r'<title\b(%s)>(.*?)</title>' % ATTRS, source, re.S)
-    lang = (attr(title.group(1), 'lang') if title else None) or LANG
-    title = title.group(2).strip() if title else 'Deck'
+    title = re.search(r'<title\b(%s)>(.*?)</title>' % ATTRS, source, re.S | re.I)
+    page = re.search(r'<html\b(%s)>' % ATTRS, source, re.I)
+    # The deck's language: the <title>'s lang, else the <html>'s of a source that is a whole
+    # document, else pt-BR. pt_BR is the tag it means, pt-BR (#321).
+    lang = ((attr(title.group(1), 'lang') if title else None) or (attr(page.group(1), 'lang') if page else None) or LANG).strip().replace('_', '-')
+    # The title is HTML as the author wrote it, &amp; and all: it is written escaped once.
+    title = html.escape(html.unescape(title.group(2).strip() if title else 'Deck'))
     sections, outside = read_sections(source)
     if not sections:
         raise SystemExit('no <section class="slide"> in the source: write one section per slide')
@@ -329,7 +422,7 @@ def assemble(source, fragment=False):
     ]
     if fragment:
         # The host wraps the page in its own shell and may pin a light colour scheme.
-        return '\n'.join(['<title>%s</title>' % html.escape(title),
+        return '\n'.join(['<title>%s</title>' % title,
                           '<style>', ':root{color-scheme:dark}', fonts, kit_css, stage_css, WARNING_CSS, '</style>']
                          + body + ['']), len(sections)
     return '\n'.join([
@@ -338,7 +431,7 @@ def assemble(source, fragment=False):
         '<head>',
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        '<title>%s</title>' % html.escape(title),
+        '<title>%s</title>' % title,
         '<style>', fonts, kit_css, stage_css, WARNING_CSS, '</style>',
         '</head>',
         '<body>',

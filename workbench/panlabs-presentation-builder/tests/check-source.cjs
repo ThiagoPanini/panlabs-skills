@@ -26,6 +26,15 @@
 //   head-class       a block of the author's with class="head" does not take the strip       (C-099)
 //   attr-gt          a > inside an attribute value breaks no tag the assembler reads         (C-100)
 //   nested-section   a <section> used as a block does not end the slide                      (C-101)
+//   icon-forms       an icon in either quote, any case or unquoted is drawn; one on another tag is warned  (C-102)
+//   arrow-forms      an arrow keeps its data-step and is drawn; one with something inside is warned        (C-102)
+//   chart-forms      a figure in either quote, a figcaption and a <script> with attributes are read; a chart outside a <figure> is warned  (C-102)
+//   notes-forms      a spoken line in an <aside> of either quote or with other attributes is a note; any other aside says so  (C-102)
+//   lang-single      <title lang='en'> and an &amp; in the title: the lang is read and the title is not escaped twice  (C-103)
+//   lang-html        the lang of an <html> in a whole-document source is the deck's          (C-103)
+//   lang-underscore  lang="pt_BR" is written pt-BR and the key list stays in Portuguese       (C-103)
+//   note-markup      a <p>, a <ul> or a <b> in the spoken line stays in its note and is no label  (C-104)
+//   chart-style      a chart not drawn keeps the size it declared next to a style of its own     (C-106)
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -152,6 +161,114 @@ const CASES = [
     slides: [{ title: 'Slide 1' }, { title: 'Slide 2', note: ['Fala 2.'] }, { title: 'Slide 3', note: ['Fala 3.'] }],
     fix: 'make assemble.py close a slide at the </section> that matches its own <section>, counting the depth: a <section> used as a block closed the slide early, and slide 3 was read as part of it',
   },
+  {
+    name: 'icon-forms',
+    defect: 'an icon written with single quotes, in capitals, without quotes; a data-icon on a <span>; a data-icon with no name',
+    source: deck(
+      slide(1, { body: "<div class=\"body\"><i data-icon='search'></i></div>" }),
+      slide(2, { body: '<div class="body"><I DATA-ICON="search"></I></div>' }),
+      slide(3, { body: '<div class="body"><i data-icon=search data-size=32></i></div>' }),
+      slide(4, { body: '<div class="body"><span data-icon="search"></span></div>' }),
+      slide(5, { body: '<div class="body"><i data-icon>lupa</i></div>' })),
+    warnings: [/slide 4: .*data-icon="search".*<i data-icon="search"><\/i>/, /slide 5: .*data-icon.*no name/],
+    count: 5,
+    slides: [{ icons: 1 }, { icons: 1 }, { icons: 1 }, { icons: 0 }, { icons: 0 }],
+    fix: 'make assemble.py read an icon by its data-icon attribute whatever the quote, the case or the lack of quotes, and warn every data-icon it could not turn into one -- the one on a <span>, the one with no name: nothing is drawn and nothing is said otherwise',
+  },
+  {
+    name: 'arrow-forms',
+    defect: 'an arrow with data-step (as KIT.md asks), with single quotes and in capitals; an arrow with text in it and an arrow on a <span>',
+    source: deck(
+      slide(1, { body: "<div class=\"body\"><div class=\"flow\"><div class=\"node\">A</div><i class=\"arrow\" data-step=\"1\"></i><div class=\"node\">B</div><i class='arrow'></i><div class=\"node\">C</div><I CLASS=\"arrow\"></I><div class=\"node\">D</div></div></div>" }),
+      slide(2, { body: '<div class="body"><div class="flow"><div class="node">A</div><i class="arrow">vai</i><div class="node">B</div><span class="arrow"></span><div class="node">C</div></div></div>' }),
+      slide(3)),
+    warnings: [/slide 2: <i class="arrow"> holds something/, /slide 2: <span class="arrow"> is not an <i>/],
+    count: 3,
+    slides: [{ arrows: 3, stepped: 1 }, { arrows: 0 }, { arrows: 0 }],
+    fix: 'make assemble.py draw every empty <i> whose class names arrow, keeping the attributes it carries (KIT.md gives the arrow that arrives at a node the same data-step as the node), and warn an arrow it left undrawn',
+  },
+  {
+    name: 'chart-forms',
+    defect: 'a figure with single quotes, a <script> with an id and a <figcaption>; a chart in a <div>; a figure with a stray paragraph; a figure with only text',
+    source: deck(
+      slide(1, { body: `<div class="body"><figure class='chart'><script type='application/json' id="c1">{ "form": "bars", "width": 400, "height": 200, "data": [["Um", 3], ["Dois", 5]] }</script><figcaption>Fonte: relatório</figcaption></figure></div>` }),
+      slide(2, { body: '<div class="body"><div class="chart"><script type="application/json">{ "form": "bars", "width": 400, "height": 200, "data": [["Um", 3]] }</script></div></div>' }),
+      slide(3, { body: '<div class="body"><figure class="chart"><script type="application/json">{ "form": "bars", "width": 400, "height": 200, "data": [["Um", 3]] }</script><p>Um parágrafo solto</p></figure></div>' }),
+      slide(4, { body: '<div class="body"><figure class="chart">Texto solto</figure></div>' })),
+    warnings: [
+      /slide 2: .*<div class="chart">.*<figure class="chart">/,
+      /slide 3: .*holds more than.*Um parágrafo solto/,
+      /slide 4: chart not drawn: the figure holds no <script type="application\/json"> declaration.*Texto solto/,
+    ],
+    count: 4,
+    slides: [{ charts: 1, captions: 1 }, { charts: 0 }, { charts: 1 }, { charts: 0 }],
+    fix: 'make assemble.py read a chart declaration whatever the quote and the attributes of its <script>, keep a <figcaption> beside the drawing, warn a chart that sits in anything but a <figure>, and say in the warning what the figure holds instead of the declaration',
+  },
+  {
+    name: 'notes-forms',
+    defect: 'the spoken line in an <aside> with single quotes, with data-x, with lang; and one in an <aside class="note">',
+    source: deck(
+      slide(1).replace('<aside class="notes">', "<aside class='notes'>"),
+      slide(2).replace('<aside class="notes">', '<aside class="notes" data-x="1">'),
+      slide(3).replace('<aside class="notes">', '<aside class="notes" lang="pt-BR">'),
+      slide(4).replace('<aside class="notes">', '<aside class="note">')),
+    warnings: [/slide 4: no presenter note.*<aside class="note">.*<aside class="notes">/],
+    count: 4,
+    slides: [{ note: ['Fala 1.'] }, { note: ['Fala 2.'] }, { note: ['Fala 3.'] }, { note: [] }],
+    fix: 'make assemble.py take the <aside> whose class names notes to the notes panel whatever its quotes and other attributes, and say, when a slide has no note, the class of the <aside> it did not read',
+  },
+  {
+    name: 'lang-single',
+    defect: "<title lang='en'>Q&amp;A</title>",
+    source: deck(slide(1), slide(2)).replace('<title>Fonte malformada</title>', "<title lang='en'>Q&amp;A</title>"),
+    warnings: [],
+    doc: { title: 'Q&A', lang: 'en', stage: 'en', keys: 'en' },
+    fix: 'make assemble.py read the lang of the <title> in either quote and write the title once-escaped: an English deck came out pt-BR, and the tab read "Q&amp;A"',
+  },
+  {
+    name: 'lang-html',
+    defect: 'a whole-document source whose <html> carries the lang',
+    source: `<!doctype html>\n<html lang="en">\n<head>\n<title>Fonte malformada</title>\n</head>\n<body>\n${slide(1)}\n\n${slide(2)}\n</body>\n</html>\n`,
+    warnings: [],
+    doc: { lang: 'en', stage: 'en', keys: 'en' },
+    fix: 'make assemble.py take the lang of the <html> of a whole-document source when the <title> names none, and let an <html>, <head> or <body> with attributes pass as the shell it is: the <html lang> was warned as dropped',
+  },
+  {
+    name: 'lang-underscore',
+    defect: 'lang="pt_BR" on the <title>',
+    source: deck(slide(1), slide(2)).replace('<title>Fonte malformada</title>', '<title lang="pt_BR">A &amp; B</title>'),
+    warnings: [],
+    doc: { title: 'A & B', lang: 'pt-BR', stage: 'pt-BR', keys: 'pt' },
+    fix: 'make assemble.py write pt_BR as the valid tag pt-BR, and the stage write the key list in Portuguese for it: the list came out in English in a Portuguese deck',
+  },
+  {
+    name: 'note-markup',
+    defect: 'a spoken line with two <p>, one with a <ul>, one with a <b>',
+    source: deck(
+      slide(1, { note: '<p>Primeira.</p>\n<p>Segunda.</p>' }),
+      slide(2, { note: '<ul><li>Um</li><li>Dois</li></ul>' }),
+      slide(3, { note: 'Fala com <b>destaque</b> aqui.' })),
+    warnings: [],
+    count: 3,
+    slides: [
+      { note: ['Primeira.\nSegunda.'] },
+      { note: ['UmDois'] },
+      { note: ['Fala com destaque aqui.'] },
+    ],
+    doc: { strays: 0, boldDisplay: 'inline', labels: 3 },
+    fix: 'make assemble.py write each spoken line inside a <div data-note-for> with its NN / NN in an element of its own, class note-count: a <p> or <ul> of the line closed the <p> that held it and spilled into the panel of every slide, and the author\'s <b> was styled as the label',
+  },
+  {
+    name: 'chart-style',
+    defect: 'a chart that cannot be drawn declares 640 x 380 and the figure has a style of its own',
+    source: deck(
+      slide(1, { body: '<div class="body"><figure class="chart" style="flex:none;align-self:center"><script type="application/json">{ "form": "pizza", "width": 640, "height": 380, "data": [["Um", 3]] }</script></figure></div>' }),
+      slide(2, { body: '<div class="body"><figure class="chart"><script type="application/json">{ "form": "pizza", "width": 640, "height": 380, "data": [["Um", 3]] }</script></figure></div>' })),
+    warnings: [/slide 1: chart not drawn \(form: pizza\)/, /slide 2: chart not drawn \(form: pizza\)/],
+    count: 2,
+    slides: [{ marked: [[640, 380]] }, { marked: [[640, 380]] }],
+    fix: 'make assemble.py merge the declared width and height into the style a chart not drawn already has, instead of writing a second style attribute that the browser ignores',
+  },
 ];
 
 // What the stage painted, read in the page.
@@ -159,12 +276,24 @@ const FACTS = `() => {
   const slides = [...document.querySelectorAll('.stage > .slide')];
   const notes = [...document.querySelectorAll('.stage-notes [data-note-for]')].map((p) => {
     const copy = p.cloneNode(true);
-    const number = copy.querySelector('b');
-    if (number) number.remove();
+    const label = copy.querySelector('.note-count');
+    if (label) label.remove();
     return { slide: Number(p.dataset.noteFor), text: copy.textContent.trim() };
   });
+  const panel = document.querySelector('.stage-notes');
+  const help = (document.querySelector('.stage-help') || { textContent: '' }).textContent;
+  const bold = panel && panel.querySelector('b:not(.note-count)');
   return {
     count: slides.length,
+    doc: {
+      title: document.title,
+      lang: document.documentElement.lang,
+      stage: (document.querySelector('.stage') || { lang: null }).lang,
+      keys: /avança/.test(help) ? 'pt' : /next/.test(help) ? 'en' : 'none',
+      strays: panel ? [...panel.children].filter((e) => !e.hasAttribute('data-note-for')).length : null,
+      boldDisplay: bold ? getComputedStyle(bold).display : null,
+      labels: panel ? panel.querySelectorAll('.note-count').length : null,
+    },
     slides: slides.map((s, i) => ({
       title: (s.querySelector('.title') || { textContent: null }).textContent,
       note: notes.filter((x) => x.slide === i + 1).map((x) => x.text),
@@ -172,6 +301,10 @@ const FACTS = `() => {
       heads: s.querySelectorAll('.head').length,
       icons: s.querySelectorAll('svg.icon').length,
       charts: s.querySelectorAll('figure.chart svg').length,
+      captions: s.querySelectorAll('figure.chart figcaption').length,
+      arrows: s.querySelectorAll('i.arrow > svg').length,
+      stepped: s.querySelectorAll('i.arrow[data-step="1"]').length,
+      marked: [...s.querySelectorAll('figure.assembly-warning')].map((f) => [f.offsetWidth, f.offsetHeight]),
     })),
   };
 }`;
@@ -224,10 +357,13 @@ async function main() {
         check(!unmatched.length && !extra.length,
           `warnings: ${c.warnings.length ? `each of ${c.warnings.map(String).join(', ')} said once` : 'none'}, and nothing else`
             + (unmatched.length || extra.length ? ` (the assembler said ${text(printed)})` : ''));
-        if (c.count !== undefined || c.slides) {
+        if (c.count !== undefined || c.slides || c.doc) {
           await browser.goto(`file://${path.join(dir, 'deck.html')}?still#1`);
           const seen = await browser.evaluate(FACTS);
           if (c.count !== undefined) check(seen.count === c.count, `the stage shows ${seen.count} slide(s), expected ${c.count}`);
+          for (const [key, value] of Object.entries(c.doc || {})) {
+            check(text(seen.doc[key]) === text(value), `the page's ${key}: ${text(seen.doc[key])}, expected ${text(value)}`);
+          }
           (c.slides || []).forEach((want, i) => {
             const got = seen.slides[i];
             for (const [key, value] of Object.entries(want)) {

@@ -54,7 +54,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   background: rgba(0,0,0,0.9); border-top: 1px solid rgba(255,255,255,0.28); color: #FFFFFF;
   font: 400 20px/1.4 'Inter Variable', system-ui, sans-serif; z-index: 3;
 }
-.stage-notes b { display: block; margin-bottom: 6px; font: 400 12px/1 'Paper Mono', ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: #8F8F8F; }
+.stage-notes .note-count { display: block; margin-bottom: 6px; font: 400 12px/1 'Paper Mono', ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: #8F8F8F; }
 .stage-help {
   position: fixed; right: 20px; top: 20px; box-sizing: border-box; padding: 16px 20px; z-index: 3;
   background: rgba(0,0,0,0.92); border: 1px solid rgba(255,255,255,0.28); border-radius: 8px; color: #8F8F8F;

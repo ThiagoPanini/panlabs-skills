@@ -1,6 +1,9 @@
 // The render check's frame, judged on a tracked deck (#275).
 //
-//   node check-render.cjs <deck>/source.html      expected.json beside it
+//   node check-render.cjs <deck>/source.html [<skill-dir>]      expected.json beside it
+//
+// <skill-dir> is the skill tree to run, the real one by default; a proof that plants a
+// defect in the skill's own text passes a scratch copy of it.
 //
 // Runs the seam the skill runs -- assemble the source, then the skill's check.cjs on the
 // deck -- in a scratch folder under OUTPUT_DIR, never beside the tracked source, and
@@ -15,6 +18,9 @@
 //     ones expected.json's "steps" names (none when it names none), and each carries the
 //     photo of its beat zero beside the photos
 //   - the deck is byte-identical after the check: the check never edits it
+//   - (#329) the exit codes SKILL.md's "Checar o render" lists are the ones check.cjs
+//     exits with: a code the check emits and the sentence does not list is a code a
+//     session meets with no instruction
 //
 // Deliberately not measured here: what any one ruler finds. Each ruler's proof, under
 // tests/rulers/, plants its own defect and owns that.
@@ -22,7 +28,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderCheck, SKILL } = require('./proof_driver.cjs');
+const { renderCheck, entriesOf, SKILL } = require('./proof_driver.cjs');
 
 const SHEET_WIDTH = 12 + 3 * (640 + 12);
 let reds = 0;
@@ -36,6 +42,19 @@ function pngSize(file) {
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
 }
 
+// The exit codes check.cjs emits, read from its own process.exit calls (a code from 100 up
+// is a signal's, not the check's), against the ones SKILL.md lists after "veredito:".
+function exitCodes(skill) {
+  const emitted = new Set();
+  for (const m of fs.readFileSync(path.join(skill, 'check.cjs'), 'utf8').matchAll(/process\.exit\(([^;]*)\);/g)) {
+    for (const n of m[1].match(/\b\d+\b/g) || []) if (Number(n) < 100) emitted.add(Number(n));
+  }
+  const section = (fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').split(/^### Checar o render$/m)[1] || '').split(/^### /m)[0];
+  const line = section.split('\n').find((l) => l.includes('O código de saída é o veredito:'));
+  const listed = new Set(line ? line.split('veredito:')[1].split(';').map((p) => (p.trim().match(/^\d+/) || [])[0]).filter(Boolean).map(Number) : []);
+  return { emitted: [...emitted].sort(), listed: [...listed].sort() };
+}
+
 function main() {
   const arg = process.argv[2];
   if (!arg || !fs.existsSync(arg)) {
@@ -43,12 +62,22 @@ function main() {
     process.exit(2);
   }
   const source = path.resolve(arg);
+  const skill = process.argv[3] ? path.resolve(process.argv[3]) : SKILL;
   const name = path.basename(path.dirname(source));
   const expected = JSON.parse(fs.readFileSync(path.join(path.dirname(source), 'expected.json'), 'utf8'));
   const work = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `check-render-${name}-`));
 
+  const codes = exitCodes(skill);
+  const unlisted = codes.emitted.filter((c) => !codes.listed.includes(c));
+  if (unlisted.length || codes.listed.some((c) => !codes.emitted.includes(c))) {
+    red(`check.cjs exits with ${codes.emitted.join(', ')} and SKILL.md's "Checar o render" lists ${codes.listed.join(', ') || 'none'}`,
+      `make the sentence "O código de saída é o veredito: ..." in SKILL.md § Checar o render list every code check.cjs exits with, each as "N <when>" between semicolons${unlisted.length ? ` -- add ${unlisted.join(', ')}` : ''}`);
+    return finish(name);
+  }
+  pass(`the exit codes SKILL.md lists are the ones check.cjs emits (${codes.emitted.join(', ')})`);
+
   let before = null;
-  const run = renderCheck(SKILL, work, fs.readFileSync(source, 'utf8'), { onAssembled: (deck) => { before = sha(deck); } });
+  const run = renderCheck(skill, work, fs.readFileSync(source, 'utf8'), { onAssembled: (deck) => { before = sha(deck); } });
   const { result } = run;
   if (!result) {
     red(`the check wrote no check.json (exit ${run.code}): ${run.out.trim().split('\n').slice(-2).join(' | ')}`,
@@ -56,11 +85,20 @@ function main() {
     return finish(name);
   }
 
+  // A deck plants warning boxes on purpose when expected.json's "marks" names them (#329):
+  // the assembly-warning ruler fails exactly those, slide by slide, and nothing else fails.
+  const failed = entriesOf(result, 'failures');
+  const marks = expected.marks || {};
+  const boxes = {};
+  for (const e of failed.filter((f) => f.ruler === 'assembly-warning')) boxes[e.slide] = (boxes[e.slide] || 0) + 1;
+  const tally = (counts) => JSON.stringify(Object.entries(counts).filter(([, n]) => n).sort((a, b) => a[0] - b[0]));
+  const planted = Object.values(marks).some((n) => n);
   const failing = run.out.split('\n').filter((l) => /^failure · |^ {2}→ /.test(l));
-  if (run.code !== 0 || result.verdict.failures) {
-    red(`the check failed the deck with ${result.verdict.failures} failure(s), exit ${run.code}:\n${failing.map((l) => `       ${l}`).join('\n')}`,
-      'repair what each failure names, at its slide and place -- a reference deck hands over clean');
-  } else pass(`no failure, exit 0 (${result.verdict.hints} hint(s))`);
+  if (run.code !== (planted ? 1 : 0) || failed.some((f) => f.ruler !== 'assembly-warning') || tally(boxes) !== tally(planted ? marks : {})) {
+    red(`the check failed the deck with ${result.verdict.failures} failure(s), exit ${run.code}${planted ? `, expected.json marks warning boxes on ${tally(marks)}` : ''}:\n${failing.map((l) => `       ${l}`).join('\n')}`,
+      planted ? 'the only failure this deck may carry is the assembly-warning on each slide expected.json marks, as many as it marks -- repair the rest, or correct "marks" if the deck changed on purpose'
+        : 'repair what each failure names, at its slide and place -- a reference deck hands over clean');
+  } else pass(planted ? `exit 1, and the only failures are the warning boxes expected.json marks (${failed.length})` : `no failure, exit 0 (${result.verdict.hints} hint(s))`);
 
   const numbered = result.slides.every((s, i) => s.n === i + 1 && Array.isArray(s.failures) && Array.isArray(s.hints));
   if (result.slides.length !== expected.slides || !numbered) {

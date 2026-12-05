@@ -11,8 +11,9 @@
 //   0  no failure, hints or not
 //   1  at least one failure
 //   2  usage: no deck at that path
-//   3  NOT REVIEWED: no Chrome or Chromium on this machine. It is not a failure -- the
-//      deck goes out declared as not reviewed, and the message says what was missing
+//   3  NOT REVIEWED: no Chrome or Chromium on this machine, or no Node 22 or newer to
+//      drive it with. It is not a failure -- the deck goes out declared as not reviewed,
+//      and the message says what was missing
 //   4  NO VERDICT: the check itself broke (Chrome died, a ruler threw). Not the same as 3:
 //      the deck is not handed over as not reviewed -- the session fixes what the message
 //      points at and checks again, or says that the check broke and what to do (the
@@ -22,7 +23,7 @@
 // NN.png per slide, NN-0.png beside it for a slide built by steps (its beat zero),
 // sheet-N.png contact sheets (nine slides each, numbered, the label red on a slide with a
 // failure and amber on one with a hint), and check.json -- per slide its failures and its
-// hints, every entry naming the ruler, the slide, the place and the measure, its steps
+// hints, every entry naming the ruler, the slide, the place, the measure and the repair, its steps
 // and the photo of its beat zero (null without steps), plus `document` for what belongs
 // to no single slide.
 //
@@ -52,12 +53,19 @@
 // deck never touches the network.
 const fs = require('fs');
 const path = require('path');
+const { fileURLToPath } = require('url');
 const { launch, findChrome } = require('./cdp.cjs');
 
 const WIDTH = 1280;
 const HEIGHT = 720;
 const RULERS = path.join(__dirname, 'rulers');
-const BLOCKED = ['http://*', 'https://*', 'ws://*', 'wss://*', 'ftp://*'];
+// What would leave the machine is blocked by its scheme. A request the page's loader makes
+// is paused by Fetch.enable, whose patterns start at the first character of the URL: an svg
+// written as text is a data: URL with an xmlns -- "http://www.w3.org/2000/svg" -- inside it,
+// and Network.setBlockedURLs, which matches anywhere in a URL, blocked that image without a
+// word (#329). A socket does not go through the loader, so it keeps the older list.
+const LEAVING = ['http://*', 'https://*', 'ftp://*'];
+const SOCKETS = ['ws://*', 'wss://*'];
 const SHEET = { per: 9, cols: 3, tileW: 640, tileH: 360, gap: 12 };
 
 class NotReviewed extends Error {}
@@ -141,6 +149,34 @@ function slideOfLine(deck, count) {
   };
 }
 
+// A resource that fails to load -- an image that is not there -- is reported by the browser
+// with its URL and no line. The slides whose markup names that file are the ones it belongs
+// to (#329): the file's path from the deck's folder, as written or percent-encoded, between
+// the characters that would make it the tail of another name.
+function slidesOfFile(deck, count) {
+  const text = fs.readFileSync(deck, 'utf8');
+  const sections = [...text.matchAll(/<section class="slide\b[^>]*>[\s\S]*?<\/section>/g)].map((m) => m[0]);
+  if (sections.length !== count) return () => [];
+  const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (url) => {
+    let file;
+    try { file = fileURLToPath(url); } catch (_) { return []; }
+    const rel = path.relative(path.dirname(deck), file).split(path.sep).join('/');
+    const spellings = [rel, `./${rel}`, rel.split('/').map(encodeURIComponent).join('/')];
+    const named = new RegExp(`(?<![\\w%.\\-/])(?:${spellings.map(escape).join('|')})(?![\\w%\\-]|\\.\\w)`);
+    return sections.flatMap((section, i) => (named.test(section) ? [i + 1] : []));
+  };
+}
+
+// The slides whose markup runs a script of its own -- not a chart's JSON declaration: where
+// to look when the page stops answering while the deck loads, which the page cannot say,
+// being stuck (#329).
+function slidesWithScripts(deck) {
+  const text = fs.readFileSync(deck, 'utf8');
+  const runs = (section) => [...section.matchAll(/<script\b([^>]*)>/g)].some((m) => !/\btype\s*=\s*["']?[^"'\s>]*json/i.test(m[1]));
+  return [...text.matchAll(/<section class="slide\b[^>]*>[\s\S]*?<\/section>/g)].flatMap((m, i) => (runs(m[0]) ? [i + 1] : []));
+}
+
 function where(url, line, col) {
   if (!url) return 'the console';
   const name = url.startsWith('file:') ? path.basename(url.split(/[?#]/)[0]) : url.slice(0, 80);
@@ -163,6 +199,10 @@ async function check(deckPath, outDir) {
   let current = null;
   try {
     browser.onAny(({ method, params }) => {
+      if (method === 'Fetch.requestPaused') {
+        browser.send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'BlockedByClient' }).catch(() => { /* the page is gone */ });
+        return;
+      }
       if (!watching) return;
       if (method === 'Network.requestWillBeSent') {
         const { url } = params.request;
@@ -182,11 +222,12 @@ async function check(deckPath, outDir) {
         // The requests this check blocked are its own doing; the remote-request ruler
         // reports the request itself.
         if (/ERR_BLOCKED_BY_CLIENT/.test(entry.text)) return;
-        errors.push({ text: entry.text, place: where(entry.url, entry.lineNumber), slide: current });
+        errors.push({ text: entry.text, place: where(entry.url, entry.lineNumber), slide: current, resource: entry.url });
       }
     });
     await browser.send('Network.enable');
-    await browser.send('Network.setBlockedURLs', { urls: BLOCKED });
+    await browser.send('Fetch.enable', { patterns: LEAVING.map((urlPattern) => ({ urlPattern })) });
+    await browser.send('Network.setBlockedURLs', { urls: SOCKETS });
     await browser.send('Log.enable');
     await browser.goto(`${page}?still#1`);
 
@@ -231,10 +272,20 @@ async function check(deckPath, outDir) {
     const fonts = await browser.evaluate("() => [...document.fonts].map((f) => ({ family: f.family.replace(/[\"']/g, ''), weight: f.weight, status: f.status }))");
     watching = false;
     const lineToSlide = slideOfLine(deck, count);
+    const slidesOf = slidesOfFile(deck, count);
+    const alsoNamed = [];
     for (const e of errors) {
       if (e.slide === null && e.line !== undefined) e.slide = lineToSlide(e.line);
+      else if (e.slide === null && e.resource) {
+        // The same file named on several slides fails on each of them.
+        const [first, ...rest] = slidesOf(e.resource);
+        if (first) e.slide = first;
+        for (const n of rest) alsoNamed.push({ ...e, slide: n });
+      }
       delete e.line;
     }
+    for (const e of [...errors, ...alsoNamed]) delete e.resource;
+    errors.push(...alsoNamed);
 
     const document = { failures: [], hints: [] };
     for (const r of rulers) {
@@ -252,7 +303,7 @@ async function check(deckPath, outDir) {
       const list = r.output === 'failure' ? 'failures' : 'hints';
       for (const e of found) {
         const slide = Number.isInteger(e.slide) && e.slide >= 1 && e.slide <= count ? e.slide : null;
-        const entry = { ruler: r.name, slide, place: String(e.place || 'the slide'), measure: e.measure };
+        const entry = { ruler: r.name, slide, place: String(e.place || 'the slide'), measure: e.measure, repair: r.repair };
         (slide ? slides[slide - 1] : document)[list].push(entry);
       }
     }
@@ -280,6 +331,14 @@ async function check(deckPath, outDir) {
     };
     fs.writeFileSync(path.join(outDir, 'check.json'), `${JSON.stringify(result, null, 2)}\n`);
     return result;
+  } catch (error) {
+    if (error.code !== 'PAGE_STUCK') throw error;
+    // The page stopped answering: a script on it never returns. While the slides are being
+    // photographed the slide on screen is the one; while the deck loads, the slides that
+    // run a script are the places to look.
+    const owners = slidesWithScripts(deck).map((n) => `slide ${n}`);
+    const at = current ? `on slide ${current}` : `while the deck loads, at a script ${owners.length ? `on ${owners.join(' or ')}` : 'outside the slides'}`;
+    throw new Error(`the page stopped answering ${at} (${error.message}): a script that never returns, such as a loop with no end, runs there -- find it in the source and fix it`);
   } finally {
     await browser.close();
   }
@@ -307,6 +366,14 @@ async function main() {
   if (!deckPath || !fs.existsSync(deckPath)) {
     console.error('usage: node check.cjs <deck>/deck.html [<out-dir>] -- name an assembled deck that exists');
     process.exit(2);
+  }
+  // Node 22 is the first to ship the global WebSocket the check drives Chrome through (#329).
+  // Without it the check would launch Chrome, break on its first line, and say "run the
+  // check again", which never passes: the machine, not the deck, is what is missing.
+  if (typeof WebSocket !== 'function') {
+    console.error(`not reviewed: the check needs Node 22 or newer, and this is Node ${process.versions.node}, which has no global WebSocket to drive Chrome with. `
+      + 'Install Node 22 or newer (https://nodejs.org); until then the deck goes out declared as not reviewed');
+    process.exit(3);
   }
   if (!findChrome()) {
     console.error('not reviewed: no Chrome or Chromium on this machine. Looked at CHROME_BIN '

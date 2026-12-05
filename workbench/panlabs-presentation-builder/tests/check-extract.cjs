@@ -14,13 +14,20 @@
 // THE MATERIAL is ../material/: the docx, the xlsx and the two pdfs were made by Word and
 // Excel, so the reader is held to real bytes, not to a generator that agrees with it by
 // construction; the two caption files are written by hand in the shapes a meeting
-// transcript (.vtt) and a subtitle file (.srt) arrive in. Beside them, expected.json,
-// written by hand from what each file shows when opened:
+// transcript (.vtt) and a subtitle file (.srt) arrive in. The six docx-*.docx of #338 are
+// written by hand in the OOXML Word writes, one per way the Word reader lost what gives a
+// number its meaning, and Word itself opened each one and said what it shows (the number of
+// every list item, the footnotes in the order it numbers them, the comments and whether each
+// is resolved, the headers of each section), which is what expected.json holds the reader to.
+// Beside them, expected.json, written by hand from what each file shows when opened:
 //
 //   first      the document's first line: the text starts with it, nothing before
 //   last       the document's last line: the text ends with it, nothing after
 //   contains   sentences, numbers and sheet names that must be in the text, verbatim
 //   absent     furniture of the format that must not be (cue ids, timecodes)
+//   once       phrases that must be in the text exactly once (#338: a moved sentence, a text
+//              box, a header every section repeats), because `contains` cannot see a
+//              sentence that came out twice
 //   warns      words stderr must carry beside the text (#325: a formula the file never
 //              calculated prints as itself, and says so); a file with no `warns` must
 //              leave stderr empty, so a warning never rides on a file that earns none
@@ -86,6 +93,11 @@ function readable(name, want) {
   for (const phrase of want.contains || []) {
     verdict(text.includes(phrase), `${name}: the text has ${quote(phrase)}`,
       `make extract.py read it out of ${name}: the text lacks ${quote(phrase)}, and expected.json says the file carries it`);
+  }
+  for (const phrase of want.once || []) {
+    const times = text.split(phrase).length - 1;
+    verdict(times === 1, `${name}: the text has ${quote(phrase)} once`,
+      `make extract.py print ${quote(phrase)} once -- it came out ${times} times: the text is what the reader sees, and a deleted or duplicated copy is not`);
   }
   for (const furniture of want.absent || []) {
     verdict(!text.includes(furniture), `${name}: the text has no ${quote(furniture)}`,

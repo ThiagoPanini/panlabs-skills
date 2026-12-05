@@ -110,5 +110,74 @@
     "contains": [
       "Notebook | R$ 1234.5 | $99.9 | €15.5 | 0.07 | 1234567890123460"
     ]
+  },
+  "docx-merged-cells.docx": {
+    "first": "Relatório regional de chamados",
+    "last": "Fonte: sistema de chamados |  |  |  |",
+    "contains": [
+      "Região | 1º tri |  | 2º tri |",
+      " | Meta | Real | Meta | Real",
+      "Sul | 100 | 92 | 110 | 115",
+      "Norte | 80 | 81 | 90 | 70"
+    ]
+  },
+  "docx-symbol.docx": {
+    "first": "Entregas do trimestre",
+    "last": "Contrato | ✗",
+    "contains": [
+      "Entrega | Situação",
+      "Discador novo | ✓",
+      "Fila noturna |\n",
+      "Painel de metas | ✗",
+      "Treinamento | ☑",
+      "Parecer | ✓",
+      "Roteiro | [symbol]"
+    ]
+  },
+  "docx-notes.docx": {
+    "first": "Relatório de atendimento",
+    "last": "[comment 2, Ana, resolved] Meta já ajustada para 3 dias na versão 3.",
+    "contains": [
+      "A receita cresceu 12%[note 1] no trimestre, e o custo caiu.[note 2]",
+      "Os dados vêm da base do CRM.[endnote 1]",
+      "Custo por chamado: R$ 4,30[comment 1]",
+      "A meta de dezembro é 2 dias de espera.[comment 2]",
+      "[header] Confidencial – uso interno",
+      "[header] Primeira página: versão preliminar",
+      "[footer] Fonte: sistema de chamados, extração de 15/10/2026",
+      "[note 1] Exclui a operação da Argentina, vendida em agosto.",
+      "[note 2] A queda vem da fila noturna.",
+      "[endnote 1] Extração de 15/10/2026.",
+      "[comment 1, Bruno] Esse número está desatualizado: o certo é R$ 5,10."
+    ],
+    "once": ["Confidencial – uso interno", "Fonte: sistema de chamados, extração"]
+  },
+  "docx-numbering.docx": {
+    "first": "Plano de ação",
+    "last": "3) Gama",
+    "contains": [
+      "1. Contratar analistas\n2. Rever a fila noturna\n3. Trocar o discador\nA ação 2 depende da ação 1.",
+      "1. Atraso na contratação\n2. Falha do discador\n- Sem orçamento para o treinamento\n- Rotatividade do time",
+      "1. Contexto\n1.1 Cenário atual\n1.2 Metas\na) Reduzir a espera\nb) Subir a resolução\n2. Proposta\n3. Cronograma\n3.1 Marcos\nIII. Aprovação\nIV. Entrega",
+      "Itens avulsos:\n1) Alfa\n2) Beta\n3) Gama"
+    ]
+  },
+  "docx-nested-table.docx": {
+    "first": "Formulário de contato",
+    "last": "Fim do formulário.",
+    "contains": [
+      "Externa esquerda | Externa direita\n> Interna A1 | Interna B1\n> Interna A2 | Interna B2\n>> Funda X | Funda Y\nLinha 2 esquerda | Linha 2 direita"
+    ]
+  },
+  "docx-text-box-and-move.docx": {
+    "first": "Resumo do trimestre",
+    "last": "Última linha.",
+    "contains": [
+      "O gráfico ao lado resume a meta. Fim do parágrafo âncora.\nMeta 2027: 95% de resolução no primeiro contato\nPrazo: dezembro",
+      "Veja o quadro lateral.\nNota lateral: números de outubro",
+      "O orçamento aprovado é de R$ 2,1 milhões."
+    ],
+    "once": ["Frase movida do início.", "Meta 2027: 95%"],
+    "absent": ["R$ 1,8 milhão"]
   }
 }

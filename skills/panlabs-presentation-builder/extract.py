@@ -9,7 +9,19 @@ reads .docx, .xlsx, .pdf, .vtt and .srt into plain text, so the session reads th
 without anyone converting it first. The text is the document's own words and nothing
 else: no header, no source id, no instructions around it.
 
-  .docx   one paragraph per line; a table row as its cells joined by " | "
+  .docx   one paragraph per line, the text of a tracked change as accepted (what was deleted or
+          moved away is left out); the number of a list item in front of its paragraph ("3.",
+          "2.1", "b)", "III.", "- " for a bullet), also when a style gives it; a symbol
+          (Insert > Symbol) as the character it draws, "[symbol]" when it cannot tell which;
+          a text box as lines of its own after the paragraph it is anchored in. A table row
+          is its cells joined by " | ", a merged cell followed by one empty cell for each
+          column it covers, so a cell is a column; a table inside a cell comes as rows of its
+          own right after that row, each marked with ">" (">>" one level further down).
+          What Word keeps outside the body comes after it, a line each, labelled: "[header]"
+          and "[footer]" (each different one once), "[note 1]" and "[endnote 1]" (the number
+          is the one "[note 1]" shows in the text, where the note is called), and
+          "[comment 1, Ana]", an annotation and not the document's words ("[comment 1, Ana,
+          resolved]" when the thread is closed)
   .xlsx   every sheet as "## <sheet name>" ("## <name> [hidden sheet]" when the sheet is hidden
           or very hidden), then its rows with the cells joined by " | ", each cell in its own
           column and holding the value the cell shows: the number to 15 digits, the
@@ -100,6 +112,10 @@ def _local(tag):
     return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
 
 
+def _child(el, name):
+    return next((c for c in el if _local(c.tag) == name), None)
+
+
 def _open_zip(path, kind):
     try:
         return zipfile.ZipFile(path)
@@ -122,13 +138,186 @@ def _part(z, member, path):
 # ── .docx ────────────────────────────────────────────────────────────────────
 # THE WORDS OF A WORD DOCUMENT ARE IN <w:t> RUNS that split mid-word wherever the editor
 # changed a property, so a paragraph is every run inside it joined. The properties, the
-# deleted text of a tracked change, the field codes and the fallback copy of a text box
-# carry no words the reader sees, and are skipped whole.
+# text a tracked change deleted or moved away (the view is "changes accepted"), the field
+# codes and the fallback copy of a text box carry no words the reader sees, and are skipped
+# whole.
 W_SKIP = frozenset(("pPr", "rPr", "tblPr", "tblPrEx", "tblGrid", "trPr", "tcPr", "sectPr",
-                    "delText", "instrText", "Fallback"))
+                    "delText", "instrText", "Fallback", "del", "moveFrom"))
+
+# BUT A PARAGRAPH IS NOT ALL THE DOCUMENT SAYS. The number of a list item lives in
+# numbering.xml (and in styles.xml, for a numbered heading) and the paragraph only points at
+# it; a footnote, an endnote, a comment, a header and a footer are parts of their own, which
+# the body points at with a mark that has no text; and a symbol is a font and a code. Read
+# without them, "the action 2" has no action 2, the check mark is a blank, and the note that
+# says the figure leaves out Argentina is gone, with nothing to say it was ever there.
+#
+# The symbol fonts' codes (w:sym writes 0xF000 + the font's own code) that draw a check mark
+# or a box, read off the font itself: Wingdings F0FE is a CHECKED box and F0FD a crossed one.
+# Another symbol font has another map, so what is not here prints as "[symbol]".
+WINGDINGS = {0xF0FC: "✓", 0xF0FB: "✗", 0xF0FE: "☑", 0xF0FD: "☒", 0xF0A8: "☐", 0xF06F: "☐"}
+# A table's grid cannot be wider than this (Word's own limit): a gridSpan past it is garbage.
+MAX_GRID = 63
+ROMAN = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"),
+         (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"))
+NOTE_LABELS = {"footnote": "note", "endnote": "endnote"}
 
 
-def _w_words(el, out):
+def _w_attr(el, name):
+    """An attribute of a WordprocessingML element by its name, whatever its prefix."""
+    return next((v for k, v in el.attrib.items() if _local(k) == name), None)
+
+
+def _w_val(el, name):
+    """The w:val of the child of `el` named `name`, or None when there is no such child."""
+    child = _child(el, name)
+    return _w_attr(child, "val") if child is not None else None
+
+
+def _int(text, default, base=10):
+    try:
+        return int(text, base)
+    except (TypeError, ValueError):
+        return default
+
+
+def _w_numpr(props):
+    """The (ilvl, numId) a paragraph's or a style's properties carry, None for each it does not."""
+    numpr = _child(props, "numPr") if props is not None else None
+    if numpr is None:
+        return None, None
+    return _w_val(numpr, "ilvl"), _w_val(numpr, "numId")
+
+
+def _numeral(n, kind):
+    """The number n as a level's format writes it: 3, c, III, 03 (Word doubles a letter past z: aa, bb)."""
+    if n < 1:
+        return str(n)
+    if kind in ("lowerLetter", "upperLetter"):
+        letters = chr(97 + (n - 1) % 26) * ((n - 1) // 26 + 1)
+        return letters.upper() if kind == "upperLetter" else letters
+    if kind in ("lowerRoman", "upperRoman"):
+        roman = ""
+        for value, glyph in ROMAN:
+            while n >= value:
+                roman, n = roman + glyph, n - value
+        return roman.lower() if kind == "lowerRoman" else roman
+    if kind == "decimalZero":
+        return str(n).zfill(2)
+    return "" if kind == "none" else str(n)
+
+
+class _Level(NamedTuple):
+    start: int
+    kind: str    # the numFmt: decimal, lowerLetter, upperRoman, bullet...
+    text: str    # the lvlText: "%1.", "%1.%2", "(%3)"
+
+
+class _Numbering:
+    """The number each list paragraph shows: numbering.xml, and the numbering the styles carry."""
+
+    def __init__(self, numbering, styles):
+        self.levels = {}       # abstractNumId -> {ilvl: _Level}
+        self.nums = {}         # numId -> (abstractNumId, {ilvl: startOverride})
+        self.styles = {}       # styleId -> (basedOn, ilvl, numId)
+        self.counts = {}       # abstractNumId -> {ilvl: the number the last item of that level showed}
+        self.restarted = set()  # (numId, ilvl) whose startOverride has been used
+        for el in numbering if numbering is not None else ():
+            tag = _local(el.tag)
+            if tag == "abstractNum":
+                self.levels[_w_attr(el, "abstractNumId")] = {
+                    _int(_w_attr(lvl, "ilvl"), 0): _Level(
+                        _int(_w_val(lvl, "start"), 1), _w_val(lvl, "numFmt") or "decimal",
+                        _w_val(lvl, "lvlText") or "")
+                    for lvl in el if _local(lvl.tag) == "lvl"}
+            elif tag == "num":
+                starts = {_int(_w_attr(over, "ilvl"), 0): _int(_w_val(over, "startOverride"), 1)
+                          for over in el if _local(over.tag) == "lvlOverride"
+                          and _w_val(over, "startOverride") is not None}
+                self.nums[_w_attr(el, "numId")] = (_w_val(el, "abstractNumId"), starts)
+        for style in styles if styles is not None else ():
+            if _local(style.tag) == "style":
+                ilvl, num = _w_numpr(_child(style, "pPr"))
+                self.styles[_w_attr(style, "styleId")] = (_w_val(style, "basedOn"), ilvl, num)
+
+    def _of_style(self, style):
+        """The (ilvl, numId) a paragraph style gives: its own, else the one of the style it is based on."""
+        ilvl = num = None
+        seen = set()
+        while style in self.styles and style not in seen:
+            seen.add(style)
+            style, own_ilvl, own_num = self.styles[style]
+            ilvl = own_ilvl if ilvl is None else ilvl
+            num = own_num if num is None else num
+        return ilvl, num
+
+    def prefix(self, paragraph):
+        """The number a list paragraph shows, with the space after it; "" when it is not a list item."""
+        props = _child(paragraph, "pPr")
+        if props is None:
+            return ""
+        ilvl, num = _w_numpr(props)
+        style_ilvl, style_num = self._of_style(_w_val(props, "pStyle"))
+        ilvl = style_ilvl if ilvl is None else ilvl
+        num = style_num if num is None else num
+        abstract, starts = self.nums.get(num, (None, {}))
+        levels = self.levels.get(abstract, {})
+        at = _int(ilvl, 0)
+        if at not in levels:
+            return ""
+        counts = self.counts.setdefault(abstract, {})
+        if at in starts and (num, at) not in self.restarted:
+            self.restarted.add((num, at))
+            counts[at] = starts[at]
+        else:
+            counts[at] = counts[at] + 1 if at in counts else levels[at].start
+        # A deeper level starts again after an item of a shallower one.
+        for deeper in [k for k in counts if k > at]:
+            del counts[deeper]
+        level = levels[at]
+        if level.kind == "bullet":
+            return "- "
+
+        def shown(mark):
+            """The number of the level that "%2" names, as that level writes it."""
+            n = int(mark.group(1)) - 1
+            other = levels.get(n, level)
+            return _numeral(counts.get(n, other.start), other.kind)
+
+        text = re.sub(r"%([1-9])", shown, level.text)
+        return text + " " if text else ""
+
+
+class _Docx:
+    """What the marks in a paragraph point to: its numbering, its notes and its comments."""
+
+    def __init__(self, numbering, comment_ids):
+        self.numbering = numbering
+        self.comment_numbers = {ident: n for n, ident in enumerate(comment_ids, start=1)}
+        self.noted = {"footnote": [], "endnote": []}    # ids, in the order the text refers to them
+
+    def note_mark(self, kind, ident):
+        """The mark that stands where the text refers to a note: the notes are numbered in the order of the references."""
+        ids = self.noted[kind]
+        if ident not in ids:
+            ids.append(ident)
+        return f"[{NOTE_LABELS[kind]} {ids.index(ident) + 1}]"
+
+
+def _w_symbol(sym):
+    """What a w:sym draws: the check mark or box of a symbol font, or the character a text font writes."""
+    code = _int(_w_attr(sym, "char"), None, 16)
+    if code is None:
+        return "[symbol]"
+    if (_w_attr(sym, "font") or "").lower() == "wingdings" and code in WINGDINGS:
+        return WINGDINGS[code]
+    # A text font writes the code point itself; a symbol font writes its own code in the
+    # private-use area, which means nothing outside that font.
+    if not 0xE000 <= code <= 0xF8FF and code <= 0x10FFFF and chr(code).isprintable():
+        return chr(code)
+    return "[symbol]"
+
+
+def _w_words(el, out, doc, boxes):
     for child in el:
         tag = _local(child.tag)
         if tag in W_SKIP:
@@ -139,42 +328,159 @@ def _w_words(el, out):
             out.append(" ")
         elif tag == "noBreakHyphen":
             out.append("-")
+        elif tag == "sym":
+            out.append(_w_symbol(child))
+        elif tag in ("footnoteReference", "endnoteReference"):
+            out.append(doc.note_mark(tag[:-len("Reference")], _w_attr(child, "id")))
+        elif tag == "commentReference":
+            n = doc.comment_numbers.get(_w_attr(child, "id"))
+            if n:
+                out.append(f"[comment {n}]")
+        elif tag == "txbxContent":
+            # A TEXT BOX IS BLOCKS OF ITS OWN, anchored in the middle of a paragraph: joined to
+            # the paragraph it reads "the goal.Goal 2027: 95%", so it goes on lines after it.
+            _w_blocks(child, boxes, doc)
         else:
-            _w_words(child, out)
+            _w_words(child, out, doc, boxes)
 
 
-def _w_blocks(el, lines):
+def _w_span(cell):
+    """How many columns of the grid a cell covers: its w:gridSpan, 1 when it has none."""
+    props = _child(cell, "tcPr")
+    span = _w_val(props, "gridSpan") if props is not None else None
+    return min(max(_int(span, 1), 1), MAX_GRID)
+
+
+def _w_table(table, out, doc, depth):
+    """A table as a line a row, the cells joined by " | ". A merged cell is followed by an empty cell
+    for each column it covers, so the cells of a row are its columns; a table inside a cell comes as
+    rows of its own right after the row it is in, marked with one ">" for each level it is down."""
+    mark = ">" * depth + " " if depth else ""
+    for row in table:
+        if _local(row.tag) != "tr":
+            continue
+        cells, below = [], []
+        for cell in row:
+            if _local(cell.tag) != "tc":
+                continue
+            inside = []
+            _w_blocks(cell, inside, doc, below, depth + 1)
+            cells.append(_said(" ".join(inside)))
+            cells.extend([""] * (_w_span(cell) - 1))
+        out.append(mark + " | ".join(cells))
+        out.extend(below)
+
+
+def _w_blocks(el, lines, doc, side=None, depth=0):
     for child in el:
         tag = _local(child.tag)
         if tag in W_SKIP:
             continue
         if tag == "p":
-            words = []
-            _w_words(child, words)
-            lines.append(_said("".join(words)))
+            number = doc.numbering.prefix(child)
+            words, boxes = [], []
+            _w_words(child, words, doc, boxes)
+            said = _said("".join(words))
+            lines.append(number + said if said else "")
+            lines.extend(boxes)
         elif tag == "tbl":
-            for row in child:
-                if _local(row.tag) != "tr":
-                    continue
-                cells = []
-                for cell in row:
-                    if _local(cell.tag) == "tc":
-                        inside = []
-                        _w_blocks(cell, inside)
-                        cells.append(_said(" ".join(inside)))
-                lines.append(" | ".join(cells))
+            _w_table(child, lines if side is None else side, doc, depth)
         else:
-            _w_blocks(child, lines)
+            _w_blocks(child, lines, doc, side, depth)
+
+
+def _w_text(el, doc):
+    """The text of a note or a comment on one line."""
+    lines = []
+    _w_blocks(el, lines, doc)
+    return _said(" ".join(lines))
+
+
+def _w_relationships(z, names, path):
+    """The document's relationships: Id -> (kind, member), the kind being the last word of the type."""
+    if "word/_rels/document.xml.rels" not in names:
+        return {}
+    found = {}
+    for rel in _part(z, "word/_rels/document.xml.rels", path).iter():
+        if _local(rel.tag) == "Relationship" and rel.get("Id") and rel.get("Target") \
+                and rel.get("TargetMode") != "External":
+            found[rel.get("Id")] = (rel.get("Type", "").rsplit("/", 1)[-1], _member(rel.get("Target"), "word"))
+    return found
 
 
 def _docx(path, warn):
     with _open_zip(path, ".docx") as z:
+        names = set(z.namelist())
         root = _part(z, "word/document.xml", path)
-    body = next((el for el in root if _local(el.tag) == "body"), None)
-    if body is None:
-        raise damaged(path, "its word/document.xml has no body")
-    lines = []
-    _w_blocks(body, lines)
+        body = next((el for el in root if _local(el.tag) == "body"), None)
+        if body is None:
+            raise damaged(path, "its word/document.xml has no body")
+        rels = _w_relationships(z, names, path)
+
+        def load(kind):
+            member = next((m for k, m in rels.values() if k == kind), None)
+            return _part(z, member, path) if member else None
+
+        notes = {"footnote": load("footnotes"), "endnote": load("endnotes")}
+        comments = load("comments")
+        comment_list = [c for c in comments if _local(c.tag) == "comment"] if comments is not None else []
+        doc = _Docx(_Numbering(load("numbering"), load("styles")), [_w_attr(c, "id") for c in comment_list])
+        lines = []
+        _w_blocks(body, lines, doc)
+
+        # What Word keeps outside the body comes after it, each line labelled: a header and a
+        # footer once however many sections repeat them, then the notes in the order the text
+        # refers to them, then the comments, which are annotations and not the author's words.
+        tail = []
+        for label in ("header", "footer"):
+            seen, members = set(), []
+            for sect in root.iter():
+                if _local(sect.tag) != "sectPr":
+                    continue
+                for ref in sect:
+                    kind, member = rels.get(_w_attr(ref, "id"), (None, None))
+                    if kind == label and member not in members:
+                        members.append(member)
+            for member in members:
+                said = []
+                _w_blocks(_part(z, member, path), said, doc)
+                said = tuple(line for line in said if line)
+                if said and said not in seen:
+                    seen.add(said)
+                    tail.extend(f"[{label}] {line}" for line in said)
+        for kind, part in notes.items():
+            found = {_w_attr(n, "id"): n for n in part if _local(n.tag) == kind} if part is not None else {}
+            for n, ident in enumerate(doc.noted[kind], start=1):
+                if ident in found:
+                    said = _w_text(found[ident], doc)
+                    if said:
+                        tail.append(f"[{NOTE_LABELS[kind]} {n}] {said}")
+        extended = load("commentsExtended")
+        threads = {}    # a comment's paragraph id -> (it is resolved, the paragraph id of the comment it answers)
+        for ex in extended if extended is not None else ():
+            if _local(ex.tag) == "commentEx":
+                threads[_w_attr(ex, "paraId")] = ((_w_attr(ex, "done") or "").lower() in ("1", "true"),
+                                                  _w_attr(ex, "paraIdParent"))
+
+        def closed(paragraph_id):
+            """Whether the comment is resolved, or is an answer in a thread that is."""
+            resolved, parent = threads.get(paragraph_id, (False, None))
+            return resolved or threads.get(parent, (False, None))[0]
+
+        for n, comment in enumerate(comment_list, start=1):
+            said = _w_text(comment, doc)
+            if not said:
+                continue
+            marks = [f"comment {n}"]
+            if _w_attr(comment, "author"):
+                marks.append(_w_attr(comment, "author"))
+            ids = [_w_attr(p, "paraId") for p in comment.iter() if _local(p.tag) == "p"]
+            if any(closed(i) for i in ids):
+                marks.append("resolved")
+            tail.append(f"[{', '.join(marks)}] {said}")
+        if tail:
+            lines.append("")
+            lines.extend(tail)
     return _tidy("\n".join(lines))
 
 
@@ -347,10 +653,6 @@ def _column(ref):
     return n
 
 
-def _child(el, name):
-    return next((c for c in el if _local(c.tag) == name), None)
-
-
 class _Workbook:
     """What a cell needs of the workbook around it, and the formulas the file cannot vouch for."""
 
@@ -421,11 +723,11 @@ def _sheet_rows(root, book, sheet, path):
     return [" | ".join(cells.get(c, "") for c in range(first, max(cells) + 1)) for cells in grid]
 
 
-def _member(target):
-    """Where a workbook relationship's target is inside the zip: absolute or relative to xl/."""
+def _member(target, folder="xl"):
+    """Where a relationship's target is inside the zip: absolute, or relative to the part's folder."""
     if target.startswith("/"):
         return target.lstrip("/")
-    return os.path.normpath(os.path.join("xl", target)).replace(os.sep, "/")
+    return os.path.normpath(os.path.join(folder, target)).replace(os.sep, "/")
 
 
 def _xlsx(path, warn):

@@ -8,10 +8,12 @@
 # file does the arithmetic -- scales, label placement, collision handling.
 # The assembler calls draw() for every <figure class="chart"> declared in a
 # deck source; unread() names the fields a declaration carries that no form
-# reads, so the assembler can warn about them.
+# reads, and advice() what a chart that draws fine deserves a word about, so the
+# assembler can warn about both.
 #
 #   draw(spec: dict) -> str          one <svg>...</svg>, sized as requested
 #   unread(spec: dict) -> list       the spec's fields no form reads
+#   advice(spec: dict) -> list       one sentence for each thing the drawing hides (#323)
 #   python3 charts.py < spec.json    prints the SVG
 #   python3 charts.py --check < spec.json
 #                                    also audits the drawing (text outside the
@@ -40,6 +42,7 @@
 import json
 import math
 import os
+import re
 import sys
 from decimal import Decimal
 
@@ -98,6 +101,13 @@ TYPE = {
     "small": (16, 12),    # a sub-label, Inter
     "hero": (72, 30),     # the one number the chart exists to deliver
 }
+
+
+# The thickest a bar of the side layout of `bars` grows, and the share of its row it takes
+# (#323): past this the rows keep their pitch and the block is centred.
+SIDE_BAR_MAX, SIDE_BAR_FRAC = 56.0, 0.55
+# The same for `diverging`: a bar takes 47% of its row up to 38 px.
+DIVERGING_BAR_MAX, DIVERGING_BAR_FRAC = 38.0, 0.47
 
 
 class SpecError(ValueError):
@@ -755,6 +765,21 @@ def _references(spec):
     return refs
 
 
+def _top_of_scale(spec, reached):
+    """The top of the scale of a bars or columns: the "max" the declaration gives, or the
+    largest value it reaches (#323). A scale that stops at the largest value draws a 47% as
+    the whole box; a share of a whole declares "max": 100."""
+    if spec.get("max") is None:
+        return reached
+    top = float(_number(spec["max"], '"max"'))
+    if top <= 0:
+        raise SpecError('"max" is the top of the scale and must be above zero')
+    if reached > top:
+        raise SpecError(f'"max" is {format_number(top, _decimals_of(spec["max"]))}, and the data reach '
+                        f'{format_number(reached, 0 if reached == int(reached) else min(3, _decimals_of(reached)))}: raise "max" to hold every value, or drop it')
+    return top
+
+
 def _round_right(x, y, w, h, r):
     r = min(r, w, h / 2.0)
     return (f"M{num(x)} {num(y)}H{num(x + w - r)}Q{num(x + w)} {num(y)} {num(x + w)} {num(y + r)}"
@@ -787,7 +812,7 @@ def _bars(plan):
     band = round(f_cap * 1.3 + 14) if refs else 0
     area = H - band
     lo = min([0.0] + vals + [float(r[0]) for r in refs])
-    hi = max([0.0] + vals + [float(r[0]) for r in refs])
+    hi = _top_of_scale(spec, max([0.0] + vals + [float(r[0]) for r in refs]))
     if hi == lo:
         hi = lo + 1.0
 
@@ -841,7 +866,10 @@ def _bars(plan):
             c.text(xr - 11, f_cap, txt, f_cap, INK, anchor="end", mono=True, spacing=0.04 * f_cap)
 
     if side:
-        pitch = area / n
+        # Past the pitch where the bar stops growing (56 px) the rows stop spreading: the rest of
+        # the height goes around the block, never between two bars (#323).
+        pitch = min(area / n, SIDE_BAR_MAX / SIDE_BAR_FRAC)
+        top = band + (area - n * pitch) / 2.0
         f_lab = max(12.0, min(f_lab, pitch / 1.3))
         while f_lab > 15 and max(text_width(lab, f_lab, 500) for lab in labels) + 2.2 * f_lab > col_max:
             f_lab -= 0.5
@@ -850,7 +878,7 @@ def _bars(plan):
         lab_w = max(text_width(lab, f_lab, 500) for lab in labels)
         labcol = round(min(lab_w + gap_lab, col_max))
         shown = clip_all(labels, labcol - 0.8 * f_lab, f_lab, 500)
-        thick = _clamp(pitch * 0.55, 3.0, 56.0)
+        thick = _clamp(pitch * SIDE_BAR_FRAC, 3.0, SIDE_BAR_MAX)
         gapv = 0.7 * f_val
         sp = 0.02 * f_val
         vw = [text_width(t, f_val, mono=True, spacing=sp) for t in vtxt]
@@ -890,10 +918,10 @@ def _bars(plan):
         s = s_lo
         left, right, spots = layout(s)
         x0 = math.floor(labcol + left)
-        c.vline(x0 - 1, band, H, RULE_STRONG)
+        c.vline(x0 - 1, top, top + n * pitch, RULE_STRONG)
         cuts = []
         for i in range(n):
-            cy = band + pitch * (i + 0.5)
+            cy = top + pitch * (i + 0.5)
             tone = tones[i]
             c.text(0, cy + 0.36 * f_lab, shown[i], f_lab, name_ink(i), weight=500 if tone != "rest" else 400)
             length = max(abs(vals[i]) * s, 4.0)
@@ -915,19 +943,19 @@ def _bars(plan):
     f_lab, f_val, line_h, gap1, thick, _fits = stacked_fit()
     block = line_h + gap1 + thick
     row_gap = (area - n * block) / (n - 1) if n > 1 else 0.0
+    if row_gap > block * 0.6:              # few rows in a tall box: thicker bars, not a void
+        thick = min(44.0, thick + (row_gap - block * 0.6))
+        block = line_h + gap1 + thick
+        row_gap = (area - n * block) / (n - 1)
+    # The bars stop growing at 44 px: what is left of the height goes above and below the
+    # block, never between two rows (#323).
     row_gap = max(0.0, min(row_gap, block * 0.6))
     used = n * block + (n - 1) * row_gap
-    y = band + (area - used) / 2.0 if n == 1 else band
-    if n > 1 and used < area:
-        row_gap = (area - n * block) / (n - 1)
-        if row_gap > block * 0.6:          # few rows in a tall box: thicker bars, not a void
-            thick = min(44.0, thick + (row_gap - block * 0.6))
-            block = line_h + gap1 + thick
-            row_gap = (area - n * block) / (n - 1)
+    y = band + max(0.0, (area - used) / 2.0)
     s = W / (hi - lo)
     x0 = (0.0 - lo) * s
     if lo < 0:
-        c.vline(x0, band, H, RULE_STRONG)
+        c.vline(x0, y, y + used, RULE_STRONG)
     sp = 0
     names = clip_all(labels, [max(W - text_width(t, f_val, mono=True) - 16, 0.3 * W) for t in vtxt], f_lab, 500)
     for i in range(n):
@@ -979,11 +1007,11 @@ def _columns(plan):
     else:
         f_v, weight, sp_em = plan.type_size("strong"), 500, 0.0
     while f_v > 12 and max(text_width(t, f_v, weight, spacing=sp_em * f_v) for t in vtxt) > (colw if hero else pitch - 8):
-        f_v -= 1
+        f_v = max(12.0, f_v - 1)       # in steps of one, and never under the 12 px floor (#323)
     vgap = (12 + 0.14 * f_v) if hero else 10.0
     room = 0.76 * f_v + vgap + (6 if hero else 3)
 
-    lo, hi = min([0.0] + vals), max([0.0] + vals)
+    lo, hi = min([0.0] + vals), _top_of_scale(spec, max([0.0] + vals))
     if hi == lo:
         hi = lo + 1.0
     top = room if hi > 0 else 2.0
@@ -1226,7 +1254,7 @@ def _line(plan):
         wants = [Y(vs[-1]) for vs in vals]
         gap = 1.2 * f_ser
         while gap * (m - 1) > (base - top) and f_ser > 12:
-            f_ser -= 1
+            f_ser = max(12.0, f_ser - 1)
             gap = 1.2 * f_ser
         got = spread(wants, gap, top + 0.3 * f_ser, base - 0.6 * f_ser)
         ends = (gutter, got)
@@ -1496,6 +1524,34 @@ def _along(plan, kind, vals, j, xs):
     return f"igual a {xs[j - 1]}" if xs else "igual ao ponto anterior"
 
 
+# A share in "%" whose parts add up to 100 within this much is complete: data rounded to
+# whole or tenth percents sums to 99 or 101 (#323).
+SHARE_ROUNDING = 1.0
+# The part a share in "%" draws for what its data leaves of 100: no name on the slide, and
+# these two lines in its tooltip.
+REST_LABEL = "Restante"
+REST_CONTEXT = "o que falta para 100%"
+# How high above its baseline the ink of a big number rises, in em: the digits stay under
+# 0.76, the «$» of "R$" and "US$" goes to 0.83 (#323).
+INK_RISE = 0.76
+INK_RISE_DOLLAR = 0.84
+
+
+def _share_rest(spec):
+    """What a share written in "%" leaves of the whole, or 0.0: the parts add up to 100, or to
+    a bit more or less than that by the rounding of the data. More than that is no share of one
+    whole (#323)."""
+    if str(spec.get("unit") or "") != "%":
+        return 0.0
+    total = sum(float(r["value"]) for r in _rows(spec))
+    rest = 100.0 - total
+    if rest < -SHARE_ROUNDING:
+        raise SpecError(f'a share in "%" adds up to {format_number(total, 0 if total == int(total) else 1)}, more than 100: its parts are the parts of one '
+                        'whole -- for answers that overlap (a multiple-choice survey) draw "bars", and for counts drop the "%" '
+                        'unit and let the drawer work the percentages out')
+    return round(rest, 6) if rest > SHARE_ROUNDING else 0.0
+
+
 def _share(plan):
     c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     rows = _rows(spec)
@@ -1513,7 +1569,13 @@ def _share(plan):
     big = [plan.fmt(r["value"]) for r in rows]
     pct = ["" if in_pct else format_number(v / total * 100, 1) + "%" for v in vals]
     kind = plan.context("share", default="mean" if in_pct else None)
-    ctx = [plan.against(kind, v, vals) for v in vals]
+    rest = _share_rest(spec)
+    ctx = [plan.against(kind, v, vals + [rest] if kind == "total" else vals) for v in vals]
+    if rest:
+        # The data leave part of the 100% unsaid: it is drawn, with no name, as what is left (#323).
+        labels, vals, tones = labels + [""], vals + [rest], tones + ["rest"]
+        big, pct, ctx = big + [plan.fmt(rest)], pct + [""], ctx + [REST_CONTEXT]
+        total, n = 100.0, n + 1
 
     gap = 3.0
     widths = [(W - gap * (n - 1)) * v / total for v in vals]
@@ -1524,20 +1586,35 @@ def _share(plan):
 
     f_big, f_lab, f_pct = min(plan.type_size("hero"), H * 0.27), plan.type_size("sub"), plan.type_size("tick")
     sp_pct = 0.04 * f_pct
+    rise = INK_RISE_DOLLAR if any("$" in t for t in big) else INK_RISE
     def pad():
         """The gap between two parts' texts: half the number's size at least (#322), 18 px at the least."""
         return max(18.0, 0.6 * f_big)
 
-    shown = set(range(n))
+    shown = set(range(n))           # the parts written at all
+    named = set(range(n))           # of those, the parts that keep their name and percent
     victims = sorted(range(n), key=lambda i: (tones[i] != "rest", vals[i]))
 
-    def need(i):
-        return max(text_width(big[i], f_big, 600, spacing=-0.04 * f_big), text_width(labels[i], f_lab),
-                   text_width(pct[i], f_pct, mono=True, spacing=sp_pct))
+    def number_w(i):
+        return text_width(big[i], f_big, 600, spacing=-0.04 * f_big)
 
+    def need(i):
+        if i not in named:
+            return number_w(i)
+        return max(number_w(i), text_width(labels[i], f_lab), text_width(pct[i], f_pct, mono=True, spacing=sp_pct))
+
+    # Shrink, then let the smallest unhighlighted parts go of their name and percent, then shrink
+    # the numbers to the size of a value, and only then take a whole part off the slide (#323).
     while sum(need(i) for i in shown) + pad() * (len(shown) - 1) > W:
         if f_big > 26 or f_lab > 13:
             f_big, f_lab = max(26.0, f_big * 0.92), max(13.0, f_lab * 0.96)
+            continue
+        wide = next((i for i in victims if i in shown and i in named and need(i) > number_w(i)), None)
+        if wide is not None:
+            named.discard(wide)     # its number stays, tied to the part; name and percent keep the tooltip
+            continue
+        if f_big > 20:
+            f_big = max(20.0, f_big - 2)
             continue
         victim = next((i for i in victims if i in shown), None)
         if victim is None or len(shown) == 1:
@@ -1545,7 +1622,7 @@ def _share(plan):
         shown.discard(victim)       # the smallest unhighlighted part keeps only its tooltip
 
     def rows_y():
-        big_base = 0.76 * f_big + 1
+        big_base = rise * f_big + 1
         lab_base = big_base + 0.136 * f_big + 8 + 1.02 * f_lab
         bar_top = lab_base + 0.28 * f_lab + 18
         below = 0.0 if in_pct else 14 + 1.35 * f_pct
@@ -1571,12 +1648,14 @@ def _share(plan):
     rest_fill = [DATA2, BAR, DIM]
     k = 0
     for i in range(n):
-        if tones[i] == "rest":
+        if i == n - 1 and rest:
+            fill = DIM                  # what the data leave unsaid is the quietest part
+        elif tones[i] == "rest":
             fill = rest_fill[k % 3]
             k += 1
         else:
             fill = plan.mark(tones[i])
-        tip = (labels[i], big[i], ctx[i])
+        tip = (labels[i] or REST_LABEL, big[i], ctx[i])
         c.rect(xs[i], bar_top, max(widths[i], 1.0), bar_h, fill, tip=tip)
     for i in idx:
         tone = tones[i]
@@ -1585,8 +1664,9 @@ def _share(plan):
             c.path(f"M{num(pos[i] + 1)} {num(bar_top - 13)}L{num(xs[i] + widths[i] / 2.0)} {num(bar_top - 2)}",
                    stroke=RULE_STRONG)
         c.text(pos[i], big_base, big[i], f_big, plan.tint(tone), weight=600, spacing=-0.04 * f_big)
-        c.text(pos[i], lab_base, clip(labels[i], W - pos[i], f_lab), f_lab, plan.ink(tone))
-        if pct[i]:
+        if i in named and labels[i]:
+            c.text(pos[i], lab_base, clip(labels[i], W - pos[i], f_lab), f_lab, plan.ink(tone))
+        if pct[i] and i in named:
             c.text(pos[i], bar_top + bar_h + 14 + 0.95 * f_pct, pct[i], f_pct, plan.ink(tone), mono=True, spacing=sp_pct)
 
 
@@ -1766,7 +1846,7 @@ def _waterfall(plan):
         return plan.fmt(s["value"])
     texts = [said(s) for s in slots]
     while f_val > 12 and max(text_width(t, f_val, mono=True) for t in texts) > pitch - 6:
-        f_val -= 1
+        f_val = max(12.0, f_val - 1)
     lift = 15.0 * f_val / 22.0
     top = f_val + lift + 0.062 * H
     levels = [s["a"] for s in slots] + [s["b"] for s in slots] + [0.0]
@@ -1835,7 +1915,10 @@ def _diverging(plan):
 
     f_lab, f_note, f_val, f_head = plan.type_size("strong"), plan.type_size("small"), plan.type_size("value", 0.95), plan.type_size("note")
     head = round(f_head + 12) if sides else 0
-    pitch = (H - head) / n
+    # Past the pitch where the bar stops growing the rows stop spreading: the rest of the
+    # height goes around the block, with the sides' heads, never between two bars (#323).
+    pitch = min((H - head) / n, DIVERGING_BAR_MAX / DIVERGING_BAR_FRAC)
+    top = (H - head - n * pitch) / 2.0
     with_notes = any(notes)
     block = 1.2 * f_lab + ((2 + 1.2 * f_note) if with_notes else 0)
     if block > pitch - 4:
@@ -1845,7 +1928,7 @@ def _diverging(plan):
             with_notes = False
             f_lab = max(12.0, min(f_lab / q, (pitch - 2) / 1.2))
     f_val = min(f_val, max(12.0, f_lab))
-    bar = _clamp(pitch * 0.47, 3.0, 38.0)
+    bar = _clamp(pitch * DIVERGING_BAR_FRAC, 3.0, DIVERGING_BAR_MAX)
     seg = min(pitch - 2, bar * 1.74)
 
     lab_w = max([text_width(lab, f_lab, 500) for lab in labels] +
@@ -1856,7 +1939,7 @@ def _diverging(plan):
     # side keeps room for the widest of them; the positive ones stay in the column at the right.
     negs = [i for i, r in enumerate(rows) if "values" not in r and float(r["value"]) < 0]
     while f_val > 12 and W - labcol - (vw + 28) < 0.25 * W:
-        f_val -= 1
+        f_val = max(12.0, f_val - 1)
         vw = max(text_width(t, f_val, mono=True) for t in texts)
     written = True
     if W - labcol - (vw + 28) < 0.25 * W:
@@ -1881,11 +1964,11 @@ def _diverging(plan):
         heads = [clip(sides[0].upper(), ax - 12, f_head, mono=True, spacing=sp),
                  clip(sides[1].upper(), W - ax - 12, f_head, mono=True, spacing=sp)]
         if min(len(h) for h in heads) >= 3:
-            c.text(ax - 10, f_head, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp, soft=True)
-            c.text(ax + 11, f_head, heads[1], f_head, MUTE, mono=True, spacing=sp, soft=True)
+            c.text(ax - 10, top + f_head, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp, soft=True)
+            c.text(ax + 11, top + f_head, heads[1], f_head, MUTE, mono=True, spacing=sp, soft=True)
     names = clip_all(labels, labcol - 12, f_lab, 500)
     for i in range(n):
-        cy = head + pitch * (i + 0.5)
+        cy = top + head + pitch * (i + 0.5)
         tone = tones[i]
         c.vline(ax, cy - seg / 2, cy + seg / 2, RULE_STRONG)
         single = "value" in rows[i] and "values" not in rows[i]
@@ -2124,7 +2207,9 @@ def _spark(plan):
             c.hit(X[j], Y(vals[j]), r_hit, tip)
     if labelled:
         y = Y(vals[at]) if at == n - 1 else H / 2.0
-        c.text(W, _clamp(y + 0.36 * f, 0.76 * f + 1, H - 0.22 * f - 1), txt, f, accent, weight=600, anchor="end",
+        # Set 2 px in from the edge: the ink of a glyph like «k» and the letter-spacing the browser
+        # keeps after the last letter run past an end anchor set flush at W (#323).
+        c.text(W - 2.0, _clamp(y + 0.36 * f, 0.76 * f + 1, H - 0.22 * f - 1), txt, f, accent, weight=600, anchor="end",
                spacing=sp)
 
 
@@ -2148,13 +2233,60 @@ FIELDS = frozenset((
     "form", "width", "height", "highlight", "accent", "unit", "decimals", "about", "data",
     "reference", "references", "values", "series", "x", "ticks", "area", "highlight_point",
     "highlight_label", "groups", "axes", "from_zero", "columns", "total", "start", "sides",
-    "suffix", "context",
+    "suffix", "context", "max",
 ))
 
 
 def unread(spec):
     """The fields of a spec that no form reads, sorted: each one is ignored."""
     return sorted(k for k in spec if k not in FIELDS) if isinstance(spec, dict) else []
+
+
+# The months a category label may name, in Portuguese, for `advice`.
+MONTHS = {"jan": 1, "fev": 2, "mar": 3, "abr": 4, "mai": 5, "jun": 6, "jul": 7, "ago": 8, "set": 9, "out": 10,
+          "nov": 11, "dez": 12}
+
+
+def _when(label):
+    """The moment a category label names: ("year", 2019) for "2019", ("month", 24246) for
+    "dez/2020", "12/2020" or "2020-12" (the months since year 0); None for any other label."""
+    text = str(label).strip().casefold()
+    if re.fullmatch(r"(1[5-9]|2[0-9])\d\d", text):
+        return "year", int(text)
+    for pattern, year, month in ((r"([a-zç]{3})[./ -]+(\d{4})", 2, 1), (r"(\d{1,2})[./-](\d{4})", 2, 1), (r"(\d{4})-(\d{1,2})", 1, 2)):
+        m = re.fullmatch(pattern, text)
+        if m:
+            raw = m.group(month)
+            number = MONTHS.get(raw) if not raw.isdigit() else int(raw)
+            if number and 1 <= number <= 12:
+                return "month", int(m.group(year)) * 12 + number - 1
+    return None
+
+
+def advice(spec):
+    """What a declaration that draws fine still deserves a word about, one sentence each, and
+    never a refusal (#323). Today: columns or a line whose categories are years, or months,
+    at unequal steps -- the form draws them at equal ones, so seven years and one look alike."""
+    notes = []
+    try:
+        if spec.get("form") == "columns":
+            labels = [str(r["label"]) for r in _rows(spec)]
+        elif spec.get("form") == "line":
+            labels = [str(x) for x in (spec.get("x") or [])]
+        else:
+            labels = []
+    except SpecError:
+        labels = []
+    moments = [_when(label) for label in labels]
+    if len(moments) >= 3 and None not in moments and len({grain for grain, _ in moments}) == 1:
+        at = [value for _, value in moments]
+        steps = [b - a for a, b in zip(at, at[1:])]
+        if len(set(steps)) > 1:
+            unit = "years" if moments[0][0] == "year" else "months"
+            notes.append(f'its {unit} {", ".join(labels)} are {", ".join(str(abs(d)) for d in steps)} {unit} apart and the form draws '
+                         f'them at equal steps, so a long gap reads like a short one -- declare the series as "bars", which reads as a '
+                         f'list and not as a scale, or say in the title that the intervals differ')
+    return notes
 
 
 def describe(spec, name):
@@ -2194,6 +2326,8 @@ def describe(spec, name):
                 parts.append(f"{r['label']} {body}".strip())
     except SpecError:
         raise
+    if spec.get("form") == "share" and _share_rest(spec):
+        parts.append(f"{REST_LABEL} {plan.fmt(_share_rest(spec), unit=False)}")
     if spec.get("form") == "line" and spec.get("area"):
         name = "Gráfico de área"
     head = name

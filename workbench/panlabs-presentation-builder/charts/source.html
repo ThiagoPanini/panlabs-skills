@@ -544,3 +544,102 @@
 </div>
 <aside class="notes">x-diverging-negative, do #322: valor negativo com sinal: o número fica na ponta da própria barra, do lado da perda (C-070).</aside>
 </section>
+
+<section class="slide" data-head="x-share-four-half">
+<div class="body center">
+<figure class="chart" data-spec="x-share-four-half" data-expect-text="R$ 470,25|Serviços"><script type="application/json">
+{"form": "share", "width": 560, "height": 300, "unit": "R$", "data": [["Assinaturas", 1250.5], ["Serviços", 470.25], ["Licenças", 2330], ["Suporte", 1050.75]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-four-half, do #323: quatro partes em R$ numa caixa de meia largura: os quatro números não cabem a 26 px, e nenhuma parte some inteira (C-071).</aside>
+</section>
+
+<section class="slide" data-head="x-share-brl">
+<div class="body center">
+<figure class="chart" data-spec="x-share-brl" data-expect-text="R$ 470,25"><script type="application/json">
+{"form": "share", "width": 1152, "height": 268, "unit": "R$", "data": [["Assinaturas", 1250.5], ["Serviços", 470.25], ["Licenças", 2330], ["Suporte", 1050.75]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-brl, do #323: o «$» sobe acima do modelo de caixa de 0,76 em: a tinta do número grande fica dentro do SVG (C-074).</aside>
+</section>
+
+<section class="slide" data-head="x-spark-suffix-k">
+<div class="body center">
+<figure class="chart" data-spec="x-spark-suffix-k" data-expect-text="105k"><script type="application/json">
+{"form": "spark", "width": 320, "height": 80, "suffix": "k", "values": [125, 47, 233, 105]}
+</script></figure>
+</div>
+<aside class="notes">x-spark-suffix-k, do #323: o «k» do sufixo passa da borda direita do SVG se o texto encosta nela: o desenhador recua com folga (C-074).</aside>
+</section>
+
+<section class="slide" data-head="x-share-pct-short">
+<div class="body center">
+<figure class="chart" data-spec="x-share-pct-short" data-expect-span="Sim|30||Não|20||Talvez|10"><script type="application/json">
+{"form": "share", "width": 1152, "height": 268, "unit": "%", "highlight": "Sim", "data": [["Sim", 30], ["Não", 20], ["Talvez", 10]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-pct-short, do #323: 30, 20 e 10 em %: soma 60, e a parte «30%» ocupa 30% da largura, não metade; o resto vira uma parte sem nome (C-078).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-percent-max">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-percent-max" data-expect-span="Treinaram a equipe em segurança|47||Treinaram a equipe em primeiros socorros|30"><script type="application/json">
+{"form": "bars", "width": 636, "height": 404, "unit": "%", "max": 100, "about": "Empresas que treinam a equipe", "highlight": "Treinaram a equipe em segurança", "data": [["Treinaram a equipe em segurança", 47], ["Treinaram a equipe em primeiros socorros", 30]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-percent-max, do #323: barras em % com max 100: 47% ocupa 47% da largura, não a caixa inteira (C-077).</aside>
+</section>
+
+<section class="slide" data-head="x-columns-percent-max">
+<div class="body center">
+<figure class="chart" data-spec="x-columns-percent-max"><script type="application/json">
+{"form": "columns", "width": 760, "height": 320, "unit": "%", "max": 100, "about": "Empresas que treinam a equipe", "data": [["Segurança", 47], ["Primeiros socorros", 30], ["Idiomas", 12]]}
+</script></figure>
+</div>
+<aside class="notes">x-columns-percent-max, do #323: colunas em % com max 100: a escala vai a 100, não ao maior valor (C-077).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-two-tall">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-two-tall"><script type="application/json">
+{"form": "bars", "width": 596, "height": 290, "unit": "%", "about": "Pedidos de demissão durante o experimento", "highlight": "Híbrido, dois dias em casa", "accent": false, "data": [["Escritório, cinco dias", 7.2], ["Híbrido, dois dias em casa", 4.8]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-two-tall, do #323: duas barras numa caixa alta: o vão entre elas fica em até uma espessura e meia, e o bloco fica centrado (C-076).</aside>
+</section>
+
+<section class="slide" data-head="x-diverging-two-tall">
+<div class="body center">
+<figure class="chart" data-spec="x-diverging-two-tall"><script type="application/json">
+{"form": "diverging", "width": 1152, "height": 404, "unit": "%", "about": "Efeito do híbrido sobre a produtividade, na estimativa dos gestores", "sides": ["perda", "ganho"], "highlight": "Depois de seis meses", "data": [{"label": "Antes do teste", "note": "o que os gestores esperavam", "value": -2.6}, {"label": "Depois de seis meses", "note": "o que os mesmos gestores estimaram", "value": 1.0}]}
+</script></figure>
+</div>
+<aside class="notes">x-diverging-two-tall, do #323: duas linhas numa caixa alta: o vão fica em até uma espessura e meia (C-076).</aside>
+</section>
+
+<section class="slide" data-head="x-waterfall-unit-long-half">
+<div class="body center">
+<figure class="chart" data-spec="x-waterfall-unit-long-half"><script type="application/json">
+{"form": "waterfall", "width": 560, "height": 300, "unit": "pessoas atendidas", "data": [["Norte", 125], ["Sul", 47], ["Leste", 233], ["Oeste", 105]]}
+</script></figure>
+</div>
+<aside class="notes">x-waterfall-unit-long-half, do #323: a unidade longa em meia largura: nenhum texto desce abaixo de 12 px (C-075).</aside>
+</section>
+
+<section class="slide" data-head="x-waterfall-thousands-card">
+<div class="body center">
+<figure class="chart" data-spec="x-waterfall-thousands-card"><script type="application/json">
+{"form": "waterfall", "width": 300, "height": 170, "data": [["Norte", 1234567], ["Sul", 987654], ["Leste", 1500000], ["Oeste", 2250000]]}
+</script></figure>
+</div>
+<aside class="notes">x-waterfall-thousands-card, do #323: milhares em cartão: nenhum texto desce abaixo de 12 px (C-075).</aside>
+</section>
+
+<section class="slide" data-head="x-diverging-thousands-card">
+<div class="body center">
+<figure class="chart" data-spec="x-diverging-thousands-card"><script type="application/json">
+{"form": "diverging", "width": 300, "height": 170, "sides": ["contra", "a favor"], "data": [{"label": "Norte", "values": [1234567, 987654]}, {"label": "Sul", "values": [987654, 1500000]}, {"label": "Leste", "values": [1500000, 2250000]}, {"label": "Oeste", "values": [2250000, 1234567]}]}
+</script></figure>
+</div>
+<aside class="notes">x-diverging-thousands-card, do #323: milhares em cartão: nenhum texto desce abaixo de 12 px (C-075).</aside>
+</section>

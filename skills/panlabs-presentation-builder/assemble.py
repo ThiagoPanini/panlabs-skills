@@ -279,6 +279,8 @@ def draw_chart(opening, raw, number, before='', after=''):
             if ignored:
                 warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
                                 'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
+            for note in charts.advice(spec):
+                warnings.append('slide %d: chart drawn, but %s' % (number, note))
             extra = clip(FIGCAPTION.sub('', before + after))
             if extra:
                 warnings.append('slide %d: the chart\'s figure holds more than its declaration ("%s") -- it stays beside the drawing: '

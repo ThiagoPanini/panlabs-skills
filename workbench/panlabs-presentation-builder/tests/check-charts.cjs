@@ -24,7 +24,10 @@
 //     deck paints one <figure class="chart"> holding an <svg> per declaration;
 //   - no text leaves the chart's own box, the svg viewBox, by more than 1 px: Chrome rounds
 //     glyph advances to whole pixels, so a label the drawer sets flush against the edge
-//     can paint half a pixel past it (x-diverging-single-nine does, at 1152.5 of 1152);
+//     can paint half a pixel past it (x-diverging-single-nine does, at 1152.5 of 1152). The
+//     box is that of the INK as well as the line box (#323): a «$» rises to 0.83 em, where
+//     the drawer's line box stops at 0.76, and the render check's out-of-frame ruler holds
+//     the same ink to the same limit;
 //   - no text touches another text of the same chart. A text's box is its painted width,
 //     and around its baseline 0.76 em above and 0.22 em below -- the drawer's own model of
 //     a line (charts.py, Canvas.box), so the browser and the drawer judge the same box;
@@ -56,7 +59,13 @@
 //     swapped sides point by point, the range whose widest row wrote on the left);
 //   - a figure's data-expect-near ("15,8 mil|10,6 mil"): each value it names is written
 //     beside its own mark, not further than two sizes of that text (#322: the label
-//     that jumped the reference line and landed 87 px from its bar).
+//     that jumped the reference line and landed 87 px from its bar);
+//   - bars that stand one above the other (rect or path marks of one thickness, in two
+//     bands or more, all hung from one vertical axis) leave no stretch with nothing in it
+//     wider than 1.5 thicknesses (#323: two bars 44 px thick drawn 168 px apart in a tall box);
+//   - a figure's data-expect-span ("Sim|30||Não|20"): the mark of each label spans that
+//     percent of the chart's width, to within two points (#323: «30%» that filled half the
+//     bar, and the 47% that filled the whole box).
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: how far the width charts.py estimates is from the
 // painted one when nothing leaves or touches, the look of each form (the photos and the
@@ -85,19 +94,35 @@ function measureCharts() {
     // One viewBox unit in the slide's own px: the svg as laid out, over the stage's scale.
     const sr = slide.getBoundingClientRect();
     const unit = (svg.getBoundingClientRect().width / W) / (sr.width / slide.offsetWidth);
+    // The ink of a text (#323): the glyphs, not the line box -- a «$» rises to 0.83 em where the
+    // drawer's model stops at 0.76. Read on a canvas in the text's own face, size and weight,
+    // placed on the baseline the browser laid out, as the render check's out-of-frame does.
+    const canvas = document.createElement('canvas').getContext('2d');
+    const inkOf = (t, b) => {
+      const style = getComputedStyle(t);
+      if (!t.getNumberOfChars()) return { ix0: b.x, ix1: b.x + b.width, iy0: b.y, iy1: b.y + b.height };
+      canvas.font = `${style.fontStyle === 'italic' ? 'italic' : 'normal'} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const m = canvas.measureText(t.textContent.trim());
+      const at = t.getStartPositionOfChar(0);
+      const r = t.getBoundingClientRect();
+      const sr = svg.getBoundingClientRect();
+      const k = sr.width / W;
+      return { ix0: Math.min(b.x, (r.left - sr.left) / k), ix1: Math.max(b.x + b.width, (r.right - sr.left) / k),
+        iy0: at.y - m.actualBoundingBoxAscent, iy1: at.y + m.actualBoundingBoxDescent };
+    };
     const texts = [...svg.querySelectorAll('text')].map((t) => {
       const b = t.getBBox();
       const fs = parseFloat(t.getAttribute('font-size')) || parseFloat(getComputedStyle(t).fontSize);
       const y = t.hasAttribute('y') ? parseFloat(t.getAttribute('y')) : b.y + 0.76 * fs;
       return { s: t.textContent, px: Math.round(fs * unit * 100) / 100, x0: b.x, x1: b.x + b.width, y0: y - 0.76 * fs, y1: y + 0.22 * fs,
-        fs, base: y, anchor: t.getAttribute('text-anchor') || 'start' };
+        ...inkOf(t, b), fs, base: y, anchor: t.getAttribute('text-anchor') || 'start' };
     });
     const small = texts.filter((t) => t.px < 12).map((t) => `"${t.s}" at ${t.px} px`);
     const expected = (svg.parentElement.dataset.expectText || '').split('|').map((s) => s.trim()).filter(Boolean);
     const missing = expected.filter((want) => !texts.some((t) => t.s.trim() === want));
     const span = (a, b) => `${Math.round(a * 10) / 10} to ${Math.round(b * 10) / 10}`;
-    const outside = texts.filter((t) => t.x0 < -1 || t.x1 > W + 1 || t.y0 < -1 || t.y1 > H + 1)
-      .map((t) => `"${t.s}" spans x ${span(t.x0, t.x1)}, y ${span(t.y0, t.y1)}`);
+    const outside = texts.filter((t) => t.ix0 < -1 || t.ix1 > W + 1 || t.iy0 < -1 || t.iy1 > H + 1 || t.y0 < -1 || t.y1 > H + 1)
+      .map((t) => `"${t.s}" spans x ${span(Math.min(t.x0, t.ix0), Math.max(t.x1, t.ix1))}, y ${span(Math.min(t.y0, t.iy0), Math.max(t.y1, t.iy1))}`);
     const touching = [];
     for (let i = 0; i < texts.length; i++) {
       for (let j = i + 1; j < texts.length; j++) {
@@ -159,6 +184,41 @@ function measureCharts() {
         if (own > 0 && next < 1.5 * own) squeezed.push(`"${rows[i + 1].name.s}" is ${Math.round(own * 10) / 10} px from its own bar and ${Math.round(next * 10) / 10} px from the bar above`);
       }
     }
+    // Bars that stand one above the other (#323): the stretch between two of them with no
+    // text in it, in bar thicknesses. The bars are the rect and path marks of one thickness
+    // that all hang from one vertical axis, the zero, one end of each touching it (the floating
+    // bars of the range, the columns and the steps of the waterfall have no such axis); a band
+    // is the bars that share a stretch of height (the diverging's two sides).
+    const bands = [];
+    const rowBoxes = [...svg.querySelectorAll('rect[data-tip], path[data-tip]')].map(markBox).sort((p, q) => p.y0 - q.y0);
+    for (const m of rowBoxes) {
+      const last = bands[bands.length - 1];
+      if (last && m.y0 < last.y1 - 0.5) { last.y1 = Math.max(last.y1, m.y1); last.y0 = Math.min(last.y0, m.y0); } else bands.push({ y0: m.y0, y1: m.y1 });
+    }
+    const thicks = bands.map((b) => b.y1 - b.y0);
+    const hung = rowBoxes.some((a) => [a.x0, a.x1].some((x) => rowBoxes.every((m) => Math.abs(m.x0 - x) <= 2 || Math.abs(m.x1 - x) <= 2)));
+    const apart = [];
+    if (hung && bands.length >= 2 && Math.max(...thicks) - Math.min(...thicks) <= 2) {
+      const thick = thicks.reduce((a, b) => a + b, 0) / thicks.length;
+      for (let i = 0; i + 1 < bands.length; i++) {
+        const lo = bands[i].y1; const hi = bands[i + 1].y0;
+        const covers = texts.filter((t) => t.y1 > lo && t.y0 < hi).map((t) => [Math.max(t.y0, lo), Math.min(t.y1, hi)]).sort((p, q) => p[0] - q[0]);
+        let free = 0; let at = lo;
+        for (const [a, z] of covers) { free = Math.max(free, a - at); at = Math.max(at, z); }
+        free = Math.max(free, hi - at);
+        if (free > 1.5 * thick) apart.push(`${Math.round(free)} px with nothing in it between two bars ${Math.round(thick)} px thick (${Math.round(free / thick * 10) / 10} thicknesses)`);
+      }
+    }
+    // data-expect-span ("Sim|30||Não|20"): the width of the mark of each label, in percent of
+    // the chart's width, to within two points (#323).
+    const spans = [];
+    for (const want of (svg.parentElement.dataset.expectSpan || '').split('||').map((x) => x.trim()).filter(Boolean)) {
+      const [label, percent] = want.split('|').map((x) => x.trim());
+      const m = boxes.find((b) => b.label === label);
+      if (!m) { spans.push(`no mark is named "${label}"`); continue; }
+      const got = (m.x1 - m.x0) / W * 100;
+      if (Math.abs(got - parseFloat(percent)) > 2) spans.push(`the mark "${label}" spans ${Math.round(got * 10) / 10}% of the chart's width, and ${percent}% is what its value says`);
+    }
     // data-expect-one-side: the value labels of the smallest size, on which side of their marks.
     const sides = {};
     if (svg.parentElement.hasAttribute('data-expect-one-side')) {
@@ -217,7 +277,7 @@ function measureCharts() {
     return {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
       W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
-      stubs, twins, crowded, squeezed, bothSides, far,
+      stubs, twins, crowded, squeezed, bothSides, far, apart, spans,
       marks: marks.length,
       bare: tips.filter((t) => t.some((line) => !line)).length,
       echo: tips.filter(([l, v, c]) => c && (c === l || c === v)).map(([l, , c]) => `"${l}" carries "${c}"`),
@@ -233,7 +293,7 @@ function judge(chart, n) {
   for (const s of chart.outside) {
     ok = false;
     red(`${where}: the text ${s}, outside its box`,
-      'make charts.py keep every text inside the box: shrink it, clip it with an ellipsis or drop the secondary label, in that order');
+      'make charts.py keep the ink of every text inside the box -- the glyphs, not the line box: a «$» rises above it, so a big number that holds one needs room above -- shrink it, clip it with an ellipsis or drop the secondary label, in that order');
   }
   for (const pair of chart.touching) {
     ok = false;
@@ -269,6 +329,16 @@ function judge(chart, n) {
     ok = false;
     red(`${where}: ${s}`,
       'make charts.py leave the gap from a bar to the next name at twice the gap from a name to its own bar: thin the bars first and, when they do not fit, put the names beside the bars');
+  }
+  for (const s of chart.apart) {
+    ok = false;
+    red(`${where}: ${s}, and 1.5 thicknesses is the most`,
+      'make charts.py hold the bars no further apart than 1.5 times their thickness: thicken them up to the cap, then keep the rows at their own pitch and centre the block in the box, instead of handing the rest of the height to the gaps');
+  }
+  for (const s of chart.spans) {
+    ok = false;
+    red(`${where}: ${s} (data-expect-span)`,
+      'make charts.py draw each mark as long as its value says -- a share of a whole in percent over that whole, a bar over the "max" the declaration gives -- and never over the largest value alone');
   }
   if (chart.bothSides) {
     ok = false;

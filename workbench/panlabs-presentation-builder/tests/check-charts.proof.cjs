@@ -149,6 +149,43 @@ conclude('check-charts', [
       + ink(300, 88, 20, '10,6 mil'))),
     fix: /planted-far[^\n]*the value "10,6 mil" is [\d.]+ px from its mark \(\d+ px at most\)\n\s+→ keep each value label beside its own mark/,
   }),
+  // #323: a big «R$ 470» whose line box stays inside the svg (its top is 0.5 px under the edge)
+  // and whose «$» rises 3 px above it.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy sets a big number whose «$» rises past the top of the box',
+    plant: plantChart(drawn('planted-ink', '', mark('rect', 'x="0" y="120" width="300" height="40"', 'Um', 'R$ 470') + ink(20, 40, 52, 'R$ 470'))),
+    fix: /planted-ink[^\n]*"R\$ 470" spans[^\n]*outside its box\n\s+→ make charts.py keep the ink of every text inside the box[^\n]*shrink it, clip it with an ellipsis or drop the secondary label/,
+  }),
+  // #323: two bars 40 px thick with 120 px of nothing between them.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy draws two bars with three thicknesses of nothing between them',
+    plant: plantChart(drawn('planted-apart', '', mark('rect', 'x="0" y="20" width="300" height="40"', 'Um', '12') + mark('rect', 'x="0" y="180" width="200" height="40"', 'Dois', '8'))),
+    fix: /planted-apart[^\n]*\d+ px with nothing in it between two bars 40 px thick \([\d.]+ thicknesses\), and 1\.5 thicknesses is the most\n\s+→ make charts.py hold the bars no further apart than 1\.5 times their thickness/,
+  }),
+  // #323: a mark that spans half the chart for a value that says 30%.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy draws a mark half as wide as the box for a value that says 30%',
+    plant: plantChart(drawn('planted-span', ' data-expect-span="Sim|30"', mark('rect', 'x="0" y="80" width="200" height="40"', 'Sim', '30%'))),
+    fix: /planted-span[^\n]*the mark "Sim" spans 50% of the chart's width, and 30% is what its value says \(data-expect-span\)\n\s+→ make charts.py draw each mark as long as its value says/,
+  }),
+  // #323: percents that add up to 185 are no parts of one whole: the drawer refuses the chart.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart declared in the corpus copy is a share in "%" whose parts add up to 185',
+    plant: plantChart('<figure class="chart" data-spec="planted-overshoot"><script type="application/json">{"form": "share", "width": 1152, "height": 268, "unit": "%", "data": [["Sim", 80], ["Não", 60], ["Talvez", 45]]}</script></figure>'),
+    fix: /did not draw a declared chart -- slide 1: chart not drawn \(form: share\): a share in "%" adds up to 185, more than 100[^\n]*\n\s+→ change the declaration as the warning says/,
+  }),
   // #322: sixteen columns in a box that holds no name with three letters: the drawer refuses
   // the drawing, and the ruler passes on what the assembler said.
   ...proofCase({

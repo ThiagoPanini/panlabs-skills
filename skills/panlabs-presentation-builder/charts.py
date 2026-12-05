@@ -191,14 +191,61 @@ def text_width(text, size, weight=400, mono=False, spacing=0.0):
     return max(exact, hinted) + spacing * gaps
 
 
-def clip(text, max_w, size, weight=400, mono=False, spacing=0.0):
-    """`text`, cut with an ellipsis when it is wider than `max_w`."""
+# A name the drawer cuts keeps this many letters at least (#322): «N…» for «Norte» says
+# nothing, so a box that cannot hold three letters of a name refuses the drawing instead.
+NAME_KEEP = 3
+
+
+def clip(text, max_w, size, weight=400, mono=False, spacing=0.0, keep=1):
+    """`text`, cut with an ellipsis when it is wider than `max_w`; `keep` letters stay at least."""
     text = str(text)
     if text_width(text, size, weight, mono, spacing) <= max_w:
         return text
-    while len(text) > 1 and text_width(text.rstrip() + "…", size, weight, mono, spacing) > max_w:
+    while len(text) > keep and text_width(text.rstrip() + "…", size, weight, mono, spacing) > max_w:
         text = text[:-1]
     return text.rstrip(" ,;:·-–") + "…"
+
+
+def clip_middle(text, max_w, size, weight=400, mono=False, spacing=0.0):
+    """`text`, cut in the middle: its start and its end stay, the ellipsis stands for the rest."""
+    text = str(text)
+    if text_width(text, size, weight, mono, spacing) <= max_w:
+        return text
+    head, tail = len(text) // 2, len(text) - len(text) // 2
+    while head + tail > 2:
+        cut = text[:head].rstrip() + "…" + text[len(text) - tail:].lstrip()
+        if text_width(cut, size, weight, mono, spacing) <= max_w:
+            return cut
+        if head >= tail:
+            head -= 1
+        else:
+            tail -= 1
+    return text[:1] + "…"
+
+
+def clip_all(texts, max_w, size, weight=400, mono=False, spacing=0.0, keep=1):
+    """Each text cut to its width (a number, or one per text), no two different names alike (#322).
+
+    Names that differ only at the end come out of `clip` as the same text, so the ones that
+    collide are cut in the middle instead, where the end that tells them apart stays. When
+    even that leaves two alike, the drawing is refused: the names need to be shorter.
+    """
+    texts = [str(t) for t in texts]
+    widths = list(max_w) if isinstance(max_w, (list, tuple)) else [max_w] * len(texts)
+    out = [clip(t, w, size, weight, mono, spacing, keep) for t, w in zip(texts, widths)]
+    seen = {}
+    for i, cut in enumerate(out):
+        if cut.endswith("…"):
+            seen.setdefault(cut, []).append(i)
+    for idx in seen.values():
+        if len({texts[i] for i in idx}) > 1:
+            for i in idx:
+                out[i] = clip_middle(texts[i], widths[i], size, weight, mono, spacing)
+    shown = {}
+    for i, cut in enumerate(out):
+        if cut.endswith("…") and shown.setdefault(cut, i) != i and texts[shown[cut]] != texts[i]:
+            raise SpecError(f'the names "{texts[shown[cut]]}" and "{texts[i]}" read the same once cut to fit; give them shorter names')
+    return out
 
 
 def wrap(text, max_w, size, weight=400, max_lines=2):
@@ -218,14 +265,45 @@ def wrap(text, max_w, size, weight=400, max_lines=2):
     return lines
 
 
-def fit_lines(text, max_w, size, floor, weight=400, max_lines=2):
-    """Wrap, then shrink, then clip: returns (lines, size)."""
+def fit_lines(text, max_w, size, floor, weight=400, max_lines=2, keep=1, middle=False):
+    """Wrap, then shrink, then clip: returns (lines, size). `middle` cuts the last line in the middle."""
     while True:
         lines = wrap(text, max_w, size, weight, max_lines)
         if all(text_width(line, size, weight) <= max_w for line in lines) or size <= floor:
             break
         size = max(floor, size - 1)
-    return [clip(line, max_w, size, weight) for line in lines], size
+    last = clip_middle(lines[-1], max_w, size, weight) if middle else clip(lines[-1], max_w, size, weight, keep=keep)
+    return [clip(line, max_w, size, weight, keep=keep) for line in lines[:-1]] + [last], size
+
+
+def name_lines(form, labels, room, size, floor, weight=400):
+    """The wrapped names under the columns of `form`, held to what a reader needs (#322).
+
+    A name that is cut keeps three letters, and a box that cannot hold them refuses the
+    drawing and says the way out; two different names never come out as the same lines.
+    """
+    fitted = [fit_lines(lab, room, size, floor, weight, keep=NAME_KEEP) for lab in labels]
+    size = min(sz for _lines, sz in fitted)
+    lines = [fit_lines(lab, room, size, size, weight, keep=NAME_KEEP)[0] for lab in labels]
+    for lab, ls in zip(labels, lines):
+        if any(text_width(line, size, weight) > room + 0.5 for line in ls):
+            raise SpecError(f'{form}: the name "{lab}" does not fit its column at {size:g} px, the smallest size '
+                            f'({room:.0f} px of room); draw it in a wider box, with "bars" in place of "{form}", '
+                            'or with fewer categories')
+    seen = {}
+    for i, ls in enumerate(lines):
+        if ls[-1].endswith("…"):
+            seen.setdefault(tuple(ls), []).append(i)
+    for idx in seen.values():
+        if len({labels[i] for i in idx}) > 1:
+            for i in idx:
+                lines[i] = fit_lines(labels[i], room, size, size, weight, middle=True)[0]
+    shown = {}
+    for i, ls in enumerate(lines):
+        if ls[-1].endswith("…") and shown.setdefault(tuple(ls), i) != i and labels[shown[tuple(ls)]] != labels[i]:
+            raise SpecError(f'{form}: the names "{labels[shown[tuple(ls)]]}" and "{labels[i]}" read the same once cut to fit; '
+                            'give them shorter names')
+    return lines, size
 
 
 # -- numbers -----------------------------------------------------------------
@@ -720,18 +798,40 @@ def _bars(plan):
         side = True          # no room for a name line over each bar
         col_max = 0.44 * W
 
+    def stacked_fit():
+        """Sizes of the stacked layout: the name over its bar, the bars thinned until the gap
+        from a bar to the next name is twice the gap from a name to its own bar (#322)."""
+        ideal = 1.25 * f_lab + 9 + 28
+        q = min(1.0, area / (n * ideal + (n - 1) * 10.0))
+        f_l = max(12.0, f_lab * max(q, 0.6))
+        f_v = max(12.0, min(f_val, f_l) * (1.0 if q >= 1 else max(q, 0.7)))
+        line_h = 1.25 * f_l
+        gap1 = max(3.0, 9 * q)
+        fit = (area - n * (line_h + gap1) - (n - 1) * 2 * gap1) / n
+        return f_l, f_v, line_h, gap1, min(28.0, fit), fit >= 6.0
+
+    if not side and not stacked_fit()[5]:
+        side = True          # the bars would have to be thinner than 6 px: the names go beside them
+        col_max = 0.44 * W
+
     def name_ink(i):
         return INK if (tones[i] != "rest" or not any_hl) else MUTE
 
     def value_ink(i):
         return INK if tones[i] != "rest" else MUTE
 
-    def ref_line(x0, s):
+    def ref_line(x0, s, cuts=()):
         if not refs:
             return
         rv, rl = refs[0]
         xr = x0 + (float(rv) - 0.0) * s
-        c.vline(xr, 2, H, INK, dash="3 3", opacity=0.75)
+        # The line is cut behind a label it crosses, 3 px clear of the text (#322).
+        y = 2.0
+        for y0, y1 in sorted(cuts):
+            if y0 - 3 > y:
+                c.vline(xr, y, y0 - 3, INK, dash="3 3", opacity=0.75)
+            y = max(y, y1 + 3)
+        c.vline(xr, y, H, INK, dash="3 3", opacity=0.75)
         txt = (rl + ": " if rl else "") + plan.fmt_ref(rv)
         tw = text_width(txt, f_cap, mono=True, spacing=0.04 * f_cap)
         if xr + 11 + tw <= W:
@@ -749,7 +849,7 @@ def _bars(plan):
         gap_lab = 2.2 * f_lab
         lab_w = max(text_width(lab, f_lab, 500) for lab in labels)
         labcol = round(min(lab_w + gap_lab, col_max))
-        shown = [clip(lab, labcol - 0.8 * f_lab, f_lab, 500) for lab in labels]
+        shown = clip_all(labels, labcol - 0.8 * f_lab, f_lab, 500)
         thick = _clamp(pitch * 0.55, 3.0, 56.0)
         gapv = 0.7 * f_val
         sp = 0.02 * f_val
@@ -758,7 +858,7 @@ def _bars(plan):
                 + max([w for v, w in zip(vals, vw) if v >= 0] + [-gapv]) + gapv + 0.06 * W)
         if labcol + need > W:
             labcol = round(max(0.12 * W, W - need))
-            shown = [clip(lab, labcol - 0.8 * f_lab, f_lab, 500) for lab in labels]
+            shown = clip_all(labels, labcol - 0.8 * f_lab, f_lab, 500)
         avail = W - labcol
 
         def layout(s):
@@ -771,8 +871,8 @@ def _bars(plan):
                     spots.append(None)
                     continue
                 x = max(v * s, 4.0) + gapv
-                if xr is not None and x - gapv - 3 <= xr <= x + w + 6:
-                    x = xr + gapv
+                if xr is not None and x - gapv - 3 <= xr <= x + w + 6 and xr + gapv - max(v * s, 4.0) <= 2.5 * gapv:
+                    x = xr + gapv        # a short jump over the line; a longer one leaves the label at its bar
                 spots.append(x)
                 right = max(right, x + w)
             if xr is not None:
@@ -791,6 +891,7 @@ def _bars(plan):
         left, right, spots = layout(s)
         x0 = math.floor(labcol + left)
         c.vline(x0 - 1, band, H, RULE_STRONG)
+        cuts = []
         for i in range(n):
             cy = band + pitch * (i + 0.5)
             tone = tones[i]
@@ -803,19 +904,15 @@ def _bars(plan):
                        anchor="end", mono=True, spacing=sp, soft=True)
             else:
                 c.rect(x0, cy - thick / 2, length, thick, plan.mark(tone), tip=tip)
-                c.text(x0 + spots[i], cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i), mono=True, spacing=sp,
-                       soft=True)
-        ref_line(x0, s)
+                box = c.text(x0 + spots[i], cy + 0.36 * f_val, vtxt[i], f_val, value_ink(i), mono=True, spacing=sp,
+                             soft=True)
+                if box and refs and box[0] - 3 <= x0 + float(refs[0][0]) * s <= box[2] + 3:
+                    cuts.append((box[1], box[3]))
+        ref_line(x0, s, cuts)
         return
 
     # Stacked: the name and the value on a line, the bar under them.
-    ideal = 1.25 * f_lab + 9 + 28
-    q = min(1.0, area / (n * ideal + (n - 1) * 10.0))
-    f_lab = max(12.0, f_lab * max(q, 0.6))
-    f_val = max(12.0, min(f_val, f_lab) * (1.0 if q >= 1 else max(q, 0.7)))
-    line_h = 1.25 * f_lab
-    gap1 = max(3.0, 9 * q)
-    thick = max(4.0, min(28.0, (area - n * (line_h + gap1) - (n - 1) * 6.0 * q) / n)) if q < 1 else 28.0
+    f_lab, f_val, line_h, gap1, thick, _fits = stacked_fit()
     block = line_h + gap1 + thick
     row_gap = (area - n * block) / (n - 1) if n > 1 else 0.0
     row_gap = max(0.0, min(row_gap, block * 0.6))
@@ -832,10 +929,10 @@ def _bars(plan):
     if lo < 0:
         c.vline(x0, band, H, RULE_STRONG)
     sp = 0
+    names = clip_all(labels, [max(W - text_width(t, f_val, mono=True) - 16, 0.3 * W) for t in vtxt], f_lab, 500)
     for i in range(n):
         tone = tones[i]
-        vwid = text_width(vtxt[i], f_val, mono=True)
-        name = clip(labels[i], max(W - vwid - 16, 0.3 * W), f_lab, 500)
+        name = names[i]
         base = y + line_h * 0.5 + 0.36 * f_lab
         c.text(0, base, name, f_lab, name_ink(i), weight=500 if tone != "rest" else 400)
         c.text(W, base, vtxt[i], f_val, value_ink(i), anchor="end", mono=True, soft=True)
@@ -873,9 +970,7 @@ def _columns(plan):
 
     f_lab = plan.type_size("sub")
     lab_room = (W - 2 * pad) if n == 1 else min(pitch - 12, colw + (pad if hero else 2 * pad))
-    fitted = [fit_lines(lab, lab_room, f_lab, 12.0) for lab in labels]
-    f_lab = min(size for _lines, size in fitted)
-    fitted = [fit_lines(lab, lab_room, f_lab, f_lab)[0] for lab in labels]
+    fitted, f_lab = name_lines("columns", labels, lab_room, f_lab, 12.0)
     n_lines = max(len(lines) for lines in fitted)
     band = 14 + n_lines * 1.3 * f_lab
 
@@ -1010,11 +1105,12 @@ def _line(plan):
     if hi == lo:
         hi = lo + 1.0
     foot = 0.0 if zero_based else 0.12
+    lift = 0.0       # px kept free under the lowest value, when a value would otherwise find no place (#322)
 
     def geom(top, gutter=0.0):
         x0, x1 = inset_l, W - inset_r - gutter
         X = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
-        plot_h = (base - top) * (1 - foot)
+        plot_h = (base - top) * (1 - foot) - lift
 
         def Y(v):
             return top + (hi - v) / (hi - lo) * plot_h
@@ -1065,6 +1161,14 @@ def _line(plan):
         x, y = X[hp], Y(vals[0][hp])
         dx, r = 30.0 * size / 80.0, 9.0 * f_pt / 24.0
         hang = 10.0 if not any(ch in hero_txt for ch in ",;gjpqyç$") else 8 + 0.16 * size
+        # The places the other points' numbers take above them: the big number stays out of
+        # their way, so no neighbour has to go under the line (#322).
+        segs_h = segments(X, Y)
+        held = [hb for hb in (c.box(X[j], Y(vals[0][j]) - 22 * f_pt / 24.0, pw[j], f_pt, "middle")
+                              for j in range(n) if j != hp) if hb[1] >= 0 and clear(hb, segs_h, 3)]
+
+        def apart(b):
+            return not any(hb[0] < b[2] + 4 and b[0] < hb[2] + 4 and hb[1] < b[3] + 4 and b[1] < hb[3] + 4 for hb in held)
         found = []
         tries = [("end", x - dx), ("middle", _clamp(x, w / 2 + 2, W - w / 2 - 2)), ("end", W - 2.0),
                  ("start", x + dx), ("start", 2.0)]
@@ -1075,30 +1179,42 @@ def _line(plan):
             high, low = reach(X, Y, b[0] - 6, b[2] + 6)
             over = b[0] - r <= x <= b[2] + r
             by = min(high - hang, y - r - 12) if over else high - hang
-            if by - 0.76 * size >= 0 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3):
+            if by - 0.76 * size >= 0 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3) \
+                    and apart((b[0], by - 0.76 * size, b[2], by + 0.22 * size)):
                 found.append((abs(y - by) + 6 * rank, anchor, ax, by))
             by = (max(low + 10, y + r + 12) if over else low + 10) + 0.74 * size
-            if by + 2 <= base - 2 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3):
+            if by + 2 <= base - 2 and c.free((b[0], by - 0.76 * size, b[2], by + 2), 3) \
+                    and apart((b[0], by - 0.76 * size, b[2], by + 0.22 * size)):
                 found.append((abs(by - 0.74 * size - y) + 6 * rank + 0.3 * size, anchor, ax, by))
         return sorted(found)
 
-    top = tops[0]
-    if labeled and hp is not None:
-        for shrink in (1.0, 0.8, 0.64, 0.5):
-            size = max(f_pt * 1.2, f_hero * shrink)
-            w = text_width(hero_txt, size, 600, spacing=-0.044 * size)
-            for t in ([tops[0]] if shrink < 1 else []) + [0.76 * size + 36]:
-                found = hero_spots(*geom(t), size, w)
-                if found:
-                    top, hero_at = t, found[0][1:]
-                    f_hero, hero_sp, hero_w = size, -0.044 * size, w
+    hero_init = (f_hero, hero_sp, hero_w) if (labeled and hp is not None) else None
+
+    def place_hero():
+        """The head room and the highlight's place, at the geometry as it stands."""
+        nonlocal f_hero, hero_sp, hero_w, hero_at
+        top = tops[0]
+        if labeled and hp is not None:
+            f_hero, hero_sp, hero_w = hero_init
+            hero_at = None
+            for shrink in (1.0, 0.8, 0.64, 0.5):
+                size = max(f_pt * 1.2, f_hero * shrink)
+                w = text_width(hero_txt, size, 600, spacing=-0.044 * size)
+                for t in ([tops[0]] if shrink < 1 else []) + [0.76 * size + 36]:
+                    found = hero_spots(*geom(t), size, w)
+                    if found:
+                        top, hero_at = t, found[0][1:]
+                        f_hero, hero_sp, hero_w = size, -0.044 * size, w
+                        break
+                if hero_at:
                     break
-            if hero_at:
-                break
-        if not hero_at:
-            top = 0.76 * f_hero + 36
-            X, Y = geom(top)
-            hero_at = ("middle", _clamp(X[hp], hero_w / 2 + 2, W - hero_w / 2 - 2), 0.76 * f_hero + 2)
+            if not hero_at:
+                top = 0.76 * f_hero + 36
+                X, Y = geom(top)
+                hero_at = ("middle", _clamp(X[hp], hero_w / 2 + 2, W - hero_w / 2 - 2), 0.76 * f_hero + 2)
+        return top
+
+    top = place_hero()
 
     # -- several series: where the names go decides the right gutter
     f_ser = f_lab
@@ -1120,6 +1236,63 @@ def _line(plan):
     X, Y = geom(top, gutter)
     segs = segments(X, Y)
     pitch = X[1] - X[0]
+
+    def place_values(X, Y, segs):
+        """Where each point's number is written, as {point: baseline} (#322).
+
+        One side for the whole series: every number above its point, else every number below,
+        at the nearest distance where all of them fit; only when no single side holds them does
+        each point take the first place that fits. A point with no place is missing. The second
+        value says whether the numbers all stand on one side.
+        """
+        k = f_pt / 24.0
+        mark_b, mark_t = len(c.blocks), len(c.boxes)
+        if hp is not None:        # the highlight is not drawn yet: its dot and its number still take room
+            y = Y(vals[0][hp])
+            c.blocks.append((X[hp] - 9 * k, y - 9 * k, X[hp] + 9 * k, y + 9 * k))
+            anchor, hx, hy = hero_at
+            c.boxes.append(c.box(hx, hy, hero_w, f_hero, anchor) + (hero_txt,))
+        try:
+            def spot(j, below, off):
+                y = Y(vals[0][j])
+                by = y + off + 0.72 * f_pt if below else y - off
+                box = c.box(X[j], by, pw[j], f_pt, "middle")
+                return by if (box[3] <= base - 2 and c.free(box, 4) and clear(box, segs, 3)) else None
+            others = [j for j in range(n) if j != hp]
+            rungs = (22 * k, 28 * k, 34 * k)
+            for below in (False, True):
+                for off in rungs:
+                    got = {j: spot(j, below, off) for j in others}
+                    if all(by is not None for by in got.values()):
+                        return got, True
+            got = {}
+            for j in others:
+                for below in (False, True):
+                    by = next((b for b in (spot(j, below, off) for off in rungs) if b is not None), None)
+                    if by is not None:
+                        got[j] = by
+                        break
+            return got, False
+        finally:
+            del c.blocks[mark_b:]
+            del c.boxes[mark_t:]
+
+    written = {}
+    if labeled:
+        written, one_side = place_values(X, Y, segs)
+        if not one_side and lift == 0.0:
+            # No single side holds the numbers: keep a line of room under the lowest value and lay
+            # the line out again; the second layout stays only if it does better than the first.
+            lift = 22 * f_pt / 24.0 + 0.94 * f_pt + 4
+            top2 = place_hero()
+            X2, Y2 = geom(top2, gutter)
+            segs2 = segments(X2, Y2)
+            written2, one_side2 = place_values(X2, Y2, segs2)
+            if one_side2 or len(written2) > len(written):
+                top, X, Y, segs, written, pitch = top2, X2, Y2, segs2, written2, X2[1] - X2[0]
+            else:
+                lift = 0.0
+                top = place_hero()
 
     # -- frame
     if area:
@@ -1183,14 +1356,8 @@ def _line(plan):
             anchor, hx, hy = hero_at
             c.text(hx, hy, hero_txt, f_hero, accent, weight=600, anchor=anchor, spacing=hero_sp)
         for j in range(n):
-            if j == hp:
-                continue
-            y = Y(vals[0][j])
-            for by in (y - 22 * k, y + 22 * k + 0.72 * f_pt):
-                box = c.box(X[j], by, pw[j], f_pt, "middle")
-                if box[3] <= base - 2 and c.free(box, 4) and clear(box, segs, 3):
-                    c.text(X[j], by, ptxt[j], f_pt, MUTE, weight=500, anchor="middle")
-                    break
+            if j in written:
+                c.text(X[j], written[j], ptxt[j], f_pt, MUTE, weight=500, anchor="middle")
     else:
         r_hit = _clamp(pitch / 2.0, 3.0, 12.0)
         for i in range(m):
@@ -1357,7 +1524,10 @@ def _share(plan):
 
     f_big, f_lab, f_pct = min(plan.type_size("hero"), H * 0.27), plan.type_size("sub"), plan.type_size("tick")
     sp_pct = 0.04 * f_pct
-    pad = 18.0
+    def pad():
+        """The gap between two parts' texts: half the number's size at least (#322), 18 px at the least."""
+        return max(18.0, 0.6 * f_big)
+
     shown = set(range(n))
     victims = sorted(range(n), key=lambda i: (tones[i] != "rest", vals[i]))
 
@@ -1365,7 +1535,7 @@ def _share(plan):
         return max(text_width(big[i], f_big, 600, spacing=-0.04 * f_big), text_width(labels[i], f_lab),
                    text_width(pct[i], f_pct, mono=True, spacing=sp_pct))
 
-    while sum(need(i) for i in shown) + pad * (len(shown) - 1) > W:
+    while sum(need(i) for i in shown) + pad() * (len(shown) - 1) > W:
         if f_big > 26 or f_lab > 13:
             f_big, f_lab = max(26.0, f_big * 0.92), max(13.0, f_lab * 0.96)
             continue
@@ -1388,14 +1558,15 @@ def _share(plan):
     bar_h = max(bar_h, 6.0)
 
     idx = sorted(shown)
+    gap_t = pad()
     pos, cur = {}, 0.0
     for i in idx:
         pos[i] = max(xs[i], cur)
-        cur = pos[i] + need(i) + pad
+        cur = pos[i] + need(i) + gap_t
     limit = float(W)
     for i in reversed(idx):
         pos[i] = max(0.0, min(pos[i], limit - need(i)))
-        limit = pos[i] - pad
+        limit = pos[i] - gap_t
 
     rest_fill = [DATA2, BAR, DIM]
     k = 0
@@ -1458,12 +1629,12 @@ def _slope(plan):
     cap_w = 0.34 * W
     min_span = max(60.0, 0.16 * W)
     named = True
+    ends = [(plan.fmt(r["values"][0]), plan.fmt(r["values"][1])) for r in rows]
     while True:
         left, right = [], []
-        for r, lab in zip(rows, labels):
-            va, vb = plan.fmt(r["values"][0]), plan.fmt(r["values"][1])
-            room = cap_w - 22 - text_width(" " + max(va, vb, key=len), f, 500)
-            short = clip(lab, max(room, 3 * f), f, 500) if named else ""
+        rooms = [max(cap_w - 22 - text_width(" " + max(va, vb, key=len), f, 500), 3 * f) for va, vb in ends]
+        shorts = clip_all(labels, rooms, f, 500) if named else [""] * n
+        for (va, vb), short in zip(ends, shorts):
             left.append(f"{short} {va}".strip())
             right.append(f"{vb} {short}".strip())
         gl = max(text_width(t, f, 500) for t in left) + 22
@@ -1585,9 +1756,7 @@ def _waterfall(plan):
     pitch = (W - 2 * pad) / (k - 0.234)
     colw = pitch * 0.766
     lab_room = min(pitch - 10, colw + 2 * pad)
-    fitted = [fit_lines(s["label"], lab_room, f_lab, 12.0, weight=500) for s in slots]
-    f_lab = min(size for _l, size in fitted)
-    fitted = [fit_lines(s["label"], lab_room, f_lab, f_lab, weight=500)[0] for s in slots]
+    fitted, f_lab = name_lines("waterfall", [s["label"] for s in slots], lab_room, f_lab, 12.0, weight=500)
     n_lines = max(len(lines) for lines in fitted)
     band = round(f_lab * 2.08 + (n_lines - 1) * 1.2 * f_lab)
 
@@ -1683,6 +1852,9 @@ def _diverging(plan):
                 [text_width(nt, f_note) for nt in notes if with_notes])
     labcol = round(min(lab_w + 36, 0.36 * W))
     vw = max(text_width(t, f_val, mono=True) for t in texts)
+    # A signed negative value is written at the left tip of its own bar (#322), so the left
+    # side keeps room for the widest of them; the positive ones stay in the column at the right.
+    negs = [i for i, r in enumerate(rows) if "values" not in r and float(r["value"]) < 0]
     while f_val > 12 and W - labcol - (vw + 28) < 0.25 * W:
         f_val -= 1
         vw = max(text_width(t, f_val, mono=True) for t in texts)
@@ -1698,9 +1870,11 @@ def _diverging(plan):
     sp = 0.06 * f_head
     need_l = (text_width(sides[0].upper(), f_head, mono=True, spacing=sp) + 12) if sides else 0.0
     need_r = (text_width(sides[1].upper(), f_head, mono=True, spacing=sp) + 12) if sides else 0.0
-    scale = plot / (max_l + max_r)
-    left_w = max(max_l * scale, min(need_l, plot * 0.4))
-    scale = min(scale, (plot - left_w) / max_r if max_r else scale, left_w / max_l if max_l else scale)
+    neg_w = (max(text_width(texts[i], f_val, mono=True) for i in negs) + 0.7 * f_val) if (negs and written) else 0.0
+    scale = (plot - neg_w) / (max_l + max_r)
+    left_w = max(max_l * scale + neg_w, min(need_l, plot * 0.4))
+    scale = min(scale, (plot - left_w) / max_r if max_r else scale,
+                (left_w - neg_w) / max_l if max_l else scale)
     ax = math.floor(labcol + left_w)
 
     if sides:
@@ -1709,6 +1883,7 @@ def _diverging(plan):
         if min(len(h) for h in heads) >= 3:
             c.text(ax - 10, f_head, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp, soft=True)
             c.text(ax + 11, f_head, heads[1], f_head, MUTE, mono=True, spacing=sp, soft=True)
+    names = clip_all(labels, labcol - 12, f_lab, 500)
     for i in range(n):
         cy = head + pitch * (i + 0.5)
         tone = tones[i]
@@ -1726,13 +1901,16 @@ def _diverging(plan):
         if R[i] > 0:
             raw = rows[i]["value"] if single else rows[i]["values"][1]
             c.rect(ax + 1, cy - bar / 2, max(R[i] * scale, 2.0), bar, plan.mark(tone, rest=INK), tip=(name_r, plan.fmt(raw), ctx_r))
-        name = clip(labels[i], labcol - 12, f_lab, 500)
+        name = names[i]
         if with_notes and notes[i]:
             c.text(0, cy - 2.0 * f_lab / 24.0, name, f_lab, INK, weight=500)
             c.text(0, cy + 1.3 * f_note, clip(notes[i], labcol - 12, f_note), f_note, MUTE)
         else:
             c.text(0, cy + 0.36 * f_lab, name, f_lab, INK, weight=500)
-        if written:
+        if written and i in negs:
+            tip_x = ax - max(L[i] * scale, 2.0) - 0.7 * f_val
+            c.text(tip_x, cy + 0.36 * f_val, texts[i], f_val, plan.tint(tone, rest=INK), anchor="end", mono=True)
+        elif written:
             c.text(W, cy + 0.36 * f_val, texts[i], f_val, plan.tint(tone, rest=INK), anchor="end", mono=True)
 
 
@@ -1807,6 +1985,27 @@ def _range(plan):
     def X(v):
         return x0 + (float(v) - d0) / (d1 - d0) * (x1 - x0)
 
+    # The values of the rows that are not the highlight are written to the right of their marks.
+    # When one does not fit there, the scale gives up width until every one does (#322); the row
+    # that reaches the end of the scale used to write on the left, and the others on the right.
+    bar_h = _clamp(pitch * 0.32, 5.0, 28.0)
+    val_w = [text_width(t, f_val, 500) for t in texts]
+
+    def text_end(i):
+        a, b = spans[i]
+        m1 = X(a) + 11.0 * bar_h / 28.0 if float(a) == float(b) else max(X(b), max(X(a), x0 + 5) + 12)
+        return m1 + 14 + val_w[i]
+
+    x1_wide = x1
+    for _ in range(300):
+        over = max([text_end(i) - (W - 2) for i in range(n) if tones[i] != "first"] + [0.0])
+        if over <= 0:
+            break
+        x1 -= max(over, 1.0)
+        if x1 - x0 < 0.5 * (x1_wide - x0):
+            x1 = x1_wide         # too narrow a scale is worse: the labels go where they fit, as before
+            break
+
     crosses = d0 < 0 < d1          # the strong rule is the zero, wherever it falls
     for t in ticks:
         if X(t) > x0 + 2 and not (crosses and t == 0):
@@ -1827,14 +2026,14 @@ def _range(plan):
             c.text(x, area + 1.87 * f_tick, txt, f_tick, INK if any(abs(t - h) < 1e-9 for h in hl_ends) else MUTE,
                    anchor="middle", mono=True)
 
-    bar_h = _clamp(pitch * 0.32, 5.0, 28.0)
     plan.context("range")
     ctx = [f"amplitude de {plan.fmt(float(b) - float(a))}" if float(a) != float(b) else "sem amplitude"
            for a, b in spans]
+    names = clip_all(labels, labcol - 0.8 * f_lab, f_lab)
     for i in range(n):
         cy = pitch * (i + 0.5)
         tone = tones[i]
-        name = clip(labels[i], labcol - 0.8 * f_lab, f_lab)
+        name = names[i]
         if with_notes and notes[i]:
             c.text(0, cy - 4.0 * f_lab / 22.0, name, f_lab, INK)
             c.text(0, cy + 0.3 * f_lab + 1.05 * f_note, clip(notes[i], labcol - 12, f_note, mono=True, spacing=sp_note),

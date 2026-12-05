@@ -9,9 +9,15 @@
 // prototype, one declared chart per slide, named in data-spec -- 12 from the approved
 // slides (s*) and 28 stress cases (x-*) -- a 41st, x-bars-suffix (#282), which pins
 // the glued suffix through data-expect-text, and five x-crowded-* (the review of #271):
-// many categories in a narrow box, the crowding that once shrank a label to 11 px. Any deck source can be measured: the smoke deck
-// carries the same chart on the dark, the orange and the white ground, and a figure that
-// already holds an <svg> is measured as it stands.
+// many categories in a narrow box, the crowding that once shrank a label to 11 px, in the
+// widest box where a name still keeps three letters (narrower, the drawer refuses the
+// chart). The review of #271 added fifteen more (#322), each the declaration where a label
+// went wrong -- the line that swapped sides, the V with no number at its lowest point,
+// the stacked bars with no room between rows, the share's numbers set 18 px apart, the twin
+// cut names, the range that wrote on both sides, the bar a reference line pushed its number
+// away from, the negative that went to the wrong edge. Any deck source can be measured: the
+// smoke deck carries the same chart on the dark, the orange and the white ground, and a
+// figure that already holds an <svg> is measured as it stands.
 //
 // WHAT IT MEASURES, per chart, on what the browser laid out:
 //   - every declared chart is drawn: the assembler prints no "chart not drawn", and the
@@ -38,6 +44,19 @@
 //     the svg is laid out at (#282). A small box drew its sub-labels at 11;
 //   - every text a figure names in data-expect-text ("125k", several split by |) is painted
 //     as a whole text of its chart: how the corpus pins the spelling of a value (#282).
+//
+//   - a name the drawer cut with an ellipsis keeps three letters at least, and no two cut
+//     names read alike (#322: «N…» for «Norte», and «Manutenção corretiva de…» twice);
+//   - two numbers set big (48 px or more) on one baseline stand half their size apart
+//     (#322: «152 5.334» read as one number);
+//   - names set over their bars (the stacked bars) leave the gap from a bar to the next
+//     name at 1.5 times the gap from that name to its own bar, at least (#322);
+//   - a figure's data-expect-one-side: the value labels of the same size sit on one side of
+//     their marks, all above or all below, all right or all left (#322: the line that
+//     swapped sides point by point, the range whose widest row wrote on the left);
+//   - a figure's data-expect-near ("15,8 mil|10,6 mil"): each value it names is written
+//     beside its own mark, not further than two sizes of that text (#322: the label
+//     that jumped the reference line and landed 87 px from its bar).
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: how far the width charts.py estimates is from the
 // painted one when nothing leaves or touches, the look of each form (the photos and the
@@ -70,7 +89,8 @@ function measureCharts() {
       const b = t.getBBox();
       const fs = parseFloat(t.getAttribute('font-size')) || parseFloat(getComputedStyle(t).fontSize);
       const y = t.hasAttribute('y') ? parseFloat(t.getAttribute('y')) : b.y + 0.76 * fs;
-      return { s: t.textContent, px: Math.round(fs * unit * 100) / 100, x0: b.x, x1: b.x + b.width, y0: y - 0.76 * fs, y1: y + 0.22 * fs };
+      return { s: t.textContent, px: Math.round(fs * unit * 100) / 100, x0: b.x, x1: b.x + b.width, y0: y - 0.76 * fs, y1: y + 0.22 * fs,
+        fs, base: y, anchor: t.getAttribute('text-anchor') || 'start' };
     });
     const small = texts.filter((t) => t.px < 12).map((t) => `"${t.s}" at ${t.px} px`);
     const expected = (svg.parentElement.dataset.expectText || '').split('|').map((s) => s.trim()).filter(Boolean);
@@ -84,6 +104,82 @@ function measureCharts() {
         const a = texts[i]; const b = texts[j];
         if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) touching.push(`"${a.s}" and "${b.s}"`);
       }
+    }
+    // Names cut with an ellipsis (#322): what stays of the name once a leading number (the
+    // slope writes «13 Nome…») is set aside, and the texts that stand in the same place.
+    const stemOf = (s) => {
+      const i = s.indexOf('…');
+      return i < 0 ? null : s.slice(0, i).replace(/^[-+−]?[\d.,]+\S*\s+(?=\S)/, '').trim();
+    };
+    const cut = texts.map((t) => ({ t, stem: stemOf(t.s) })).filter((x) => x.stem !== null);
+    const stubs = cut.filter((x) => x.stem.length < 3).map((x) => `"${x.t.s}" keeps ${x.stem.length} letter(s)`);
+    const twins = [];
+    const seenStem = new Map();
+    for (const x of cut) {
+      const key = `${x.t.anchor}|${x.stem}`;
+      if (seenStem.has(key)) twins.push(`"${seenStem.get(key)}" and "${x.t.s}"`);
+      else seenStem.set(key, x.t.s);
+    }
+    // Numbers set big on one baseline stand half their size apart (#322).
+    const crowded = [];
+    const bigs = texts.filter((t) => t.fs >= 48);
+    for (let i = 0; i < bigs.length; i++) {
+      for (let j = i + 1; j < bigs.length; j++) {
+        const a = bigs[i]; const b = bigs[j];
+        if (Math.abs(a.base - b.base) >= 2) continue;
+        const gap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
+        const want = 0.5 * Math.min(a.fs, b.fs);
+        if (gap >= 0 && gap < want) crowded.push(`"${a.s}" and "${b.s}" ${Math.round(gap * 10) / 10} px apart at ${Math.round(Math.min(a.fs, b.fs))} px`);
+      }
+    }
+    // The marks, as boxes, to pair them with the text written for them.
+    const markBox = (m) => { const b = m.getBBox(); return { x0: b.x, x1: b.x + b.width, y0: b.y, y1: b.y + b.height }; };
+    const boxes = [...svg.querySelectorAll('[data-tip]')].map((m) => ({ ...markBox(m), tip: m.getAttribute('data-tip'), label: m.getAttribute('data-tip-label') || '' }));
+    const mid = (a, b) => (a + b) / 2;
+    const dist = (t, m) => Math.hypot(mid(t.x0, t.x1) - mid(m.x0, m.x1), mid(t.y0, t.y1) - mid(m.y0, m.y1));
+    const markOf = (t) => boxes.filter((m) => m.tip === t.s.trim()).sort((p, q) => dist(t, p) - dist(t, q))[0];
+    // Names set over their bars: the gap from a bar to the next name against the gap from
+    // that name to its own bar (#322).
+    const stacked = [];
+    for (const m of boxes) {
+      const name = texts.filter((t) => (t.s === m.label || (t.s.endsWith('…') && m.label.startsWith(t.s.slice(0, -1))))
+        && Math.abs(t.x0 - m.x0) <= 3 && t.y1 <= m.y0 + 1 && m.y0 - t.y1 < 60)
+        .sort((p, q) => q.y1 - p.y1)[0];
+      if (name) stacked.push({ m, name });
+    }
+    // Only bars that stand one above the other count: the share's parts stand side by side.
+    const columns = {};
+    for (const row of stacked) (columns[Math.round(row.m.x0)] = columns[Math.round(row.m.x0)] || []).push(row);
+    const squeezed = [];
+    for (const rows of Object.values(columns)) {
+      rows.sort((p, q) => p.m.y0 - q.m.y0);
+      for (let i = 0; i + 1 < rows.length; i++) {
+        const own = rows[i + 1].m.y0 - rows[i + 1].name.y1;
+        const next = rows[i + 1].name.y0 - rows[i].m.y1;
+        if (own > 0 && next < 1.5 * own) squeezed.push(`"${rows[i + 1].name.s}" is ${Math.round(own * 10) / 10} px from its own bar and ${Math.round(next * 10) / 10} px from the bar above`);
+      }
+    }
+    // data-expect-one-side: the value labels of the smallest size, on which side of their marks.
+    const sides = {};
+    if (svg.parentElement.hasAttribute('data-expect-one-side')) {
+      const pairs = texts.map((t) => ({ t, m: markOf(t) })).filter((p) => p.m);
+      const small = Math.min(...pairs.map((p) => p.t.fs));
+      for (const { t, m } of pairs.filter((p) => p.t.fs === small)) {
+        const overlap = t.x0 < m.x1 && m.x0 < t.x1;
+        const side = overlap ? (mid(t.y0, t.y1) < mid(m.y0, m.y1) ? 'above' : 'below') : (mid(t.x0, t.x1) > mid(m.x0, m.x1) ? 'right' : 'left');
+        (sides[side] = sides[side] || []).push(t.s.trim());
+      }
+    }
+    const bothSides = Object.keys(sides).length > 1
+      ? Object.entries(sides).map(([k, v]) => `${v.length} ${k} (${v.slice(0, 3).join(', ')})`).join(' against ') : '';
+    // data-expect-near: each named value written beside its own mark.
+    const far = [];
+    for (const want of (svg.parentElement.dataset.expectNear || '').split('|').map((x) => x.trim()).filter(Boolean)) {
+      const t = texts.find((x) => x.s.trim() === want);
+      const m = t && markOf(t);
+      if (!t || !m) { far.push(`"${want}" is not written beside a mark`); continue; }
+      const gap = t.x0 >= m.x1 ? t.x0 - m.x1 : (t.x1 <= m.x0 ? m.x0 - t.x1 : 0);
+      if (gap > 2.1 * t.fs) far.push(`"${want}" is ${Math.round(gap * 10) / 10} px from its mark (${Math.round(2.1 * t.fs)} px at most)`);
     }
     const literals = [];
     for (const el of svg.querySelectorAll('*')) {
@@ -121,6 +217,7 @@ function measureCharts() {
     return {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
       W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
+      stubs, twins, crowded, squeezed, bothSides, far,
       marks: marks.length,
       bare: tips.filter((t) => t.some((line) => !line)).length,
       echo: tips.filter(([l, v, c]) => c && (c === l || c === v)).map(([l, , c]) => `"${l}" carries "${c}"`),
@@ -152,6 +249,36 @@ function judge(chart, n) {
     ok = false;
     red(`${where}: no text reads "${want}", which data-expect-text asks for`,
       'make charts.py spell the value as the declaration does -- the number, the suffix glued to it, then the unit');
+  }
+  for (const s of chart.stubs) {
+    ok = false;
+    red(`${where}: the name ${s} once cut`,
+      'make charts.py keep three letters of every name it cuts, and refuse the drawing (SpecError) where the box holds fewer -- the message names the way out: a wider box, bars instead of columns, fewer categories');
+  }
+  for (const pair of chart.twins) {
+    ok = false;
+    red(`${where}: the cut names ${pair} read alike`,
+      'make charts.py tell the cut names apart: cut the ones that collide in the middle, so the end that differs stays, or refuse the drawing and ask for shorter names');
+  }
+  for (const pair of chart.crowded) {
+    ok = false;
+    red(`${where}: the big numbers ${pair}, closer than half their size`,
+      'make charts.py separate numbers set side by side by at least half their size (the pad of _share follows the size of the number), and shrink the numbers before they touch');
+  }
+  for (const s of chart.squeezed) {
+    ok = false;
+    red(`${where}: ${s}`,
+      'make charts.py leave the gap from a bar to the next name at twice the gap from a name to its own bar: thin the bars first and, when they do not fit, put the names beside the bars');
+  }
+  if (chart.bothSides) {
+    ok = false;
+    red(`${where}: the value labels sit on both sides of their marks, ${chart.bothSides}, and data-expect-one-side asks for one`,
+      'make charts.py choose one side for every value label of the chart -- all above or all below, all right or all left -- and only then shrink the labels or drop one');
+  }
+  for (const s of chart.far) {
+    ok = false;
+    red(`${where}: the value ${s}`,
+      'keep each value label beside its own mark, within about two sizes of it: where a reference line crosses the label, cut the line behind the label instead of moving the label past the line');
   }
   if (!chart.marks || chart.bare) {
     ok = false;

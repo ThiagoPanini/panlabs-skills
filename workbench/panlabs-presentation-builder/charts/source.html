@@ -191,7 +191,7 @@
 
 <section class="slide" data-head="x-line-falling-small">
 <div class="body center">
-<figure class="chart" data-spec="x-line-falling-small"><script type="application/json">
+<figure class="chart" data-spec="x-line-falling-small" data-expect-one-side><script type="application/json">
 {"form": "line", "width": 560, "height": 300, "unit": "%", "area": true, "x": ["2019", "2020", "2021", "2022", "2023", "2024"], "values": [61.5, 58.0, 41.2, 30.9, 22.4, 9.8], "highlight": "2024"}
 </script></figure>
 </div>
@@ -380,18 +380,18 @@
 <section class="slide" data-head="x-crowded-columns">
 <div class="body center">
 <figure class="chart" data-spec="x-crowded-columns"><script type="application/json">
-{"form": "columns", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 10], ["Sul", 13], ["Leste", 16], ["Oeste", 19], ["Centro", 22], ["Litoral", 25], ["Serra", 28], ["Vale", 31], ["Planalto", 34], ["Campos", 37], ["Agreste", 40], ["Sertão", 43], ["Pampa", 46], ["Cerrado", 49], ["Mata", 52], ["Delta", 55]]}
+{"form": "columns", "width": 880, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 10], ["Sul", 13], ["Leste", 16], ["Oeste", 19], ["Centro", 22], ["Litoral", 25], ["Serra", 28], ["Vale", 31], ["Planalto", 34], ["Campos", 37], ["Agreste", 40], ["Sertão", 43], ["Pampa", 46], ["Cerrado", 49], ["Mata", 52], ["Delta", 55]]}
 </script></figure>
 </div>
-<aside class="notes">x-crowded-columns, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+<aside class="notes">x-crowded-columns, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px; no #322 a caixa ficou onde cada nome corta mantendo três letras (mais estreita, o desenhador recusa o gráfico).</aside>
 </section>
 <section class="slide" data-head="x-crowded-waterfall">
 <div class="body center">
 <figure class="chart" data-spec="x-crowded-waterfall"><script type="application/json">
-{"form": "waterfall", "width": 560, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 5], ["Sul", 6], ["Leste", 7], ["Oeste", 8], ["Centro", 9], ["Litoral", 10], ["Serra", 11], ["Vale", 12], ["Planalto", 13], ["Campos", 14], ["Agreste", 15], ["Sertão", 16]]}
+{"form": "waterfall", "width": 720, "height": 300, "about": "Regiões apertadas numa caixa estreita", "data": [["Norte", 5], ["Sul", 6], ["Leste", 7], ["Oeste", 8], ["Centro", 9], ["Litoral", 10], ["Serra", 11], ["Vale", 12], ["Planalto", 13], ["Campos", 14], ["Agreste", 15], ["Sertão", 16]]}
 </script></figure>
 </div>
-<aside class="notes">x-crowded-waterfall, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+<aside class="notes">x-crowded-waterfall, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px; no #322 a caixa ficou onde cada nome corta mantendo três letras (mais estreita, o desenhador recusa o gráfico).</aside>
 </section>
 <section class="slide" data-head="x-crowded-range">
 <div class="body center">
@@ -408,4 +408,139 @@
 </script></figure>
 </div>
 <aside class="notes">x-crowded-diverging, da revisão da spec #271: muitas categorias numa caixa estreita, o aperto que encolhia o rótulo a 11 px.</aside>
+</section>
+
+<section class="slide" data-head="x-line-vee">
+<div class="body center">
+<figure class="chart" data-spec="x-line-vee" data-expect-text="12|−30|18|24"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "x": ["Norte", "Sul", "Leste", "Oeste"], "values": [12, -30, 18, 24]}
+</script></figure>
+</div>
+<aside class="notes">x-line-vee, do #322: o ponto mais baixo de um V leva o número, na caixa cheia (C-064).</aside>
+</section>
+
+<section class="slide" data-head="x-line-one-side">
+<div class="body center">
+<figure class="chart" data-spec="x-line-one-side" data-expect-one-side data-expect-text="1,0%|1,8%|2,5%|4,3%|7,1%|8,8%"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "unit": "%", "decimals": 1, "area": true, "x": ["2020", "2021", "2022", "2023", "2024", "2025"], "values": [1.0, 1.8, 2.5, 4.3, 7.1, 8.8], "highlight": "2025"}
+</script></figure>
+</div>
+<aside class="notes">x-line-one-side, do #322: a declaração do slide 03 da corrida a frio: os rótulos de ponto de um lado só (C-063).</aside>
+</section>
+
+<section class="slide" data-head="x-line-one-side-even">
+<div class="body center">
+<figure class="chart" data-spec="x-line-one-side-even" data-expect-one-side data-expect-text="5,0%|7,0%|7,5%"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "unit": "%", "decimals": 1, "area": true, "x": ["2020", "2021", "2022", "2023", "2024", "2025"], "values": [5.0, 5.5, 6.0, 6.5, 7.0, 7.5], "highlight": "2025"}
+</script></figure>
+</div>
+<aside class="notes">x-line-one-side-even, do #322: uma reta com destaque no fim: o número do vizinho do herói não desce (C-063).</aside>
+</section>
+
+<section class="slide" data-head="x-line-one-side-fast">
+<div class="body center">
+<figure class="chart" data-spec="x-line-one-side-fast" data-expect-one-side data-expect-text="1,0%|7,4%|12,0%"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "unit": "%", "decimals": 1, "area": true, "x": ["2020", "2021", "2022", "2023", "2024", "2025"], "values": [1.0, 1.5, 2.6, 4.4, 7.4, 12.0], "highlight": "2025"}
+</script></figure>
+</div>
+<aside class="notes">x-line-one-side-fast, do #322: crescimento rápido com destaque no fim: os rótulos de ponto de um lado só (C-063).</aside>
+</section>
+
+<section class="slide" data-head="x-line-dropped-point">
+<div class="body center">
+<figure class="chart" data-spec="x-line-dropped-point" data-expect-one-side data-expect-text="19,8%|89,9%|103,1%"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "unit": "%", "decimals": 1, "area": true, "x": ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"], "values": [19.8, 24.3, 26.5, 38.9, 43.5, 61.7, 89.9, 103.1], "highlight": "2026"}
+</script></figure>
+</div>
+<aside class="notes">x-line-dropped-point, do #322: oito pontos subindo até o destaque: nenhum valor fica sem número (C-063).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-stacked-six">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-stacked-six"><script type="application/json">
+{"form": "bars", "width": 636, "height": 400, "unit": "R$", "suffix": " mil", "about": "Menor preço de tabela de um carro elétrico no Brasil, por ano", "highlight": "2025 · Renault Kwid E-Tech", "accent": false, "data": [["2020 · JAC iEV20", 130], ["2021 · JAC E-JS1", 150], ["2022 · Caoa Chery iCar", 140], ["2023 · Caoa Chery iCar", 120], ["2024 · Renault Kwid E-Tech", 100], ["2025 · Renault Kwid E-Tech", 100]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-stacked-six, do #322: seis nomes sobre as barras numa caixa de 636 x 400: o vão da barra ao nome seguinte é o dobro do vão do nome à própria barra (C-065).</aside>
+</section>
+
+<section class="slide" data-head="x-share-sliver">
+<div class="body center">
+<figure class="chart" data-spec="x-share-sliver" data-expect-text="152|5.334"><script type="application/json">
+{"form": "share", "width": 1152, "height": 380, "about": "Projetos de lei numerados na Câmara em 2023, pela situação em 30.11.2026", "highlight": "viraram lei", "data": [["viraram lei", 152], ["não viraram lei", 5334]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-sliver, do #322: uma parte fina ao lado de uma larga: os dois números grandes afastados (C-066).</aside>
+</section>
+
+<section class="slide" data-head="x-share-percent-pair">
+<div class="body center">
+<figure class="chart" data-spec="x-share-percent-pair" data-expect-text="10,8%|21,2%"><script type="application/json">
+{"form": "share", "width": 1152, "height": 268, "unit": "%", "decimals": 1, "about": "Parte de cada marca nos eletrificados leves emplacados em 2025", "highlight": "BYD", "data": [["BYD", 50.4], ["GWM", 17.6], ["Toyota", 10.8], ["Demais marcas", 21.2]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-percent-pair, do #322: quatro partes em porcentagem: «10,8%» e «21,2%» afastados (C-066).</aside>
+</section>
+
+<section class="slide" data-head="x-slope-twin-labels">
+<div class="body center">
+<figure class="chart" data-spec="x-slope-twin-labels"><script type="application/json">
+{"form": "slope", "width": 1152, "height": 400, "columns": ["antes", "depois"], "data": [{"label": "Manutenção corretiva de equipamentos críticos da linha de produção número sete", "values": [12, 18]}, {"label": "Manutenção corretiva de equipamentos críticos da linha de produção número sete e oito", "values": [14, 9]}]}
+</script></figure>
+</div>
+<aside class="notes">x-slope-twin-labels, do #322: dois nomes longos que só diferem no fim: os cortes não saem iguais (C-068).</aside>
+</section>
+
+<section class="slide" data-head="x-columns-twin-labels">
+<div class="body center">
+<figure class="chart" data-spec="x-columns-twin-labels"><script type="application/json">
+{"form": "columns", "width": 760, "height": 400, "data": [["Manutenção corretiva de equipamentos críticos da linha de produção número sete", 12], ["Manutenção corretiva de equipamentos críticos da linha de produção número sete e oito", 14]]}
+</script></figure>
+</div>
+<aside class="notes">x-columns-twin-labels, do #322: dois nomes longos que só diferem no fim, sob colunas: os cortes não saem iguais (C-068).</aside>
+</section>
+
+<section class="slide" data-head="x-range-reaches-end">
+<div class="body center">
+<figure class="chart" data-spec="x-range-reaches-end" data-expect-one-side data-expect-text="€30 a €90|€80 a €250|€95 a €300"><script type="application/json">
+{"form": "range", "data": [{"label": "Assento reclinável", "from": 30, "to": 90, "text": "€30 a €90"}, {"label": "Couchette de seis", "from": 50, "to": 130, "text": "€50 a €130"}, {"label": "Couchette de quatro", "from": 60, "to": 160, "text": "€60 a €160"}, {"label": "Cabine dupla", "from": 80, "to": 250, "text": "€80 a €250"}, {"label": "Cabine dupla Plus", "from": 95, "to": 300, "text": "€95 a €300"}], "width": 1152, "height": 400}
+</script></figure>
+</div>
+<aside class="notes">x-range-reaches-end, do #322: a faixa que vai até o fim da escala: o texto dela fica do mesmo lado dos outros (C-069).</aside>
+</section>
+
+<section class="slide" data-head="x-range-half">
+<div class="body center">
+<figure class="chart" data-spec="x-range-half" data-expect-one-side data-expect-text="€80 a €250|€95 a €300"><script type="application/json">
+{"form": "range", "data": [{"label": "Assento reclinável", "from": 30, "to": 90, "text": "€30 a €90"}, {"label": "Couchette de seis", "from": 50, "to": 130, "text": "€50 a €130"}, {"label": "Couchette de quatro", "from": 60, "to": 160, "text": "€60 a €160"}, {"label": "Cabine dupla", "from": 80, "to": 250, "text": "€80 a €250"}, {"label": "Cabine dupla Plus", "from": 95, "to": 300, "text": "€95 a €300"}], "width": 560, "height": 300}
+</script></figure>
+</div>
+<aside class="notes">x-range-half, do #322: a mesma faixa na meia caixa: nenhum texto some (C-069).</aside>
+</section>
+
+<section class="slide" data-head="x-range-notes-highlight">
+<div class="body center">
+<figure class="chart" data-spec="x-range-notes-highlight" data-expect-text="5,9 a 8,9 mil|9,6 a 14,9 mil"><script type="application/json">
+{"form": "range", "width": 764, "height": 400, "unit": "mil", "decimals": 1, "about": "Aluguel mensal de 92 metros quadrados pela faixa de anúncios de cada bairro, em R$ mil", "data": [{"label": "Vila Ferroviária", "note": "12 anúncios, média 7,2 mil", "from": 5.9, "to": 8.9}, {"label": "Alto do Cruzeiro", "note": "17 anúncios, média 12,1 mil", "from": 9.6, "to": 14.9}], "highlight": "Vila Ferroviária"}
+</script></figure>
+</div>
+<aside class="notes">x-range-notes-highlight, do #322: duas faixas com destaque e nota: o valor das duas fica à direita das marcas, o da outra faixa não passa para a esquerda (C-069).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-reference-jump">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-reference-jump" data-expect-near="15,8 mil|10,6 mil|7,9 mil"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 396, "unit": "mil", "decimals": 1, "about": "Sobra mensal necessária para recuperar R$ 380 mil, em R$ mil", "data": [["Voltar em 24 meses", 15.8], ["Voltar em 36 meses", 10.6], ["Voltar em 48 meses", 7.9]], "reference": {"value": 12.1, "label": "Mercado, média de 2026"}}
+</script></figure>
+</div>
+<aside class="notes">x-bars-reference-jump, do #322: a linha de referência corta o rótulo de uma barra: o número fica ao lado da própria barra (C-216).</aside>
+</section>
+
+<section class="slide" data-head="x-diverging-negative">
+<div class="body center">
+<figure class="chart" data-spec="x-diverging-negative" data-expect-near="−2,6%"><script type="application/json">
+{"form": "diverging", "width": 1152, "height": 330, "unit": "%", "about": "Efeito do híbrido sobre a produtividade, na estimativa dos gestores", "sides": ["perda", "ganho"], "highlight": "Depois de seis meses", "data": [{"label": "Antes do teste", "note": "o que os gestores esperavam", "value": -2.6}, {"label": "Depois de seis meses", "note": "o que os mesmos gestores estimaram", "value": 1.0}]}
+</script></figure>
+</div>
+<aside class="notes">x-diverging-negative, do #322: valor negativo com sinal: o número fica na ponta da própria barra, do lado da perda (C-070).</aside>
 </section>

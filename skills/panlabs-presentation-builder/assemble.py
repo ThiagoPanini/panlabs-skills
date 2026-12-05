@@ -340,6 +340,35 @@ def flag_unread(inner, number):
     return re.sub(r'<([a-zA-Z][a-zA-Z0-9]*)\b(%s)>' % ATTRS, look, inner)
 
 
+def flag_steps(inner, number):
+    """The numbers of data-step are warned when the stage would count them wrong (#330). The stage
+    reads each one as Number(value) || 1 and takes the highest as the advances the slide has, so a
+    value that is no whole number from 1 up (0, a word, nothing) is read as 1 and hides its block
+    until the first advance, and a gap in the numbering (1 and 3, or a lone 3) is an advance that
+    shows nothing. A value that is no whole number counts as step 1 here, as the stage counts it,
+    so it is told once and not again as a gap."""
+    given, bad = [], []
+    for tag in re.finditer(r'<[a-zA-Z][a-zA-Z0-9]*\b(%s)>' % ATTRS, inner):
+        value = attr(tag.group(1), 'data-step')
+        if value is None:
+            continue
+        if re.fullmatch(r'0*[1-9][0-9]*', value.strip()):
+            given.append(int(value))
+        else:
+            given.append(1)
+            if value not in bad:
+                bad.append(value)
+    for value in bad:
+        warnings.append('slide %d: data-step="%s" is not a whole number from 1 up, so the stage cannot count it -- a 0, a word '
+                        'or nothing is read as 1 and hides the block until the first advance: write 1, 2, 3 in the order the '
+                        'blocks come in, and no data-step on a block that is on the slide from the start' % (number, value))
+    missing = [step for step in range(1, max(given, default=0) + 1) if step not in given]
+    if missing:
+        warnings.append('slide %d: data-step skips %s, and the stage counts %d advances all the same -- an advance at a missing '
+                        'step shows nothing: number the steps 1 to %d with none left out'
+                        % (number, ', '.join(str(step) for step in missing), max(given), max(given)))
+
+
 def build_slide(opening, inner, number, total, notes):
     if 'slide' not in classes(opening):
         had = classes(opening)
@@ -377,6 +406,7 @@ def build_slide(opening, inner, number, total, notes):
         elif entrance not in ENTRANCES:
             warnings.append('slide %d: unknown step entrance data-step-in="%s" -- write "light" or "focus", or drop '
                             'the attribute for the default, which rises' % (number, entrance))
+    flag_steps(inner, number)
     # An icon is an empty <i>, closed or self-closed, and so is an arrow: the icon is the one that
     # names data-icon, the arrow the one whose class names arrow, which keeps every other attribute
     # it carries (KIT.md gives the arrow that arrives at a node the node's data-step). One that

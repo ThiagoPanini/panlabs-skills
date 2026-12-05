@@ -3,8 +3,8 @@
 //
 // One plant per kind the ruler draws, each a well-formed slide: an orphan word alone on the
 // last line of a paragraph, a closing wrapped into three lines, a number parted from what it
-// counts, a dash glued between two words, a capital label broken by hand mid-phrase, and a
-// statement whose line ends in a preposition.
+// counts, a dash glued between two words, a capital label broken by hand mid-phrase, and two
+// closings whose line ends in a preposition and in a possessive.
 //
 // Four plants sit just inside the line and the ruler must leave them alone: an orphan in
 // small text (the approved slides carry thirty-odd, all under 24 px), a capital label whose
@@ -71,6 +71,13 @@ conclude('line-breaks', [
     defect: 'slide 2 ends a line of a closing on the preposition "com"',
     plant: (source) => withSlide(source, 2, bare('<p class="t-close">Pergunte com<br>quem ele está.</p>')),
     expect: { slide: 2, measure: /^phrase: "com" ends line 1 .* at 112 px/ },
+  }),
+  ...rulerCase({
+    ruler: 'line-breaks',
+    output: 'hints',
+    defect: 'slide 2 ends a line of a closing on the possessive "sua"',
+    plant: (source) => withSlide(source, 2, bare('<p class="t-close">Quanto custa a sua<br>primeira linha?</p>')),
+    expect: { slide: 2, measure: /^phrase: "sua" ends line 1 .* at 112 px/ },
   }),
   ...quietCase({
     ruler: 'line-breaks',

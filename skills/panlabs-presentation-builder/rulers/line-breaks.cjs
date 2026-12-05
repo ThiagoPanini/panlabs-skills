@@ -20,8 +20,8 @@
 //            and a label that wraps by itself in its column is not measured: kit example 43,
 //            which the owner approved, carries one
 //   phrase   a line of a block from PHRASE_SIZE px up to DISPLAY_SIZE that is not the last and
-//            ends in an article, a preposition or a conjunction («Pergunte com / quem ele
-//            está»). The approved slides carried four, at 84 to 112 px, and were corrected
+//            ends in a function word -- an article, a possessive, a preposition or a
+//            conjunction («Pergunte com / quem ele está», «a sua / primeira»). The approved slides carried four, at 84 to 112 px, and were corrected
 //            with the ruler (#327). From DISPLAY_SIZE up -- the cover at 196 px, the
 //            transition at 232 -- the lines are broken by hand to fill the width, as
 //            kit/KIT.md asks of a cover, and the owner's approved cover is «Fora da /
@@ -37,20 +37,23 @@ const STATEMENT_LINES = 2;
 const DASH_SIZE = 34;
 const PHRASE_SIZE = 84;
 const DISPLAY_SIZE = 150;
-// What a line must not end on in large text: the articles, the prepositions and the
-// conjunctions of Portuguese and of English, in lower case, whole. A short list on purpose:
-// every word on it is one a phrase cannot end on.
+// What a line must not end on in large text: the articles, the possessives and
+// demonstratives, the prepositions and the conjunctions of Portuguese and of English, in
+// lower case, whole. A short list on purpose: every word on it is one a phrase cannot end on.
 const FUNCTION_WORDS = new Set([
   'o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas',
   'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'por', 'pelo', 'pela', 'pelos', 'pelas',
   'para', 'pra', 'com', 'sem', 'sob', 'sobre', 'ao', 'aos', 'à', 'às', 'até', 'entre', 'e', 'ou', 'que', 'se',
+  'meu', 'minha', 'meus', 'minhas', 'seu', 'sua', 'seus', 'suas', 'nosso', 'nossa', 'nossos', 'nossas',
+  'este', 'esta', 'estes', 'estas', 'esse', 'essa', 'esses', 'essas', 'cada',
   'the', 'an', 'of', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'from', 'and', 'or', 'but', 'into', 'than', 'as',
+  'my', 'your', 'his', 'her', 'its', 'our', 'their', 'this', 'that', 'these', 'those', 'each',
 ]);
 const UNIT = /^(%|mil|mi|bi|milhões|milhão|bilhões|k|km|kg|h|min|anos?|dias?|meses|pontos?|p\.p\.|unidades|pessoas|vezes|x)[.,;:]?$/i;
 
 module.exports = {
   output: 'hint',
-  repair: 'rewrite or re-measure the text so it breaks well: no word alone on the last line of a paragraph, a statement in two lines, the number on the line of what it counts, no dash glued between words, no line of large text ending on an article, a preposition or a conjunction (tie it to the next word with a no-break space), and a capital label whole in one line',
+  repair: 'rewrite or re-measure the text so it breaks well: no word alone on the last line of a paragraph, a statement in two lines, the number on the line of what it counts, no dash glued between words, no line of large text ending on an article, a possessive, a preposition or a conjunction (tie it to the next word with a no-break space), and a capital label whole in one line',
   ORPHAN_SIZE,
   ORPHAN_WORDS,
   STATEMENT_SIZE,
@@ -183,7 +186,7 @@ module.exports = {
             say('number', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, the number parted from what it counts`);
           }
           if (line.size >= PHRASE_SIZE && line.size < DISPLAY_SIZE && functional(tail)) {
-            say('phrase', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, a break in the middle of a phrase at ${line.size} px (limit: no article, preposition or conjunction at the end of a line from ${PHRASE_SIZE} to ${DISPLAY_SIZE} px)`);
+            say('phrase', `"${tail}" ends line ${i + 1} and "${head}" starts line ${i + 2}, a break in the middle of a phrase at ${line.size} px (limit: no function word -- article, possessive, preposition, conjunction -- at the end of a line from ${PHRASE_SIZE} to ${DISPLAY_SIZE} px)`);
           }
         });
 

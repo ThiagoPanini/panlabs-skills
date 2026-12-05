@@ -17,7 +17,9 @@
 // WHAT IT MEASURES, on the photographs and on what the browser reports it laid out:
 //   - the assembler finishes, writes deck.html beside the source, and prints exactly the
 //     warnings expected.json lists;
-//   - the render check (check.cjs) passes and writes one 1280 x 720 PNG per expected slide;
+//   - the render check (check.cjs) passes and writes one 1280 x 720 PNG per expected slide
+//     -- a deck whose expected.json "marks" warning boxes fails it by the assembly-warning
+//     ruler alone (#329), and check-render owns which slides;
 //   - each photo's background, sampled on the PNG, is the colour expected.json names;
 //   - every icon and every warning mark expected on a slide is laid out inside the slide
 //     and has ink in the photo;
@@ -74,15 +76,20 @@ function ink(png, box) {
   return seen.filter((p) => far(p, ground, 48)).length;
 }
 
+// True when the deck plants warning boxes on purpose: expected.json's "marks" names some.
+let boxesPlanned = false;
+
 function photograph(deck, out) {
   const r = run('node', [CHECK, deck, out]);
   const manifestPath = path.join(out, 'check.json');
-  if (r.code !== 0 || !fs.existsSync(manifestPath)) {
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null;
+  const failed = manifest ? [...manifest.document.failures, ...manifest.slides.flatMap((s) => s.failures)] : [];
+  const onlyBoxes = boxesPlanned && r.code === 1 && failed.length > 0 && failed.every((f) => f.ruler === 'assembly-warning');
+  if ((r.code !== 0 && !onlyBoxes) || !manifest) {
     red(`the render check did not pass ${path.basename(deck)} (exit ${r.code}): ${tail(r.out)}`,
       'make check.cjs open the file in a local Chrome or Chromium (or point CHROME_BIN at one), write one PNG per slide plus check.json, and find no failure');
     return null;
   }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   manifest.files = fs.readdirSync(out).filter((f) => /^\d+\.png$/.test(f)).sort();
   return manifest;
 }
@@ -145,6 +152,7 @@ function main() {
   const source = path.resolve(arg);
   const name = path.basename(path.dirname(source));
   const expected = JSON.parse(fs.readFileSync(path.join(path.dirname(source), 'expected.json'), 'utf8'));
+  boxesPlanned = Object.values(expected.marks || {}).some((n) => n);
   const work = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `check-deck-${name}-`));
   const here = path.join(work, 'deck');
   fs.mkdirSync(here);

@@ -113,7 +113,9 @@ O montador grava o `deck.html` ao lado da fonte, com as fontes, o CSS, os ícone
 node check.cjs <pasta>/deck.html
 ```
 
-A checagem abre o deck no Chrome ou Chromium da máquina, em 1280 × 720, no modo parado do palco, e grava em `<pasta>/photos/` um PNG por slide, a foto do passo zero de cada slide com passos (`NN-0.png`), as folhas de contato (`sheet-1.png` em diante, nove slides por folha) e o `check.json`. Ela nunca edita o deck. Cada entrada traz a régua, o lugar, a medida e o conserto, no terminal e no `check.json`: `slides[].failures` são as reprovações, `slides[].hints` os indícios, `slides[].steps` os avanços do slide, e `document` o que não é de um slide só. O código de saída é o veredito: 0 sem reprovação, com ou sem indício; 1 com reprovação; 3 sem navegador na máquina; 4 com a própria checagem quebrada.
+A checagem abre o deck no Chrome ou Chromium da máquina, em 1280 × 720, no modo parado do palco, e grava em `<pasta>/photos/` um PNG por slide, a foto do passo zero de cada slide com passos (`NN-0.png`), as folhas de contato (`sheet-1.png` em diante, nove slides por folha) e o `check.json`. Ela nunca edita o deck. Cada entrada traz a régua, o lugar, a medida e o conserto no `check.json`, e no terminal o conserto sai uma vez sob o grupo de cada régua: `slides[].failures` são as reprovações, `slides[].hints` os indícios, `slides[].steps` os avanços do slide, e `document` o que não é de um slide só. O código de saída é o veredito: 0 sem reprovação, com ou sem indício; 1 com reprovação; 2 sem deck naquele caminho; 3 sem navegador na máquina, ou sem Node 22 ou mais novo; 4 com a própria checagem quebrada, inclusive um slide que trava a página, que ela nomeia em menos de um minuto.
+
+A caixa tracejada de aviso do montador que sobrar num slide é reprovação (régua `assembly-warning`), com o texto da caixa na medida: corrija a fonte, monte de novo e cheque.
 
 ### Olhar
 
@@ -145,7 +147,7 @@ Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar 
 
 ### Sem navegador
 
-Com o código 3, monte, rode a contagem e entregue. A primeira linha da nota de entrega diz que o deck não foi renderizado nem revisto. Não recuse o pedido. Só a falta de navegador entrega assim.
+Com o código 3, monte, rode a contagem e entregue. A primeira linha da nota de entrega diz que o deck não foi renderizado nem revisto, com o motivo que a mensagem dá: «não há Chrome nem Chromium na máquina» ou «não há Node 22 ou mais novo». Não recuse o pedido. Só a falta de navegador ou de Node 22 entrega assim; numa máquina sem Node a checagem nem roda, e o caso é o mesmo.
 
 O código 4 é outro caso: a checagem quebrou, e o deck ficou sem veredito, o que não é «não revisto». Leia a mensagem. Se ela aponta a fonte, como um slide que trava a página, corrija a fonte e cheque de novo. Se a quebra é da própria checagem e não passa, não entregue o deck como se estivesse pronto: a primeira linha da nota diz que a checagem quebrou, com a mensagem dela, e o que fazer, que é rodar `node check.cjs <pasta>/deck.html` de novo e não apresentar o deck antes de ela passar. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, a checagem diz onde procurou e como instalar um.
 

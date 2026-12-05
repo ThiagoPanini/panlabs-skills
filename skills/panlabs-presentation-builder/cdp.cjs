@@ -51,6 +51,12 @@ function findChrome() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// How long Chrome may take to answer one command before the page is taken for stuck (#329).
+// A script that never returns stops the page's one thread, and Chrome then answers nothing:
+// a command without a deadline waits for ever, and the check with it, silent. Twenty
+// seconds is far above what any command of this client takes on a page that is alive.
+const ANSWER_MS = 20000;
+
 // Chrome puts its singleton socket under TMPDIR, and a Unix socket path holds at most
 // 107 bytes: under a long TMPDIR -- a session's scratch folder is 120 characters --
 // Chrome never opens its debugging port (#275). The profile and Chrome's TMPDIR go under
@@ -129,10 +135,21 @@ async function launch({ width = 1600, height = 900, flags = [] } = {}) {
       }
     }
   };
-  const send = (method, params = {}) => new Promise((res, rej) => {
-    const id = ++nextId; pending.set(id, { res, rej });
+  // A command Chrome does not answer in time rejects with code PAGE_STUCK, naming the
+  // command; a connection Chrome closes rejects every command still waiting, at once.
+  const send = (method, params = {}, ms = ANSWER_MS) => new Promise((res, rej) => {
+    const id = ++nextId;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      rej(Object.assign(new Error(`Chrome did not answer ${method} within ${ms / 1000} s`), { code: 'PAGE_STUCK' }));
+    }, ms);
+    pending.set(id, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
     ws.send(JSON.stringify({ id, method, params }));
   });
+  ws.onclose = () => {
+    for (const { rej } of [...pending.values()]) rej(Object.assign(new Error('Chrome closed the connection'), { code: 'PAGE_STUCK' }));
+    pending.clear();
+  };
   const once = (method) => new Promise((res) => {
     if (!events.has(method)) events.set(method, []);
     events.get(method).push(res);

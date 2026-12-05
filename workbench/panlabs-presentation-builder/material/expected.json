@@ -23,9 +23,10 @@
     ]
   },
   "folheto.pdf": {
-    "first": "O folheto da campanha de novembro",
+    "first": "[page 1 of 2]",
     "last": "[page 2 of 2 has no text: it is an image, and this reader does not read images]",
     "contains": [
+      "[page 1 of 2]\nO folheto da campanha de novembro",
       "O custo por atendimento caiu 38%, de R$ 42,10 para R$ 26,10.",
       "A segunda página traz o gráfico das quatro regiões."
     ]
@@ -179,5 +180,61 @@
     ],
     "once": ["Frase movida do início.", "Meta 2027: 95%"],
     "absent": ["R$ 1,8 milhão"]
+  },
+  "pdf-table.pdf": {
+    "first": "[page 1 of 1]",
+    "last": "Fim da tabela.",
+    "contains": [
+      "Região | Meta | Real | Desvio\nSul | 100 | 92 | -8\nNorte | 80 |  | n/d\nLeste |  | 70\nOeste | 60 | 65 | 5",
+      "Leste |  | 70\nOeste | 60"
+    ],
+    "warns": ["page 1 holds a table"]
+  },
+  "pdf-pages.pdf": {
+    "first": "[page 1 of 3]",
+    "last": "O indicador da página 3 é 33%.",
+    "contains": [
+      "[page 1 of 3]\nSeção 1: assunto da página 1.\nO indicador da página 1 é 11%.\n\n[page 2 of 3]\nSeção 2",
+      "[page 3 of 3]\nSeção 3"
+    ],
+    "once": ["[page 1 of 3]", "[page 2 of 3]", "[page 3 of 3]"]
+  },
+  "pdf-stamped-scan.pdf": {
+    "first": "[page 1 of 4]",
+    "last": "Rodapé: a ata segue assinada pelos presentes.",
+    "contains": [
+      "[page 2 of 4 is mostly an image: only the text below is text, and this reader does not read images]\nDigitalizado em 12/10/2026 – pág. 2\n\n[page 3 of 4]\nFim da ata",
+      "[page 4 of 4]\nRodapé"
+    ],
+    "once": ["Digitalizado em 12/10/2026 – pág. 2"],
+    "absent": ["[page 1 of 4 is", "[page 3 of 4 is", "[page 4 of 4 is"]
+  },
+  "captions-speakers.vtt": {
+    "first": "Ana Souza: Podemos aprovar o orçamento de 2,1 milhões?",
+    "last": "Ana Souza: Então são dois a um.",
+    "contains": [
+      "Bruno Lima: Concordo.",
+      "Carla Dias: Concordo.\n\nDavi Rocha: Não concordo."
+    ],
+    "once": ["Bruno Lima: Concordo.", "Carla Dias: Concordo.", "Então são dois a um."],
+    "absent": ["-->", "00:00", "WEBVTT", "NOTE", "<v"]
+  },
+  "captions-mixed-encoding.srt": {
+    "first": "Reunião de orçamento: ação nº 3, meta de 95%.",
+    "last": "Nota colada de outro arquivo: café pronto.",
+    "contains": ["Próxima revisão em março, com a coordenação."],
+    "absent": ["Ã", "-->"],
+    "warns": ["not UTF-8"]
+  },
+  "captions-utf16-nobom.srt": {
+    "first": "Reunião de orçamento: ação nº 3, meta de 95%.",
+    "last": "Próxima revisão em março.",
+    "contains": ["Próxima revisão em março."],
+    "absent": ["-->", "\u0000"]
+  },
+  "captions-windows-1252.srt": {
+    "first": "A reunião tratou da “revisão” do orçamento — ação nº 3.",
+    "last": "Próxima revisão em março, com a coordenação.",
+    "absent": ["-->", "\ufffd"]
   }
 }

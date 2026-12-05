@@ -65,7 +65,7 @@ prove({
   ruler,
   real,
   defect: 'a pdf that is only pictures is handed back as if it had text',
-  plant: rewrite('    if not any(pages):', '    if False:'),
+  plant: rewrite('    if not any(text for text, _, _ in pages):', '    if False:'),
   fix: /make extract\.py exit 3 on escaneado\.pdf, print nothing on stdout and say «has no text layer»/,
 });
 
@@ -361,4 +361,104 @@ prove({
   defect: 'text deleted by a tracked change is printed beside what replaced it, whole runs and not only their delText',
   plant: rewrite('"Fallback", "del", "moveFrom"', '"Fallback", "moveFrom"'),
   fix: /make extract\.py print the document's own text alone, with nothing after it -- it ends with «Contrato \| ✓✗»/,
+});
+
+// ── the pdf and caption readers (#339) ───────────────────────────────────────
+
+prove({
+  ruler,
+  real,
+  defect: 'a table is read as the plain reading gives it, one cell a line, so an empty cell leaves no trace',
+  plant: rewrite('lines = _table_page(page.extract_text(extraction_mode="layout") or "")', 'lines = None'),
+  fix: /make extract\.py read it out of pdf-table\.pdf: the text lacks «Região \| Meta \| Real \| Desvio\nSul \| 100/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the cells of a row are numbered in the order they come, so the 70 of an empty-celled row moves under "Meta"',
+  plant: rewrite('row[col] = f"{row[col]} {said}".strip()', 'row[cells[i].index((start, end, said))] = said'),
+  fix: /make extract\.py read it out of pdf-table\.pdf: the text lacks «Leste \|  \| 70\nOeste \| 60/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a table is read by position and says nothing about it, so the session trusts the columns',
+  plant: rewrite("    if tables:\n        many =", "    if False:\n        many ="),
+  fix: /make extract\.py warn on stderr, beside the text, with «page 1 holds a table»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a page that is a picture with a stamp of text on it passes for a page that was read',
+  plant: rewrite('elif picture >= PICTURE_COVER and len(text) < PICTURE_TEXT:', 'elif False:'),
+  fix: /make extract\.py read it out of pdf-stamped-scan\.pdf: the text lacks «\[page 2 of 4 is mostly an image/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'every page with a picture on it is marked as an image, a small logo and a line of text too',
+  plant: rewrite('elif picture >= PICTURE_COVER and len(text) < PICTURE_TEXT:', 'elif picture > 0 and len(text) < PICTURE_TEXT:'),
+  fix: /make extract\.py drop «\[page 4 of 4 is»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the pages of a pdf come one after the other with no mark of where each starts',
+  plant: rewrite('out.append(f"[page {n} of {total}]\\n{text}")', 'out.append(text)'),
+  fix: /make extract\.py read it out of pdf-pages\.pdf: the text lacks «\[page 1 of 3\]\nSeção 1/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a caption said again by another speaker is dropped as the auto-caption repeat of the line before',
+  plant: rewrite('if not said or (name or voice, said) == last:\n                continue\n            last = (name or voice, said)',
+    'if not said or said == last:\n                continue\n            last = said'),
+  fix: /make extract\.py read it out of captions-speakers\.vtt: the text lacks «Carla Dias: Concordo\./,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the repeat of a line by the same speaker, with no tag on the second cue, is told from a new line by the tag alone',
+  plant: rewrite('if not said or (name or voice, said) == last:\n                continue\n            last = (name or voice, said)',
+    'if not said or (name, said) == last:\n                continue\n            last = (name, said)'),
+  fix: /make extract\.py read it out of captions-speakers\.vtt: the text lacks «Carla Dias: Concordo\.\n\nDavi Rocha/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'one byte that is not UTF-8 turns the whole file into Windows-1252, and every accent into mojibake',
+  plant: rewrite('    if not stray:\n        return text\n', '    if not stray:\n        return text\n    return raw.decode("cp1252", "replace")\n'),
+  fix: /make extract\.py read it out of captions-mixed-encoding\.srt: the text lacks «Próxima revisão em março, com a coordenação\.»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the line read as Windows-1252 inside a UTF-8 file is read without a word on stderr',
+  plant: rewrite('_decoded(path, warn).replace', '_decoded(path, lambda message: None).replace'),
+  fix: /make extract\.py warn on stderr, beside the text, with «not UTF-8»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a file that is all Windows-1252 is told from a UTF-8 file with one stray byte by nothing, and warns',
+  plant: rewrite('    if all(ch < "\\x80" or ch in stray for ch in text):', '    if False:'),
+  fix: /make extract\.py keep stderr empty for captions-windows-1252\.srt/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'UTF-16 with no byte-order mark is read as UTF-8, and refused as a file with no cue in it',
+  plant: rewrite('    if half and raw[1::2].count(0) > half * 0.3 and raw[0::2].count(0) < half * 0.05:\n        return raw.decode("utf-16-le", "replace")\n', ''),
+  fix: /make extract\.py read captions-utf16-nobom\.srt: extract: captions-utf16-nobom\.srt is damaged/,
 });

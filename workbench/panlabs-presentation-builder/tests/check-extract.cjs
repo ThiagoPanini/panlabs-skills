@@ -19,6 +19,11 @@
 // number its meaning, and Word itself opened each one and said what it shows (the number of
 // every list item, the footnotes in the order it numbers them, the comments and whether each
 // is resolved, the headers of each section), which is what expected.json holds the reader to.
+// The three pdf-*.pdf of #339 are made with reportlab, one per way the pdf reader lost where a
+// number or a page came from (a table with empty cells, three plain pages, a scan with a stamp
+// of text on it and a page with a small logo), and the four captions-*: written byte by byte,
+// because the bytes are what they measure (a speaker said the same word twice, one byte of
+// Windows-1252 in a UTF-8 file, UTF-16 with no mark, and a file that is all Windows-1252).
 // Beside them, expected.json, written by hand from what each file shows when opened:
 //
 //   first      the document's first line: the text starts with it, nothing before
@@ -133,7 +138,11 @@ function damaged(name, scratch) {
     fs.writeFileSync(copy, bytes.subarray(0, Math.floor(bytes.length / 2)));
     how = 'cut in half';
   } else if (CAPTIONS.has(ext)) {
-    fs.writeFileSync(copy, fs.readFileSync(path.join(MATERIAL, name), 'utf8').replace(/^.*-->.*$/gm, ''));
+    // bytes, not characters: a UTF-16 file (nulls between its letters) and one with a stray
+    // Windows-1252 byte (#339) must come back as they were, minus their timecode lines
+    const bytes = fs.readFileSync(path.join(MATERIAL, name));
+    const wide = bytes.includes(0) ? 'utf16le' : 'latin1';
+    fs.writeFileSync(copy, Buffer.from(bytes.toString(wide).replace(/^.*-->.*$/gm, ''), wide));
     how = 'with no cue';
   } else return;
   const got = read(copy);

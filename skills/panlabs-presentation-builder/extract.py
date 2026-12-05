@@ -31,10 +31,17 @@ else: no header, no source id, no instructions around it.
           :seconds, the result of a formula. A formula the file never calculated -- saved
           with no result, or in a workbook that asks to be recalculated on load, as
           XlsxWriter does with a 0 in each one -- prints as "=<formula>"
-  .pdf    the text of every page, a blank line between pages; a page with no text in it
-          is named in its place, so a page that is a picture is never silently missing
+  .pdf    every page under its own mark, "[page 2 of 5]", a blank line between pages; a page
+          with no text in it is named in its place, and so is a page that is a picture with a
+          stamp of text on it ("[page 2 of 5 is mostly an image: ...]", then the text it had),
+          so a page that is a picture is never silently missing; a table (three or more rows
+          of cells on shared columns) as rows with " | " between the cells, an empty cell
+          as nothing, and a warning that the columns are read by position
   .vtt    the words of every cue, without cue ids, timecodes or tags; a speaker's name
-  .srt    opens their turn, and a caption repeated by the next cue is said once
+  .srt    opens their turn, and a caption repeated by the next cue from the same speaker is
+          said once (the same words from another speaker are a line of their own); UTF-8,
+          UTF-16 (with or without a mark) or Windows-1252, and a byte that is not UTF-8 in a
+          UTF-8 file is read as Windows-1252
 
 THE STANDARD LIBRARY READS ALL OF IT BUT THE PDF. A .docx and an .xlsx are zips of XML,
 and the captions are text. A PDF's text needs pypdf, and nothing else is ever installed.
@@ -51,7 +58,9 @@ nothing on stdout, says on stderr what is wrong and what to do, and exits non-ze
         reading them needs an OCR this machine does not have
 
 A file that reads but cannot be vouched for in part is printed all the same, and says on
-stderr what the part is (exit 0): the formulas of an .xlsx that carries no result for them.
+stderr what the part is (exit 0): the formulas of an .xlsx that carries no result for them,
+the tables of a .pdf (their columns are a reading by position), the lines of a caption file
+that were not UTF-8.
 
 Links are not read here: the session reads a web page or a video with its own tools.
 Nothing is ever written, inside this skill or anywhere else.
@@ -783,6 +792,127 @@ def _xlsx(path, warn):
 
 
 # ── .pdf ─────────────────────────────────────────────────────────────────────
+# A PAGE IS PRINTED UNDER ITS OWN MARK, "[page 2 of 3]", so the session can say where a
+# sentence came from; the mark of a page that carries no text, or whose text is a stamp on
+# a picture, says that instead. A TABLE is read from where its cells sit on the page: the
+# plain reading hands back one cell a line and loses the empty ones, so the 70 of the
+# "Real" column reads as the "Meta" one.
+PICTURE_COVER = 0.4      # a picture over this share of the page is the page's content...
+PICTURE_TEXT = 300       # ...unless the page carries more text than this (a photo behind a slide)
+CELL = re.compile(r"\S+(?: {1,2}\S+)*")     # words up to two spaces apart are one cell
+CELL_WIDE = 24           # a cell longer than this (the median one) is prose, and prose in columns is not a table
+TABLE_ON_COLUMNS = 0.75  # the share of cells that must sit on a column edge the rows share
+TABLE_MOST_COLUMNS = 12  # cells to a row, on average, past which the rows are words and not cells
+
+
+def _resolved(value):
+    return value.get_object() if hasattr(value, "get_object") else value
+
+
+def _is_picture(xobject, form_depth=2):
+    """Whether this drawing resource is a picture, or a form that holds one."""
+    if xobject.get("/Subtype") == "/Image":
+        return True
+    inside = _resolved((_resolved(xobject.get("/Resources")) or {}).get("/XObject")) if form_depth else None
+    return bool(inside) and any(_is_picture(_resolved(v), form_depth - 1) for v in inside.values())
+
+
+def _aligned(edges):
+    """The positions (one list of edges per row) that three or more rows, and half the rows at
+    least, share give or take one character: the columns a table is drawn on."""
+    need = max(3, (len(edges) + 1) // 2)
+    seen = sorted(p for row in edges for p in set(row))
+    shared, last = [], None
+    for p in seen:
+        if last is None or p > last + 1:
+            if sum(any(abs(p - q) <= 1 for q in row) for row in edges) >= need:
+                shared.append(p)
+            last = p
+    return shared
+
+
+def _drawn_as_table(run, cells):
+    """Whether these rows sit on columns: three shared left or right edges, and nearly every
+    cell on one of them (prose with wide gaps and a figure's labels land where they land)."""
+    left = _aligned([[c[0] for c in cells[i]] for i in run])
+    right = _aligned([[c[1] for c in cells[i]] for i in run])
+    if max(len(left), len(right)) < 3:
+        return False
+    found = [c for i in run for c in cells[i]]
+    on = sum(any(abs(c[0] - a) <= 1 for a in left) or any(abs(c[1] - a) <= 1 for a in right) for c in found)
+    wide = sorted(len(c[2]) for c in found)
+    return (on >= len(found) * TABLE_ON_COLUMNS and len(found) <= len(run) * TABLE_MOST_COLUMNS
+            and wide[len(wide) // 2] <= CELL_WIDE)
+
+
+def _table_page(layout):
+    """The page's lines from its layout reading, with each table's rows as cells joined by
+    " | " (an empty cell is nothing between two bars, as in an .xlsx), or None when the page
+    has no table.
+
+    A table is a run of three or more rows, each with two or more cells (words three spaces or
+    more apart; two columns of prose are two cells on every line) and half of them with three
+    or more, drawn on columns (`_drawn_as_table`). A cell goes to the column of the widest
+    row whose left edge, right edge or middle it lines up with, else to the last column that
+    starts before it."""
+    rows = [line.rstrip() for line in layout.split("\n")]
+    cells = [[(m.start(), m.end(), _said(m.group())) for m in CELL.finditer(line)] for line in rows]
+    runs, run = [], []
+    for i, found in enumerate(cells):
+        ahead = next((c for c in cells[i + 1:] if c), [])
+        if len(found) >= 2 or (len(found) == 1 and run and len(ahead) >= 2):
+            run.append(i)
+        elif run:
+            runs.append(run)
+            run = []
+    runs.append(run)
+    tables = [r for r in runs if len(r) >= 3 and sum(len(cells[i]) >= 3 for i in r) * 2 >= len(r)
+              and _drawn_as_table(r, cells)]
+    if not tables:
+        return None
+    out = {}
+    for r in tables:
+        columns = max((cells[i] for i in r), key=len)
+        for i in r:
+            row = [""] * len(columns)
+            for start, end, said in cells[i]:
+                col = next((j for j, (a, b, _) in enumerate(columns)
+                            if abs(start - a) <= 1 or abs(end - b) <= 1
+                            or abs(start + end - a - b) <= 2), None)
+                if col is None:
+                    col = max((j for j, (a, _, _) in enumerate(columns) if a <= start + 1), default=0)
+                row[col] = f"{row[col]} {said}".strip()
+            while row and not row[-1]:     # a row ends at its last cell, as an .xlsx row does
+                row.pop()
+            out[i] = " | ".join(row)
+    return [out[i] if i in out else _said(line) for i, line in enumerate(rows)]
+
+
+def _pdf_page(page):
+    """(text, share of the page a picture covers, whether the text holds a table)."""
+    area = abs(float(page.mediabox.width) * float(page.mediabox.height)) or 1.0
+    share = [0.0]
+    try:
+        xobjects = _resolved(_resolved(page["/Resources"])["/XObject"])
+    except (KeyError, TypeError):
+        xobjects = {}
+
+    def drawn(operator, operands, cm, tm):
+        # a picture is drawn as `q <width> 0 0 <height> <x> <y> cm /Name Do Q`: the cm is its size
+        if operator == b"Do" and operands and operands[0] in xobjects:
+            try:
+                if _is_picture(_resolved(xobjects[operands[0]])):
+                    share.append(abs(cm[0] * cm[3] - cm[1] * cm[2]) / area)
+            except Exception:  # noqa: BLE001 -- what a picture covers is a note on the page, not the page
+                pass
+
+    plain = _tidy(page.extract_text(visitor_operand_before=drawn) or "")
+    try:
+        lines = _table_page(page.extract_text(extraction_mode="layout") or "")
+    except Exception:  # noqa: BLE001 -- the layout reading is a second opinion; the plain one stands
+        lines = None
+    return (_tidy("\n".join(lines)) if lines else plain), max(share), lines is not None
+
 
 def _pdf(path, warn):
     try:
@@ -801,7 +931,7 @@ def _pdf(path, warn):
         if reader.is_encrypted and not reader.decrypt(""):
             raise Refused(f"{name} is password-protected: ask for a copy without a password, "
                           "or for the passage you need")
-        pages = [_tidy(page.extract_text() or "") for page in reader.pages]
+        pages = [_pdf_page(page) for page in reader.pages]
     except (Refused, Absent):
         raise
     except Exception as e:  # noqa: BLE001 -- whatever pypdf raises, the file did not read
@@ -809,17 +939,34 @@ def _pdf(path, warn):
             raise Absent(f"{name} is encrypted, and pypdf needs a library this machine does "
                          f"not have to open it: {e}")
         raise damaged(path, f"pypdf could not read it: {type(e).__name__}: {e}")
-    if not any(pages):
+    if not any(text for text, _, _ in pages):
         raise Absent(
             f"{name} has no text layer: its {len(pages)} page(s) are images, and reading them "
             "needs an OCR this machine does not have. Copy the passage you need by hand, or "
             "ask for the document in a format that carries its own text"
         )
     total = len(pages)
-    return "\n\n".join(
-        text or f"[page {n} of {total} has no text: it is an image, and this reader does not read images]"
-        for n, text in enumerate(pages, start=1)
-    )
+    out, tables = [], []
+    for n, (text, picture, table) in enumerate(pages, start=1):
+        if not text:
+            out.append(f"[page {n} of {total} has no text: it is an image, and this reader does not read images]")
+        elif picture >= PICTURE_COVER and len(text) < PICTURE_TEXT:
+            # A STAMP ON A SCAN is the only text of a page that is a picture: it is kept, and
+            # the page says that what the picture shows is not here.
+            out.append(f"[page {n} of {total} is mostly an image: only the text below is text, "
+                       f"and this reader does not read images]\n{text}")
+        else:
+            out.append(f"[page {n} of {total}]\n{text}")
+        if table:
+            tables.append(n)
+    if tables:
+        many = len(tables) > 1
+        warn(f"{name}: page{'s' if many else ''} {', '.join(map(str, tables))} "
+             f"{'hold' if many else 'holds'} a table, so its cells are read by where they sit on the "
+             "page and printed as rows with \" | \" between them, an empty cell as nothing between two "
+             "bars: the position is a guess, so check each number from it against the original "
+             "before it goes in a slide")
+    return _tidy("\n\n".join(out))
 
 
 # ── .vtt and .srt ────────────────────────────────────────────────────────────
@@ -831,20 +978,43 @@ CAPTION_VOICE = re.compile(r"<v(?:\.[^\s>]+)?\s+([^>]+)>")
 CAPTION_TAG = re.compile(r"<[^>]*>")
 
 
-def _decoded(path):
-    """A text file's characters: UTF-8 or UTF-16 by its mark, else UTF-8, else Windows-1252."""
+def _decoded(path, warn):
+    """A text file's characters: UTF-16 by its mark or by its alternating nulls, else UTF-8, and
+    Windows-1252 for each byte that is not UTF-8 (all of the file when none of it is)."""
     with open(path, "rb") as fh:
         raw = fh.read()
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16", "replace")
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
+    # UTF-16 WITHOUT A MARK is text whose every other byte is a null (the high byte of a
+    # Latin letter); UTF-8 never has one, and neither has Windows-1252.
+    half = len(raw) // 2
+    if half and raw[1::2].count(0) > half * 0.3 and raw[0::2].count(0) < half * 0.05:
+        return raw.decode("utf-16-le", "replace")
+    if half and raw[0::2].count(0) > half * 0.3 and raw[1::2].count(0) < half * 0.05:
+        return raw.decode("utf-16-be", "replace")
+    text = raw[3:].decode("utf-8", "surrogateescape") if raw.startswith(b"\xef\xbb\xbf") else raw.decode("utf-8", "surrogateescape")
+    stray = [ch for ch in text if "\udc80" <= ch <= "\udcff"]
+    if not stray:
+        return text
+    if all(ch < "\x80" or ch in stray for ch in text):
+        # not one UTF-8 letter anywhere: a Windows-1252 file, the way Windows writes one
         return raw.decode("cp1252", "replace")
+    # A FILE THAT IS UTF-8 WITH A FEW WINDOWS-1252 BYTES in it (a line pasted from another
+    # file): the bytes that are not UTF-8 are read as Windows-1252, so the rest keeps its
+    # accents, and the lines are named, because what was pasted may be what is wrong.
+    lines = [n for n, line in enumerate(text.split("\n"), start=1)
+             if any("\udc80" <= ch <= "\udcff" for ch in line)]
+    warn(f"{os.path.basename(path)}: line{'s' if len(lines) > 1 else ''} "
+         f"{', '.join(map(str, lines[:5]))}{' and more' if len(lines) > 5 else ''} "
+         f"{'are' if len(lines) > 1 else 'is'} not UTF-8 while the rest of the file is, so "
+         f"{'they were' if len(lines) > 1 else 'it was'} read as Windows-1252: check "
+         f"{'their' if len(lines) > 1 else 'its'} accents against the original")
+    return "".join(bytes([ord(ch) - 0xDC00]).decode("cp1252", "replace") if ch in stray else ch
+                   for ch in text)
 
 
 def _captions(path, warn):
-    blocks = re.split(r"\n[ \t]*\n", _decoded(path).replace("\r\n", "\n").replace("\r", "\n"))
+    blocks = re.split(r"\n[ \t]*\n", _decoded(path, warn).replace("\r\n", "\n").replace("\r", "\n"))
     lines, last, voice, cues = [], None, None, 0
     for block in blocks:
         rows = [row.strip() for row in block.strip().split("\n") if row.strip()]
@@ -857,12 +1027,14 @@ def _captions(path, warn):
         for row in rows[timing + 1:]:
             speaker = CAPTION_VOICE.search(row)
             said = _said(html.unescape(CAPTION_TAG.sub("", row)))
-            # AUTO-CAPTIONS REPEAT EVERY LINE, once as the cue that scrolls in and once as
-            # the cue that scrolls out; a line equal to the one before it is said once.
-            if not said or said == last:
-                continue
-            last = said
             name = _said(speaker.group(1)) if speaker else None
+            # AUTO-CAPTIONS REPEAT EVERY LINE, once as the cue that scrolls in and once as
+            # the cue that scrolls out; a line equal to the one before it, from the same
+            # speaker, is said once. The speaker is who is speaking (the tag, or the voice
+            # the cue before set), so "Concordo." from the next person is a line of its own.
+            if not said or (name or voice, said) == last:
+                continue
+            last = (name or voice, said)
             if name and name != voice:
                 if lines:
                     lines.append("")

@@ -21,6 +21,9 @@
 //   last       the document's last line: the text ends with it, nothing after
 //   contains   sentences, numbers and sheet names that must be in the text, verbatim
 //   absent     furniture of the format that must not be (cue ids, timecodes)
+//   warns      words stderr must carry beside the text (#325: a formula the file never
+//              calculated prints as itself, and says so); a file with no `warns` must
+//              leave stderr empty, so a warning never rides on a file that earns none
 //   exit/says  a file the reader must refuse: the exit code, and words the error carries
 //
 // WHAT IT MEASURES:
@@ -87,6 +90,15 @@ function readable(name, want) {
   for (const furniture of want.absent || []) {
     verdict(!text.includes(furniture), `${name}: the text has no ${quote(furniture)}`,
       `make extract.py drop ${quote(furniture)}: it is the format's furniture, not the document's words`);
+  }
+  const warns = want.warns || [];
+  for (const phrase of warns) {
+    verdict(got.err.includes(phrase), `${name}: stderr says ${quote(phrase)}`,
+      `make extract.py warn on stderr, beside the text, with ${quote(phrase)} -- it said ${quote(got.err.split('\n').pop() || 'nothing')}`);
+  }
+  if (!warns.length) {
+    verdict(got.err === '', `${name}: nothing on stderr`,
+      `make extract.py keep stderr empty for ${name}, which has nothing to warn about -- it said ${quote(got.err.split('\n').pop())}`);
   }
   const leak = text.match(PROVENANCE);
   verdict(!leak, `${name}: no source id and no sources block in the text`,

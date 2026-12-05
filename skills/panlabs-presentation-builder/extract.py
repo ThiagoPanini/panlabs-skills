@@ -10,9 +10,15 @@ without anyone converting it first. The text is the document's own words and not
 else: no header, no source id, no instructions around it.
 
   .docx   one paragraph per line; a table row as its cells joined by " | "
-  .xlsx   every sheet as "## <sheet name>", then its rows with the cells joined by " | ",
-          each cell in its own column and holding the value the cell shows: the number,
-          the date as YYYY-MM-DD, the result of a formula
+  .xlsx   every sheet as "## <sheet name>" ("## <name> [hidden sheet]" when the sheet is hidden
+          or very hidden), then its rows with the cells joined by " | ", each cell in its own
+          column and holding the value the cell shows: the number to 15 digits, the
+          percentage with its %, the amount with its currency symbol, the number the format
+          scales by a thousand (a trailing comma) already scaled, the date as YYYY-MM-DD, the
+          time of day and the duration as hours:minutes and, when the format shows them,
+          :seconds, the result of a formula. A formula the file never calculated -- saved
+          with no result, or in a workbook that asks to be recalculated on load, as
+          XlsxWriter does with a 0 in each one -- prints as "=<formula>"
   .pdf    the text of every page, a blank line between pages; a page with no text in it
           is named in its place, so a page that is a picture is never silently missing
   .vtt    the words of every cue, without cue ids, timecodes or tags; a speaker's name
@@ -32,17 +38,23 @@ nothing on stdout, says on stderr what is wrong and what to do, and exits non-ze
     3   the machine is the problem: pypdf is missing, or the PDF is only pictures and
         reading them needs an OCR this machine does not have
 
+A file that reads but cannot be vouched for in part is printed all the same, and says on
+stderr what the part is (exit 0): the formulas of an .xlsx that carries no result for them.
+
 Links are not read here: the session reads a web page or a video with its own tools.
 Nothing is ever written, inside this skill or anywhere else.
 """
+import decimal
 import html
 import logging
 import os
 import re
 import sys
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 FILE_PROBLEM = 1
 USAGE = 2
@@ -155,7 +167,7 @@ def _w_blocks(el, lines):
             _w_blocks(child, lines)
 
 
-def _docx(path):
+def _docx(path, warn):
     with _open_zip(path, ".docx") as z:
         root = _part(z, "word/document.xml", path)
     body = next((el for el in root if _local(el.tag) == "body"), None)
@@ -168,48 +180,161 @@ def _docx(path):
 
 # ── .xlsx ────────────────────────────────────────────────────────────────────
 # A CELL HOLDS AN INDEX, A NUMBER OR A FORMULA, never the text a person sees. Text lives
-# once in the shared string table and the cell points into it; a date is a count of days
-# that only its number format says is a date; a formula's value is the one the program
-# cached when it saved. Read without those three, a sheet comes back as a grid of small
-# integers that look exactly like data.
+# once in the shared string table and the cell points into it; a date, a duration, a
+# percentage or an amount of money is a bare number that only its number format says what
+# it is; a formula's value is the one the program cached when it saved. Read without those
+# three, a sheet comes back as a grid of small integers that look exactly like data, and
+# 05:32 as 00:05, 12.5% as 0.125, "1.235" under "R$ mil" as 1234567.
 
-# The built-in number formats that show a date or a time (ECMA-376, 18.8.30).
-DATE_FORMATS = frozenset((14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47))
-# What a custom format code says literally rather than as a date part: quoted text,
-# escaped characters, and bracketed colours, conditions and locales.
-FORMAT_LITERAL = re.compile(r'"[^"]*"|\\.|\[[^\]]*\]')
+# The built-in number formats a file may use without writing their code (ECMA-376, 18.8.30):
+# the ones that show a percentage, a date or a time.
+BUILTIN_FORMATS = {
+    9: "0%", 10: "0.00%",
+    14: "mm-dd-yy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy",
+    18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "m/d/yy h:mm",
+    45: "mm:ss", 46: "[h]:mm:ss", 47: "mm:ss.0",
+}
+# One piece of a format code, in the order it is read: quoted text, an escaped character, a
+# bracket (a colour, a condition, a locale, a currency or an elapsed-time unit), a padding
+# or fill pair (_x, *x), or a plain character.
+FORMAT_TOKEN = re.compile(
+    r'(?P<quoted>"[^"]*")|(?P<escaped>\\.)|(?P<bracket>\[[^\]]*\])|(?P<skip>[_*].)|(?P<char>.)',
+    re.S,
+)
+ELAPSED_UNIT = re.compile(r"(h+|m+|s+)", re.I)
+# A comma that follows the last digit placeholder scales by a thousand each; a comma between
+# placeholders ("#,##0") is only the thousands separator and scales nothing.
+SCALING_COMMAS = re.compile(r"[0#?](,+)(?![0#?,])")
 CELL_COLUMN = re.compile(r"^([A-Z]+)")
+# What a number is printed with: the 15 significant digits a spreadsheet keeps, and no more.
+DIGITS = decimal.Context(prec=15)
 
 
-def _date_styles(z, names, path):
-    """The style indexes whose number format shows a date or a time."""
+class Shown(NamedTuple):
+    """What a number format makes of the number in a cell: how the cell prints it."""
+    kind: str                # "date" (a date and/or a time of day), "duration" or "number"
+    seconds: bool = False    # the format shows seconds
+    unit: str = ""           # duration: the elapsed unit the format counts in, "h", "mm", "s"...
+    minutes: bool = False    # duration in hours: the format shows the minutes after them
+    percent: bool = False    # number: the format multiplies by 100 and shows a %
+    scale: int = 0           # number: how many scaling commas, each a division by 1000
+    symbol: str = ""         # number: the currency the format writes
+
+
+def _shown(code):
+    """What the first section of a format code makes of a number, or None when nothing."""
+    core, symbol, unit = [], "", ""
+    for token in FORMAT_TOKEN.finditer(code):
+        kind, text = token.lastgroup, token.group()
+        if kind == "char" and text == ";":
+            break
+        if kind == "char":
+            if unicodedata.category(text) == "Sc":
+                symbol = symbol or text
+            else:
+                core.append(text)
+        elif kind == "quoted" and any(unicodedata.category(c) == "Sc" for c in text):
+            symbol = symbol or text[1:-1].strip()
+        elif kind == "escaped" and unicodedata.category(text[1]) == "Sc":
+            symbol = symbol or text[1]
+        elif kind == "bracket":
+            inner = text[1:-1]
+            if inner.startswith("$"):
+                # [$R$-416]: the currency, a hyphen, the locale. [$-409] is a locale alone.
+                symbol = symbol or inner[1:].split("-")[0]
+            elif ELAPSED_UNIT.fullmatch(inner):
+                # The first elapsed unit counts the whole time; the letters after it are parts.
+                core.append(inner.lower() if unit else "\0")
+                unit = unit or inner.lower()
+    code = "".join(core)
+    if unit:
+        tail = code.split("\0", 1)[1].lower()
+        return Shown("duration", seconds="s" in tail, unit=unit, minutes="m" in tail)
+    if re.search(r"[dmyhs]", code, re.I):
+        return Shown("date", seconds="s" in code.lower())
+    scaling = SCALING_COMMAS.search(code)
+    percent = "%" in code
+    scale = len(scaling.group(1)) if scaling else 0
+    if percent or scale or symbol:
+        return Shown("number", percent=percent, scale=scale, symbol=symbol)
+    return None
+
+
+def _styles(z, names, path):
+    """What each cell style makes of a number, by style index; a style that changes nothing is left out."""
     if "xl/styles.xml" not in names:
-        return frozenset()
+        return {}
     styles = _part(z, "xl/styles.xml", path)
     custom = {}
     for fmt in styles.iter():
         if _local(fmt.tag) == "numFmt" and (fmt.get("numFmtId") or "").isdigit():
             custom[int(fmt.get("numFmtId"))] = fmt.get("formatCode") or ""
-    dated = set()
+    found = {}
     for group in styles:
         if _local(group.tag) != "cellXfs":
             continue
         for n, xf in enumerate(x for x in group if _local(x.tag) == "xf"):
             fmt = int(xf.get("numFmtId") or 0)
-            code = FORMAT_LITERAL.sub("", custom.get(fmt, ""))
-            if fmt in DATE_FORMATS or re.search(r"[dmyhs]", code, re.I):
-                dated.add(n)
-    return frozenset(dated)
+            shown = _shown(custom.get(fmt) or BUILTIN_FORMATS.get(fmt, ""))
+            if shown:
+                found[n] = shown
+    return found
 
 
-def _as_date(serial, epoch):
+def _as_date(serial, epoch, seconds):
     """A spreadsheet's day count as the date it shows, with the time only when it has one."""
-    moment = epoch + timedelta(days=serial)
+    # Whole seconds: a day count is a float, and 08:30 can be saved as 08:29:59.999999.
+    moment = epoch + timedelta(seconds=round(serial * 86400))
+    clock = "%H:%M:%S" if seconds else "%H:%M"
     if serial < 1:
-        return moment.strftime("%H:%M")
+        return moment.strftime(clock)
     if moment.hour or moment.minute or moment.second:
-        return moment.strftime("%Y-%m-%d %H:%M")
+        return moment.strftime(f"%Y-%m-%d {clock}")
     return moment.strftime("%Y-%m-%d")
+
+
+def _as_duration(serial, shown):
+    """An elapsed time as its [h], [m] or [s] format counts it: 37:30 is 37 hours and 30 minutes."""
+    total = round(serial * 86400)
+    sign, total = ("-", -total) if total < 0 else ("", total)
+    if shown.unit[0] == "h":
+        parts = [total // 3600]
+        if shown.minutes or shown.seconds:
+            parts.append(total % 3600 // 60)
+        if shown.seconds:
+            parts.append(total % 60)
+    elif shown.unit[0] == "m":
+        parts = [total // 60] + ([total % 60] if shown.seconds else [])
+    else:
+        parts = [total]
+    return sign + ":".join(str(p).zfill(len(shown.unit) if i == 0 else 2) for i, p in enumerate(parts))
+
+
+def _digits(said, shift=0):
+    """A number as the digits a person reads: 15 significant at most, no exponent, no 99.90000000000001."""
+    try:
+        number = DIGITS.plus(decimal.Decimal(said).scaleb(shift))
+    except decimal.InvalidOperation:
+        return said
+    if not number.is_finite():
+        return said
+    text = format(number, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def _as_number(said, shown):
+    """A number as its format shows it: the percentage with its %, the scaled one scaled, the amount with its currency."""
+    if shown is None:
+        return _digits(said)
+    digits = _digits(said, (2 if shown.percent else 0) - 3 * shown.scale)
+    sign, digits = ("-", digits[1:]) if digits.startswith("-") else ("", digits)
+    if shown.percent:
+        digits += "%"
+    if shown.symbol:
+        digits = shown.symbol + ("" if len(shown.symbol) == 1 else " ") + digits
+    return sign + digits
 
 
 def _column(ref):
@@ -226,34 +351,55 @@ def _child(el, name):
     return next((c for c in el if _local(c.tag) == name), None)
 
 
-def _cell_value(cell, shared, dated, epoch, sheet, path):
+class _Workbook:
+    """What a cell needs of the workbook around it, and the formulas the file cannot vouch for."""
+
+    def __init__(self, shared, styles, epoch, recalculates):
+        self.shared = shared
+        self.styles = styles
+        self.epoch = epoch
+        self.recalculates = recalculates
+        self.unsure = []    # "Sheet!A1" of every formula cell printed as the formula
+
+
+def _cell_value(cell, book, sheet, path):
     kind = cell.get("t") or "n"
     value = _child(cell, "v")
     said = value.text if value is not None and value.text is not None else None
     if kind == "inlineStr":
         inline = _child(cell, "is")
         return "".join(t.text or "" for t in inline.iter() if _local(t.tag) == "t") if inline is not None else ""
+    formula = _child(cell, "f")
+    # THE FILE DOES NOT VOUCH FOR THE RESULT OF A FORMULA when it saved none, or when it asks
+    # to be recalculated on load: XlsxWriter writes a 0 in every formula and says so, and
+    # that 0 is not the margin. The formula is all the file knows, and it is printed as is.
+    if formula is not None and (said is None or book.recalculates):
+        book.unsure.append(f"{sheet}!{cell.get('r') or '?'}")
+        return f"={formula.text}" if formula.text else "=(shared formula)"
     if said is None:
-        formula = _child(cell, "f")
-        # A formula saved without its value: the formula is all the file knows.
-        return f"={formula.text}" if formula is not None and formula.text else ""
+        return ""
     if kind == "s":
         try:
-            return shared[int(said)]
+            return book.shared[int(said)]
         except (ValueError, IndexError):
             raise damaged(path, f"a cell of the sheet «{sheet}» points at shared string "
-                                f"{said}, and the table has {len(shared)}")
+                                f"{said}, and the table has {len(book.shared)}")
     if kind == "b":
         return "TRUE" if said.strip() == "1" else "FALSE"
-    if kind == "n" and int(cell.get("s") or 0) in dated:
-        try:
-            return _as_date(float(said), epoch)
-        except (ValueError, OverflowError):
-            return said
-    return said
+    if kind != "n":
+        return said
+    shown = book.styles.get(int(cell.get("s") or 0))
+    try:
+        if shown and shown.kind == "date":
+            return _as_date(float(said), book.epoch, shown.seconds)
+        if shown and shown.kind == "duration":
+            return _as_duration(float(said), shown)
+    except (ValueError, OverflowError):
+        return said
+    return _as_number(said, shown)
 
 
-def _sheet_rows(root, shared, dated, epoch, sheet, path):
+def _sheet_rows(root, book, sheet, path):
     grid = []
     for row in root.iter():
         if _local(row.tag) != "row":
@@ -263,7 +409,7 @@ def _sheet_rows(root, shared, dated, epoch, sheet, path):
             if _local(cell.tag) != "c":
                 continue
             at = _column(cell.get("r")) or at + 1
-            said = _said(_cell_value(cell, shared, dated, epoch, sheet, path))
+            said = _said(_cell_value(cell, book, sheet, path))
             if said:
                 cells[at] = said
         if cells:
@@ -282,7 +428,7 @@ def _member(target):
     return os.path.normpath(os.path.join("xl", target)).replace(os.sep, "/")
 
 
-def _xlsx(path):
+def _xlsx(path, warn):
     with _open_zip(path, ".xlsx") as z:
         names = set(z.namelist())
         book = _part(z, "xl/workbook.xml", path)
@@ -303,10 +449,12 @@ def _xlsx(path):
                     elif _local(part.tag) == "r":
                         words.extend(t.text or "" for t in part if _local(t.tag) == "t")
                 shared.append("".join(words))
-        dated = _date_styles(z, names, path)
         props = next((el for el in book.iter() if _local(el.tag) == "workbookPr"), None)
         in_1904 = props is not None and (props.get("date1904") or "").lower() in ("1", "true")
-        epoch = datetime(1904, 1, 1) if in_1904 else datetime(1899, 12, 30)
+        calc = next((el for el in book.iter() if _local(el.tag) == "calcPr"), None)
+        recalculates = calc is not None and (calc.get("fullCalcOnLoad") or "").lower() in ("1", "true")
+        workbook = _Workbook(shared, _styles(z, names, path),
+                             datetime(1904, 1, 1) if in_1904 else datetime(1899, 12, 30), recalculates)
 
         out = []
         for sheet in book.iter():
@@ -318,14 +466,23 @@ def _xlsx(path):
             if member not in names:
                 raise damaged(path, f"its sheet «{title}» is declared in the workbook and "
                                     "missing from the file")
-            rows = _sheet_rows(_part(z, member, path), shared, dated, epoch, title, path)
-            out.append("\n\n".join([f"## {title}", "\n".join(rows)]) if rows else f"## {title}")
+            rows = _sheet_rows(_part(z, member, path), workbook, title, path)
+            # A HIDDEN SHEET IS PRINTED, because "Parâmetros" may carry the very parameters the
+            # figures rest on, and MARKED, because "Total (versão descartada)" is not a total.
+            heading = f"## {title}" + (" [hidden sheet]" if sheet.get("state") in ("hidden", "veryHidden") else "")
+            out.append("\n\n".join([heading, "\n".join(rows)]) if rows else heading)
+    if workbook.unsure:
+        n = len(workbook.unsure)
+        warn(f"{os.path.basename(path)}: {n} {'cell holds' if n == 1 else 'cells hold'} a formula whose "
+             f"result the file does not carry (the first is {workbook.unsure[0]}), so "
+             f"{'it prints' if n == 1 else 'they print'} as the formula and not as a number: open the "
+             "file in Excel or LibreOffice, save it again and read the copy, or ask for the figures as values")
     return _tidy("\n\n".join(out))
 
 
 # ── .pdf ─────────────────────────────────────────────────────────────────────
 
-def _pdf(path):
+def _pdf(path, warn):
     try:
         from pypdf import PdfReader
     except ImportError:
@@ -384,7 +541,7 @@ def _decoded(path):
         return raw.decode("cp1252", "replace")
 
 
-def _captions(path):
+def _captions(path, warn):
     blocks = re.split(r"\n[ \t]*\n", _decoded(path).replace("\r\n", "\n").replace("\r", "\n"))
     lines, last, voice, cues = [], None, None, 0
     for block in blocks:
@@ -416,10 +573,12 @@ def _captions(path):
 
 # ── the command ──────────────────────────────────────────────────────────────
 
+# A reader is (path, warn) -> text; warn(message) is how it says, beside the text, what it
+# printed without being able to vouch for it (an .xlsx formula the file never calculated).
 READERS = {".docx": _docx, ".xlsx": _xlsx, ".pdf": _pdf, ".vtt": _captions, ".srt": _captions}
 
 
-def read(where):
+def read(where, warn=lambda message: None):
     """The text of one file, or Nowhere / Refused / Absent saying why there is none."""
     if "://" in where:
         raise Refused(f"read {where} with the session's own web tools: this reader takes a "
@@ -434,7 +593,7 @@ def read(where):
             "read as it is, with no reader in between"
         )
     try:
-        text = READERS[extension](where)
+        text = READERS[extension](where, warn)
     except OSError as e:
         raise Refused(f"open {os.path.basename(where)} some other way: {e.strerror or e}")
     if not text:
@@ -449,8 +608,9 @@ def main(argv=None):
         print("usage: python3 extract.py <file>   (.docx, .xlsx, .pdf, .vtt or .srt; the text "
               "goes to stdout)", file=sys.stderr)
         return USAGE
+    warnings = []
     try:
-        text = read(args[0])
+        text = read(args[0], warnings.append)
     except Refused as e:
         print(f"extract: {e}", file=sys.stderr)
         return FILE_PROBLEM
@@ -460,6 +620,8 @@ def main(argv=None):
     except Absent as e:
         print(f"extract: {e}", file=sys.stderr)
         return MACHINE_PROBLEM
+    for message in warnings:
+        print(f"extract: warning: {message}", file=sys.stderr)
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stdout.write(text + "\n")
     return 0

@@ -55,13 +55,13 @@ const PLANTS = [
   {
     only: 'self-closed',
     defect: 'an <i data-icon="x" /> is not an icon',
-    plant: revert(String.raw`<i\b(%s)(?:/>|>\s*</i>)`, String.raw`<i\b(%s)(?:>\s*</i>)`),
+    plant: revert(String.raw`(?:/>|>\s*</i\s*>)`, String.raw`(?:>\s*</i\s*>)`),
     fix: /make assemble\.py read <i data-icon="x" \/> as the icon it is/,
   },
   {
     only: 'self-closed',
     defect: 'a data-icon on a tag the assembler cannot read is not warned',
-    plant: revert("if attr(tag.group(1), 'data-icon') is not None:\n            warnings", 'if False:\n            warnings'),
+    plant: revert('        if icon is not None:\n', '        if False:\n'),
     fix: /warn every data-icon it could not turn into one/,
   },
   {

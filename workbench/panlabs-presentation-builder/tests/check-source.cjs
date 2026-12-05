@@ -231,7 +231,7 @@ const CASES = [
     source: `<!doctype html>\n<html lang="en">\n<head>\n<title>Fonte malformada</title>\n</head>\n<body>\n${slide(1)}\n\n${slide(2)}\n</body>\n</html>\n`,
     warnings: [],
     doc: { lang: 'en', stage: 'en', keys: 'en' },
-    fix: 'make assemble.py take the lang of the <html> of a whole-document source when the <title> names none',
+    fix: 'make assemble.py take the lang of the <html> of a whole-document source when the <title> names none, and let an <html>, <head> or <body> with attributes pass as the shell it is: the <html lang> was warned as dropped',
   },
   {
     name: 'lang-underscore',

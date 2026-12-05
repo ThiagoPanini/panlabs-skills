@@ -48,11 +48,11 @@
 #                        photographed at 1280 x 720 and judged against the expected.json
 #                        beside it. If the file is not built, not self-contained or not
 #                        painted, there is nothing for any later layer to measure. Last in
-#                        the layer, check-source (#319) proves it measures (eleven copies of
-#                        the assembler, each with one reading of a hand-written source put
-#                        back -- a comment read as markup, a tag that ends at a > inside an
-#                        attribute, a section closed at the first </section> -- must go red
-#                        naming the repair), then plants each of those sources and judges
+#                        the layer, check-source (#319, #321) proves it measures (twenty-nine
+#                        copies of the assembler, each with one reading of a hand-written source
+#                        put back -- a comment read as markup, a tag that ends at a > inside an
+#                        attribute, an attribute read only in double quotes, a class read by its
+#                        exact text -- must go red naming the repair), then plants each of those sources and judges
 #                        what the stage paints and what the assembler warns. It stands on
 #                        nothing above it.
 #

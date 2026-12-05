@@ -2,9 +2,10 @@
 // speaks over it, so a slide whose presenter note is missing or empty is a FAILURE.
 //
 // The assembler takes each <aside class="notes"> out of its slide and writes it into the
-// stage's hidden notes as <p data-note-for="N"><b>NN / TT</b>the line</p>. An aside with
-// nothing in it still gets that <p>, holding only the slide number, so the ruler reads
-// the text after the number: none at all is an empty note, no <p> is no note.
+// stage's hidden notes as <div data-note-for="N"><span class="note-count">NN / TT</span>the
+// line</div>. An aside with nothing in it still gets that <div>, holding only the slide
+// number, so the ruler reads the text after the number -- the .note-count, and nothing the
+// author wrote: none at all is an empty note, no <div> is no note.
 //
 // A long note is not this ruler's: it is a hint, and the hints are #287's.
 const LIMITS = {
@@ -21,8 +22,8 @@ module.exports = {
     const notes = [...document.querySelectorAll(`.stage-notes [data-note-for="${n}"]`)];
     return notes.map((note) => {
       const copy = note.cloneNode(true);
-      const number = copy.querySelector('b');
-      if (number) number.remove();
+      const count = copy.querySelector('.note-count');
+      if (count) count.remove();
       return copy.textContent.trim();
     });
   },

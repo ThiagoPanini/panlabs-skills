@@ -176,7 +176,7 @@
     { keys: { Escape: function () { notes.hidden = true; help.hidden = true; } },
       pt: ['esc', 'fecha notas e lista'], en: ['Esc', 'closes notes and list'] },
   ];
-  var language = /^pt\b/i.test(stage.getAttribute('lang') || document.documentElement.lang || 'pt') ? 'pt' : 'en';
+  var language = /^pt(?![a-z0-9])/i.test(stage.getAttribute('lang') || document.documentElement.lang || 'pt') ? 'pt' : 'en';
   var column = Math.max.apply(null, KEYS.map(function (entry) { return entry[language][0].length; })) + 3;
   help.textContent = KEYS.map(function (entry) {
     var line = entry[language];

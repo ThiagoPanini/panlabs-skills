@@ -4,7 +4,8 @@
 // self-review judges whether it is a script read aloud.
 //
 // The note is what the assembler moved to the notes panel for this slide, without the
-// «NN / NN» it heads it with. A word is a run that starts with a letter or a digit, the
+// «NN / NN» it heads it with (the .note-count; a <b> of the author's is the author's), and
+// with a space wherever a <br> or a block breaks it. A word is a run that starts with a letter or a digit, the
 // count of the other word rulers. A sentence ends at . ! ? or … followed by a space or
 // the end, a closing quote or bracket allowed in between, so «3.5» and «Ex.:» end none.
 // A slide with no note is not this ruler's: the note's absence is a failure of its own.
@@ -21,8 +22,16 @@ module.exports = {
   inSlide: function (slide, n) {
     const notes = [...document.querySelectorAll(`.stage-notes [data-note-for="${n}"]`)];
     if (!notes.length) return null;
-    const text = notes.map((p) => [...p.childNodes].filter((c) => !(c.nodeType === 1 && c.tagName === 'B'))
-      .map((c) => c.textContent).join('')).join(' ').replace(/\s+/g, ' ').trim();
+    const text = notes.map((note) => {
+      const copy = note.cloneNode(true);
+      copy.querySelectorAll('.note-count').forEach((count) => count.remove());
+      // textContent writes no space where the author broke a line or closed a block.
+      copy.querySelectorAll('br, p, li, ul, ol, div, blockquote, h1, h2, h3, h4, h5, h6').forEach((el) => {
+        if (el.tagName === 'BR') el.replaceWith(' ');
+        else { el.before(' '); el.after(' '); }
+      });
+      return copy.textContent;
+    }).join(' ').replace(/\s+/g, ' ').trim();
     return {
       words: (text.match(/[\p{L}\p{N}][\p{L}\p{N}.,:×%-]*/gu) || []).length,
       sentences: text.split(/(?<=[.!?…][)"'”»]*)\s+/u).filter((s) => /[\p{L}\p{N}]/u.test(s)).length,

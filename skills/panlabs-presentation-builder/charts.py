@@ -9,16 +9,20 @@
 # The assembler calls draw() for every <figure class="chart"> declared in a
 # deck source; unread() names the fields a declaration carries that no form
 # reads, and advice() what a chart that draws fine deserves a word about, so the
-# assembler can warn about both.
+# assembler can warn about both. What the drawing gives up -- a number it cannot
+# write, a name it drops, a number it ties to its part by a hairline -- comes back
+# beside the SVG, one sentence each, and the assembler warns about those too (#328).
 #
-#   draw(spec: dict, lang) -> str    one <svg>...</svg>, sized as requested, in the deck's language
+#   draw(spec: dict, lang) -> (str, list)
+#                                    one <svg>...</svg>, sized as requested, in the deck's
+#                                    language, and a sentence for each thing it left out
 #   unread(spec: dict) -> list       the spec's fields no form reads
 #   advice(spec: dict) -> list       one sentence for each thing the drawing hides (#323)
 #   python3 charts.py [--lang en] < spec.json
 #                                    prints the SVG
 #   python3 charts.py --check < spec.json
 #                                    also audits the drawing (text outside the
-#                                    box, text touching text) on stderr, exit 1
+#                                    box, text touching text, and what it left out) on stderr, exit 1
 #
 # Rules this file keeps:
 #   * Colours only through the page's custom properties, inside `style`.
@@ -36,6 +40,9 @@
 #     browser at draw time, so width is estimated from measured advances
 #     (see ADVANCES below) and collisions are solved here: a label is moved,
 #     shrunk, clipped with an ellipsis or, when it is secondary, dropped.
+#   * Nothing is dropped in silence (#328): wherever a form gives up a text -- a part, a
+#     number, a name, a note -- or ties a number to its part by a hairline, the Canvas
+#     keeps it (leave_out) and draw() hands the sentences back (see UNSAID).
 #   * Every data mark carries the stage's tooltip in three attributes: data-tip-label,
 #     data-tip (the value) and data-tip-context, one sum over the chart's own data --
 #     never a fact the declaration does not hold (see CONTEXTS).
@@ -107,6 +114,45 @@ TYPE = {
     "note": (13, 12),     # a sub-label, mono; floor 12, as every size here (#282)
     "small": (16, 12),    # a sub-label, Inter
     "hero": (72, 30),     # the one number the chart exists to deliver
+}
+
+
+# What the drawer gives up, by kind (#328): the sentence when one name is left out, when
+# several are, and the way out. A form calls `Canvas.leave_out(kind, name)` where it gives
+# up, and `draw` returns one sentence per kind, naming each of them in double quotes -- the
+# assembler prints it after "chart drawn, but", so the author learns that the drawing
+# holds less than the declaration, and what to change.
+UNSAID = {
+    "touch": ('the text {} is not written: it would touch another text',
+              'the texts {} are not written: they would touch other texts',
+              'give the chart a wider or taller box, or write less in it'),
+    "part": ('the part {} is not on the slide, only in its tooltip: the parts do not fit side by side',
+             'the parts {} are not on the slide, only in their tooltips: the parts do not fit side by side',
+             'give the chart a wider box, draw fewer parts, or join the smallest ones into one'),
+    "named": ('the name and the percent of {} are not written, only its number: the box is too narrow for them',
+              'the names and the percents of {} are not written, only their numbers: the box is too narrow for them',
+              'give the chart a wider box, or draw fewer parts'),
+    "tied": ('the number of {} cannot sit over its part, so a hairline ties it to the part',
+             'the numbers of {} cannot sit over their parts, so a hairline ties each one to its part',
+             'give the chart a wider box, or draw fewer parts'),
+    "point": ('the value of the point {} is not written: there is no room for it beside the line',
+              'the values of the points {} are not written: there is no room for them beside the line',
+              'give the chart a wider box, or declare fewer points'),
+    "slope_names": ('the name {} is not written, only its values: the box is too narrow for the names',
+                    'the names {} are not written, only their values: the box is too narrow for the names',
+                    'give the chart a wider box, shorter names or fewer rows'),
+    "diverging_values": ('the number of {} is not written: the box leaves no column for the numbers',
+                         'the numbers of {} are not written: the box leaves no column for the numbers',
+                         'give the chart a wider box, or shorter names'),
+    "note": ('the note of {} is not written under its name: the rows stand too close',
+             'the notes of {} are not written under their names: the rows stand too close',
+             'give the chart a taller box, or drop the notes'),
+    "head": ('the heading {} is not written: there is no room for it above the bars',
+             'the headings {} are not written: there is no room for them above the bars',
+             'give the chart a wider box, or shorter headings'),
+    "range_value": ('the value of {} is not written: there is no room for it beside its mark',
+                    'the values of {} are not written: there is no room for them beside their marks',
+                    'give the chart a wider box, or shorter names'),
 }
 
 
@@ -544,6 +590,22 @@ class Canvas:
         self.parts = []
         self.boxes = []      # (x0, y0, x1, y1, text): estimated text boxes
         self.blocks = []     # other boxes a secondary label must keep off
+        self.unsaid = {}     # kind of UNSAID -> the names left out, in the order they were (#328)
+
+    def leave_out(self, kind, name):
+        """A form gives up a text, or ties it to its mark: the sentence of `kind` will name it."""
+        names = self.unsaid.setdefault(kind, [])
+        if str(name) not in names:
+            names.append(str(name))
+
+    def said(self):
+        """One sentence for each kind of thing left out, each naming what was, in double quotes."""
+        out = []
+        for kind, names in self.unsaid.items():
+            one, many, fix = UNSAID[kind]
+            quoted = ", ".join(f'"{n}"' for n in names)
+            out.append(f"{(one if len(names) == 1 else many).format(quoted)} -- {fix}")
+        return out
 
     def add(self, s):
         self.parts.append(s)
@@ -640,6 +702,7 @@ class Canvas:
             x, y = x + dx, y + dy
             box = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
         if soft and not self.free(box, 2):
+            self.leave_out("touch", s)
             return None
         self.boxes.append(box + (s,))
         attrs = f' x="{num(x)}" y="{num(y)}" font-size="{num(size)}"'
@@ -1513,6 +1576,8 @@ def _line(plan):
         for j in range(n):
             if j in written:
                 c.text(X[j], written[j], ptxt[j], f_pt, MUTE, weight=500, anchor="middle")
+            elif j != hp:
+                c.leave_out("point", xs[j] if xs else str(j + 1))
     else:
         r_hit = _clamp(pitch / 2.0, 3.0, 12.0)
         for i in range(m):
@@ -1759,6 +1824,14 @@ def _share(plan):
         big_base, lab_base, bar_top, bar_h = rows_y()
     bar_h = max(bar_h, 6.0)
 
+    def called(i):
+        return labels[i] or plan.words["rest"]
+    for i in range(n):
+        if i not in shown:
+            c.leave_out("part", called(i))
+        elif i not in named and (labels[i] or pct[i]):
+            c.leave_out("named", called(i))
+
     idx = sorted(shown)
     gap_t = pad()
     pos, cur = {}, 0.0
@@ -1785,7 +1858,8 @@ def _share(plan):
     for i in idx:
         tone = tones[i]
         if pos[i] > xs[i] + max(widths[i], 1.0) - 4 or pos[i] < xs[i] - 4:
-            # The text could not sit over its part: a hairline ties them.
+            # The text could not sit over its part: a hairline ties them, and the author is told.
+            c.leave_out("tied", called(i))
             c.path(f"M{num(pos[i] + 1)} {num(bar_top - 13)}L{num(xs[i] + widths[i] / 2.0)} {num(bar_top - 2)}",
                    stroke=RULE_STRONG)
         c.text(pos[i], big_base, big[i], f_big, plan.tint(tone), weight=600, spacing=-0.04 * f_big)
@@ -1882,6 +1956,9 @@ def _slope(plan):
         c.dot(x0, Y(a[i]), r_dot, fill, tip=(labels[i] + (" · " + cols[0] if cols else ""), plan.fmt(rows[i]["values"][0]), ctx_a[i]))
         c.dot(x1, Y(b[i]), r_dot, fill, tip=(labels[i] + (" · " + cols[1] if cols else ""), plan.fmt(rows[i]["values"][1]), ctx_b[i]))
 
+    if not named:
+        for label in labels:
+            c.leave_out("slope_names", label)
     ya = spread([Y(v) for v in a], step, head + 0.5 * f, bottom)
     yb = spread([Y(v) for v in b], step, head + 0.5 * f, bottom)
     for i in sorted(range(n), key=lambda i: tones[i] == "rest"):
@@ -2052,6 +2129,9 @@ def _diverging(plan):
         if 1.2 * f_lab + 2 + 1.2 * f_note > pitch - 1:
             with_notes = False
             f_lab = max(12.0, min(f_lab / q, (pitch - 2) / 1.2))
+            for i in range(n):
+                if notes[i]:
+                    c.leave_out("note", labels[i])
     f_val = min(f_val, max(12.0, f_lab))
     bar = _clamp(pitch * DIVERGING_BAR_FRAC, 3.0, DIVERGING_BAR_MAX)
     seg = min(pitch - 2, bar * 1.74)
@@ -2071,6 +2151,8 @@ def _diverging(plan):
         labcol = round(max(0.2 * W, W - (vw + 28) - 0.25 * W))
         if W - labcol - (vw + 28) < 0.2 * W:
             written, vw = False, -28.0      # no room for the numbers: they stay in the tooltips
+            for label in labels:
+                c.leave_out("diverging_values", label)
     plot = W - labcol - (vw + 28)
     max_l, max_r = max(L), max(R)
     if max_l + max_r == 0:
@@ -2091,6 +2173,9 @@ def _diverging(plan):
         if min(len(h) for h in heads) >= 3:
             c.text(ax - 10, top + f_head, heads[0], f_head, MUTE, anchor="end", mono=True, spacing=sp, soft=True)
             c.text(ax + 11, top + f_head, heads[1], f_head, MUTE, mono=True, spacing=sp, soft=True)
+        else:
+            for side in sides:
+                c.leave_out("head", side)
     names = clip_all(labels, labcol - 12, f_lab, 500)
     for i in range(n):
         cy = top + head + pitch * (i + 0.5)
@@ -2272,6 +2357,7 @@ def _range(plan):
                     c.text(m1 + off, cy + 0.36 * size, texts[i], size, plan.tint(tone), weight=600, spacing=sp)
                     break
                 if size <= f_val:
+                    c.leave_out("range_value", labels[i])
                     break
                 size = max(f_val, size * 0.85)
         else:
@@ -2281,6 +2367,8 @@ def _range(plan):
                 c.text(m1 + 14, cy + 0.36 * f_val, texts[i], f_val, ink, weight=500)
             elif m0 - 14 - w >= x0 + 6:
                 c.text(m0 - 14, cy + 0.36 * f_val, texts[i], f_val, ink, weight=500, anchor="end")
+            else:
+                c.leave_out("range_value", labels[i])
 
 
 # -- spark -------------------------------------------------------------------
@@ -2496,8 +2584,11 @@ def render(spec, lang=LANG):
 
 
 def draw(spec, lang=LANG):
-    """One <svg> element for the declared chart, written in the deck's language."""
-    return render(spec, lang)[0]
+    """The declared chart as (one <svg> element, written in the deck's language, and a sentence for
+    each kind of thing the drawing gave up -- a part, a number, a name, a note, or a number tied to
+    its part by a hairline -- that the assembler warns about, #328)."""
+    svg, canvas = render(spec, lang)
+    return svg, canvas.said()
 
 
 def main(argv):
@@ -2511,7 +2602,7 @@ def main(argv):
         return 2
     sys.stdout.write(svg + "\n")
     if check:
-        problems = canvas.audit()
+        problems = canvas.audit() + canvas.said()
         for p in problems:
             sys.stderr.write(f"charts.py: {p}\n")
         return 1 if problems else 0

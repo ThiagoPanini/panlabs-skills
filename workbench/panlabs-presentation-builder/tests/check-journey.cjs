@@ -23,13 +23,22 @@
 //             that the round says so in that item. Each is found by its key word, never by
 //             its wording: the sentence stays the author's.
 //
+//   critique  the round of a critique keeps what the next session resumes from (#341): step 8 keeps
+//             the work note and the photos in vN/ beside the source, updates the note before it
+//             edits the source, reads the facts again after the edit, gives the new number with the
+//             old one beside it when the order changes, and says where a gap goes when the cut
+//             takes its slide ("sem slide"); a fact the critique states passes through the
+//             research (step 7's divergence item names the critique too), and a ceiling a request
+//             explicitly passes is offered back inside the ceiling. Each is found by its key
+//             word, never by its wording.
+//
 //   node check-journey.cjs [<SKILL.md>]
 //
 // With no argument it reads the skill's SKILL.md. The commands always run from the real skill
 // folder: a planted copy of SKILL.md changes the text, never the scripts.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: the wording of a step beyond the key words of the
-// refusal family (reword any other paragraph and it stays green), the ceilings and the other
+// refusal and critique families (reword any other paragraph and it stays green), the ceilings and the other
 // parts of the delivery note (read, not matched), what a command prints, and the paths SKILL.md cites -- the structure gate's references family
 // (scripts/check-skills.sh) owns those. It opens a browser through check.cjs, so it stands on
 // the render check of layers 1 and 2.
@@ -158,6 +167,48 @@ function judgeRefusal(bodies) {
   return out;
 }
 
+// The round of a critique keeps what the next session resumes from (#341). Step 8's numbered
+// items are the round's order: keep the version, update the note, edit the source, read, close.
+function judgeCritique(bodies) {
+  const body = (n) => (bodies.get(n) || []).join('\n');
+  const items = (bodies.get(8) || []).filter((line) => /^\d+\.\s/.test(line));
+  const out = [];
+  const kept = items.find((line) => /v1\//.test(line) || /guarde/i.test(line)) || '';
+  if (!/work-note\.md/.test(kept) || !/photos/.test(kept)) {
+    out.push('critique: step 8 does not keep the work note and the photos beside the source in vN/ -- ' +
+      'name `work-note.md` and `photos/` in the item that saves the previous version, next to `source.html` and `deck.html`');
+  }
+  const updated = items.findIndex((line) => /nota de trabalho/i.test(line));
+  const edited = items.findIndex((line) => /edit[ea] a fonte/i.test(line));
+  if (updated < 0 || (edited >= 0 && updated > edited)) {
+    out.push('critique: step 8 does not update the work note before the source -- add an item before "Edite a fonte" that puts ' +
+      'the audience, the chain of questions and the fact the critique brings (who asked, and the date) in the nota de trabalho');
+  }
+  if (!/lista de fatos/i.test(body(8))) {
+    out.push('critique: step 8 does not read the facts again after the edit -- say in the item that looks again that each slide and ' +
+      'each fala that changed is read against the lista de fatos, and that the closing says the reading ran');
+  }
+  if (!/\d+,\s*antes\s+\d+/.test(body(8))) {
+    out.push('critique: step 8 gives no form to a round that changes the order -- say in the closing that the new number comes with ' +
+      'the old one beside it, as «02, antes 08»');
+  }
+  const gapItem = (bodies.get(7) || []).find((line) => /^\d+\.\s.*lacuna/i.test(line)) || '';
+  if (!/sem slide/i.test(gapItem) || !/sem slide/i.test(body(8))) {
+    out.push('critique: a gap whose slide the cut took has no place -- say in step 8 that the cut does not erase it, and add «sem slide» ' +
+      'to the delivery list\'s item of gaps in step 7');
+  }
+  const diverges = (bodies.get(7) || []).find((line) => /^\d+\.\s.*diverge/i.test(line)) || '';
+  if (!/pesquisa/i.test(body(8)) || !/crítica/i.test(diverges)) {
+    out.push('critique: step 8 does not say what wins when the critique states a fact the research denies -- add that the fact passes ' +
+      'through the research of step 2, the slide keeps what was read, and the divergence goes in step 7\'s item "Diverge do material ou da crítica"');
+  }
+  if (!/dentro do teto/i.test(body(8))) {
+    out.push('critique: step 8 does not say what wins when the critique asks for more than a ceiling -- add that the explicit request wins, ' +
+      'the hint stays with its reason in the round\'s note, and the version inside the ceiling is offered');
+  }
+  return out;
+}
+
 const quote = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 
 function judgeCommands(commands) {
@@ -202,6 +253,7 @@ function judgeCommands(commands) {
 const target = path.resolve(process.argv[2] || path.join(SKILL, 'SKILL.md'));
 if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of the skill's SKILL.md`]);
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
-const reds = [...judgeSteps(headings), ...judgeRefusal(sections(fs.readFileSync(target, 'utf8'))), ...judgeCommands(commands)];
+const bodies = sections(fs.readFileSync(target, 'utf8'));
+const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit in place, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit and the round of a critique in place, ${commands.length} command(s) ran against the smoke deck`);

@@ -236,5 +236,84 @@
     "first": "A reunião tratou da “revisão” do orçamento — ação nº 3.",
     "last": "Próxima revisão em março, com a coordenação.",
     "absent": ["-->", "\ufffd"]
+  },
+  "ata.docm": {
+    "first": "Ata da retrospectiva de outubro",
+    "last": "Próxima revisão em 12 de novembro.",
+    "contains": [
+      "A fila de deploy parou na terça-feira por 3 horas, e ninguém tinha a manhã livre.",
+      "Decisão: dois revisores por pull request.",
+      "Equipe | Antes | Depois",
+      "Cartografia | 9 | 3",
+      "Correnteza | 14 | 5"
+    ]
+  },
+  "fila.xlsm": {
+    "first": "## Espera",
+    "last": "A meta de dezembro é 2 dias de espera.",
+    "contains": [
+      "## Notas",
+      "Equipe | Mês | Antes | Depois | Ganho",
+      "Cartografia | 2026-10-01 | 9 | 3 | 6",
+      "Correnteza | 2026-10-01 | 14 | 5 | 9",
+      "Farol | 2026-10-01 | 12.5 | 4.25 | 8.25",
+      "Total |  | 35.5 | 12.25"
+    ]
+  },
+  "pptx-deck.pptx": {
+    "first": "[slide 1 of 6]",
+    "last": "[slide 6 of 6 has no text: it is blank or only pictures, and this reader does not read images]",
+    "contains": [
+      "[slide 1 of 6]\nRetrospectiva de outubro\nEquipe de plataforma\n\n[slide 2 of 6]",
+      "A fila de deploy\nA espera média caiu de 12,5 para 4,25 dias.\nDois revisores por pull request passaram a ser a regra.\nMeta de dezembro: 2 dias.\n[notes] Falar do prazo antes do custo.",
+      "Espera por equipe\nEquipe | Antes | Depois\nCartografia | 9 | 3\nCorrenteza | 14 | 5\nDentro de um grupo",
+      "[slide 4 of 6, hidden]\nRascunho que não vai ao ar\nEste slide está oculto.",
+      "Ganho por equipe\n\n[slide 6 of 6"
+    ],
+    "once": [
+      "Falar do prazo antes do custo.",
+      "Dentro de um grupo",
+      "Retrospectiva de outubro"
+    ],
+    "absent": [
+      "‹#›"
+    ],
+    "warns": [
+      "slide 5",
+      "chart"
+    ]
+  },
+  "xlsx-big.xlsx": {
+    "first": "## Pedidos",
+    "last": "2400 | Cartografia | 8 | 1 | 7",
+    "contains": [
+      "Pedido | Equipe | Dias antes | Dias depois | Ganho",
+      "1 | Correnteza | 12 | 4 | 8",
+      "1200 | Cartografia | 12 | 1 | 11"
+    ],
+    "warns": [
+      "2403 lines",
+      "in slices"
+    ]
+  },
+  "docx-password.docx": {
+    "exit": 1,
+    "says": "password"
+  },
+  "xlsx-password.xlsx": {
+    "exit": 1,
+    "says": "password"
+  },
+  "renamed-pdf.docx": {
+    "exit": 1,
+    "says": "is a PDF"
+  },
+  "renamed-docx.pdf": {
+    "exit": 1,
+    "says": "is a Word document"
+  },
+  "docx-bad-deflate.docx": {
+    "exit": 1,
+    "says": "damaged"
   }
 }

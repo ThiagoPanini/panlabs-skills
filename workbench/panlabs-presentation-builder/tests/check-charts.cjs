@@ -67,6 +67,14 @@
 //     percent of the chart's width, to within two points (#323: «30%» that filled half the
 //     bar, and the 47% that filled the whole box).
 //
+//   - a value the drawing gave up is said (#328): every mark the eye can see has its value
+//     written in a text of its chart, or the assembler printed, for that slide, a "chart drawn,
+//     but ..." line naming the mark -- the parts, numbers, names and notes the drawer left out
+//     (charts.py, UNSAID), and the numbers it tied to their parts by a hairline. The sparkline
+//     writes no value by design, and a line that writes none either. A figure's data-expect-said
+//     ("phrase||phrase") is what the assembler must print about it, each phrase inside one line:
+//     how the corpus pins the sentence of each kind of loss;
+//
 //   - the chart is written in the deck's language (#324): in a deck whose lang is not
 //     Portuguese no text of a chart, no value or context line of its tooltip and no
 //     accessible label carries a decimal comma or one of the Portuguese phrases the drawer
@@ -249,6 +257,29 @@ function measureCharts() {
       const gap = t.x0 >= m.x1 ? t.x0 - m.x1 : (t.x1 <= m.x0 ? m.x0 - t.x1 : 0);
       if (gap > 2.1 * t.fs) far.push(`"${want}" is ${Math.round(gap * 10) / 10} px from its mark (${Math.round(2.1 * t.fs)} px at most)`);
     }
+    // The values nobody wrote (#328): every mark the eye can see holds its value in a text of its
+    // chart -- the numbers of the value, digit for digit, among those the texts hold -- unless its
+    // form writes none by design: the sparkline (a line and one number) and the line that names no
+    // point value (several series, or nine points or more: the highlight's dot only names the series).
+    // A value painted nowhere is what the drawer gave up in silence, and the assembler must have said
+    // so (see judge).
+    const digitsOf = (s) => (String(s).match(/\d[\d.,]*\d|\d/g) || []).map((t) => t.replace(/\D/g, ''));
+    const painted = new Set(texts.flatMap((t) => digitsOf(t.s)));
+    let unwritten = [];
+    let seen = 0;
+    const formName = svg.getAttribute('aria-label') || '';
+    if (!/^(Minigr[aá]fico|Sparkline)/i.test(formName)) {
+      for (const m of svg.querySelectorAll('[data-tip]')) {
+        const cs = getComputedStyle(m);
+        if (cs.fill === 'none' && cs.stroke === 'none') continue;     // a hit area: it only carries the tooltip
+        const want = digitsOf(m.getAttribute('data-tip') || '');
+        if (!want.length) continue;
+        seen += 1;
+        if (!want.every((d) => painted.has(d))) unwritten.push({ label: m.getAttribute('data-tip-label') || '', value: m.getAttribute('data-tip') || '' });
+      }
+      // a line that writes no point value at all is by design; one that writes some owes the rest
+      if (/^(Gr[aá]fico de (linha|[aá]rea)|Line chart|Area chart)/i.test(formName) && unwritten.length === seen) unwritten = [];
+    }
     const literals = [];
     for (const el of svg.querySelectorAll('*')) {
       for (const p of ['fill', 'stroke', 'color', 'stop-color']) {
@@ -302,7 +333,8 @@ function measureCharts() {
     return {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
       W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
-      stubs, twins, crowded, squeezed, bothSides, far, apart, spans,
+      stubs, twins, crowded, squeezed, bothSides, far, apart, spans, unwritten,
+      wantSaid: (svg.parentElement.dataset.expectSaid || '').split('||').map((x) => x.trim()).filter(Boolean),
       lang, foreign: [...new Set(foreign)], aria, wantAria: svg.parentElement.dataset.expectAria || '',
       marks: marks.length,
       bare: tips.filter((t) => t.some((line) => !line)).length,
@@ -313,9 +345,23 @@ function measureCharts() {
   });
 }
 
-function judge(chart, n) {
+function judge(chart, n, said = []) {
   const where = `slide ${n} · ${chart.name} (${chart.W} x ${chart.H})`;
   let ok = true;
+  // A value painted nowhere is announced by the assembler, on this slide, naming the mark by its
+  // label or its value in double quotes (#328): the drawer's "chart drawn, but ..." lines.
+  const silent = chart.unwritten.filter((m) => !said.some((line) => [m.label, m.label.split(' · ')[0], m.value].some((name) => name && line.includes(`"${name}"`))));
+  if (silent.length) {
+    ok = false;
+    red(`${where}: ${silent.length} of ${chart.marks} mark(s) have their value written nowhere in the chart, and the assembler said nothing about them: ${silent.slice(0, 4).map((m) => `"${m.label}" = ${m.value}`).join('; ')}${silent.length > 4 ? ` (${silent.length} in all)` : ''}`,
+      'make charts.py call Canvas.leave_out wherever a form gives up a value, so assemble.py warns the author of what the drawing holds less than the declaration, and with the way out');
+  }
+  for (const want of chart.wantSaid) {
+    if (said.some((line) => line.includes(want))) continue;
+    ok = false;
+    red(`${where}: the assembler did not say "${want}" about this chart, which data-expect-said asks for (it said: ${said.map((l) => l.replace(/^warning: slide \d+: chart drawn, but /, '')).join(' | ') || 'nothing'})`,
+      'make charts.py leave out the text it gives up (Canvas.leave_out, with a sentence of UNSAID) where this form gives it up, and assemble.py print it after "chart drawn, but"');
+  }
   for (const s of chart.outside) {
     ok = false;
     red(`${where}: the text ${s}, outside its box`,
@@ -462,7 +508,8 @@ async function main() {
     red(`the deck paints ${charts.length} chart(s) as svg, and the source declares ${declared}`,
       'make the assembler draw every <figure class="chart"> declaration into an <svg> in its figure');
   } else pass(`${charts.length} chart(s) painted as svg`);
-  for (const chart of charts) judge(chart, chart.n);
+  const said = (n) => out.split('\n').filter((line) => line.startsWith(`warning: slide ${n}: chart drawn, but `));
+  for (const chart of charts) judge(chart, chart.n, said(chart.n));
   return finish();
 }
 

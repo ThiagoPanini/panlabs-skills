@@ -40,7 +40,7 @@ Uma grafia de unidade por deck: o gráfico escreve o número como a prosa do dec
 
 Nenhum tamanho do desenhador desce abaixo de 12 px: caixa pequena desce até ele e para, e o aperto de muitas categorias numa caixa estreita também. O rótulo que não cabe a 12 é cortado com reticências ou suprimido, e a saída é uma caixa maior, ou menos categorias. Um nome cortado mantém três letras ao menos, e dois nomes que só diferem no fim são cortados no meio, para continuarem distintos; numa caixa em que as colunas de `columns` ou de `waterfall` não comportam três letras do nome, o desenhador recusa o gráfico (o montador avisa «chart not drawn») e a saída é a mesma: caixa mais larga, `bars` no lugar ou menos categorias.
 
-Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três.
+Quando um texto não cabe, o desenhador encolhe, corta com reticências ou suprime o rótulo secundário, nessa ordem, e o valor suprimido continua na tooltip. Rótulo curto é o que evita os três. O que o desenhador deixa de escrever, ou prende por fio, não fica calado: o montador avisa, uma frase por tipo de perda, `slide N: chart drawn, but …`, e nomeia entre aspas o que saiu e a saída (a parte que não cabe e fica só na tooltip, o número ou o nome de uma linha, o valor de um ponto, a nota sob o nome, e o número do `share` que não cabe sobre a parte e vai preso a ela por um fio). Na checagem de render, a régua `chart-labels` aponta, como indício, o que a foto deixa ver: nome ou valor que não está pintado, valor do outro lado da barra ou longe dela, dois textos colados e vão entre barras.
 
 ## Limites conhecidos
 

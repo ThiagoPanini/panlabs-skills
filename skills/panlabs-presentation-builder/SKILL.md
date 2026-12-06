@@ -36,7 +36,11 @@ python3 extract.py <arquivo>
 
 Texto longo vai para um arquivo, com `>`, e você o lê em fatias. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo (formato que o leitor não lê, danificado, com senha, sem texto), o 2, que não há arquivo naquele caminho, e o 3, que é a máquina (falta o `pypdf`, ou o pdf é só imagem); a mensagem diz qual. Página de pdf sem texto aparece no lugar dela, marcada. O que um arquivo ilegível traria vira assunto da pesquisa.
 
-Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura).
+Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura), o recorte da medida (quem ela conta, o quê, onde, quando, e a condição que a restringe, como «com gestão excelente») e o trecho da fonte que o diz, de uma frase, no idioma dela, ao lado da sua paráfrase. A conferência do passo 6 lê o trecho e o recorte: a paráfrase que desliza (a queda da fatia do tempo de colaboração virar «menos tempo») e o título que passa do recorte só aparecem contra a frase da fonte.
+
+Conta é o que você calcula sobre números do material ou da pesquisa, como uma participação, uma diferença ou um prazo: entra na lista marcada como conta, com a fórmula e as entradas, e nunca como dado da fonte. Uma conta não preenche a lacuna que o deck declara: o que o slide diz que falta não ganha número de conta, de hipótese nem de estimativa, nem no título, nem no subtítulo, nem na fala.
+
+Quando dois arquivos do material discordam, como o número dito na reunião e o da planilha, vale o de origem mais firme (a planilha, o contrato ou a página sobre a fala dita ou o resumo dela). A nota de trabalho guarda os dois valores e qual foi usado, o slide que toca o assunto mostra o valor usado, a fala não corrige quem disse o outro, e a divergência vai na nota de entrega, no passo 7.
 
 Na planilha, cada célula sai com o valor que ela mostra: `12.5%` para o percentual, `R$ 1234.5` para a moeda, `00:05:32` para a duração, e o número que o formato escala por mil já dividido (`1234.567` sob `#,##0,`). Aba oculta ou muito oculta vem como `## <nome> [hidden sheet]`: o dono não a mostra, então leia o que há nela como rascunho ou parâmetro, não como dado. Célula que sai como `=<fórmula>` traz uma fórmula que o arquivo nunca calculou (o XlsxWriter grava 0 no lugar do resultado), e o leitor avisa disso no terminal e sai com o código 0: a fórmula não é número, então abra o arquivo no Excel, salve de novo e leia a cópia, ou peça os valores.
 
@@ -48,7 +52,9 @@ Na legenda, quem fala vem com o nome na frente (`Ana Souza: …`), e a mesma fra
 
 ## 2. Pesquisar
 
-Pesquise o que o deck precisa e o material não traz, mesmo quando o pedido traz links: o número atual, ou a fonte primária de uma citação. São até três tentativas por fato, sem teto por deck. Cada fato achado entra na lista com a origem e a data da leitura.
+Pesquise o que o deck precisa e o material não traz, mesmo quando o pedido traz links: o número atual, ou a fonte primária de uma citação. São até três tentativas por fato, sem teto por deck.
+
+Cada fato achado entra na lista como no passo 1, com a origem, a data da leitura, o recorte e o trecho, e com a classe de como você o leu: na página da fonte, via um veículo que a cita, só no resumo da busca, ou conta nossa. A classe segue o fato até a linha de fonte do slide (passo 5) e até a nota de entrega (passo 7): a entidade que você não abriu não é nomeada como se tivesse sido aberta.
 
 Quando a pesquisa desmente o material, como uma citação que saiu da página ou um número que mudou, vale o que você leu na fonte primária. O slide usa o que você leu, com a data da leitura na linha de fonte, e a divergência entra na nota de trabalho e na nota de entrega.
 
@@ -61,7 +67,7 @@ Crie a pasta do deck no diretório de trabalho de quem pede, uma pasta por deck,
 1. A mensagem central, numa frase que afirma, e quem poderia discordar dela. Todo slide existe para prová-la.
 2. A plateia, como o pedido a deixa ler: quem é, o que já sabe, se já sente o problema. É ela que decide a abertura.
 3. A cadeia de perguntas: as perguntas que a plateia faria antes de aceitar a mensagem, na ordem em que as faria, cada uma com o slide que a responde e o título que é a resposta.
-4. Os fatos: cada número, nome e citação que o deck usa, com a origem e a data da leitura. Depois deles, as lacunas, e onde a pesquisa desmentiu o material.
+4. Os fatos: cada número, nome e citação que o deck usa, com a origem, a data da leitura, o recorte, o trecho e a classe, como nos passos 1 e 2. Depois deles, as lacunas, e onde a pesquisa desmentiu o material.
 
 A doutrina de cada parte está em [NARRATIVE.md](NARRATIVE.md): a mensagem central na § 1, a cadeia de perguntas na § 2, a abertura que muda com a plateia na § 3. Leia o arquivo inteiro aqui, antes do primeiro título.
 
@@ -86,9 +92,9 @@ Componha o deck inteiro, no visual final, numa fonte só: o `source.html` da pas
 
 Para cada slide, escolha a forma que melhor prova o título: número, gráfico, diagrama, comparação, card. Varie a forma entre vizinhos; um deck em que todo slide é uma grade de cards iguais denuncia a máquina.
 
-- Lacuna: o slide sai na forma real, com a peça `.missing` e a etiqueta `.missing-tag` no lugar e no tamanho do bloco que falta, seja número, caixa de gráfico, card ou célula. Sob a etiqueta, uma linha curta diz o que falta. A forma está em [kit/KIT.md](kit/KIT.md) § Peças.
+- Lacuna: o slide sai na forma real, com a peça `.missing` e a etiqueta `.missing-tag` no lugar e no tamanho do bloco que falta, seja número, caixa de gráfico, card ou célula. Sob a etiqueta, uma linha curta diz o que falta, e só ela e a nota de entrega dizem: o título, o subtítulo e a fala do slide se escrevem como se o bloco estivesse lá, sem anunciar a falta nem mandar preencher «antes do encontro», e quem preenche a lacuna troca a peça sem reescrever o slide. A forma está em [kit/KIT.md](kit/KIT.md) § Peças.
 - Unidade: uma grafia por deck, a mesma na prosa e nos gráficos. Se o texto escreve «125k», o gráfico declara `"suffix": "k"`; se escreve «125 mil», declara `"unit": "mil"`; nunca as duas no mesmo deck.
-- Linha de fonte: o slide que usa um fato pesquisado leva a origem e a data da leitura em `<p class="source">`.
+- Linha de fonte: o slide que usa um fato pesquisado leva a origem e a data da leitura em `<p class="source">`. O fato que você não leu na página da fonte, mas num veículo que a cita ou só no resumo da busca, leva «via <veículo>», e a conta feita sobre números da fonte leva «conta nossa».
 - Fala: todo slide tem a sua, em `<aside class="notes">`, com uma ou duas frases e até 30 palavras, que dizem o que o slide não mostra e não repetem o título (doutrina, § 8).
 - Passo: entra por um critério só, onde o slide desenha uma sequência que a fala percorre, como um fluxo ou um mecanismo em etapas. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide e no máximo um slide em cada quatro com passos, e o título à vista no passo zero. As três entradas e as duas granularidades estão em [kit/KIT.md](kit/KIT.md) § Passos.
 - Hover: nunca é posto à mão. Card, nó, linha de `.rows` e marca de gráfico reagem ao mouse sozinhos, e nenhum fato de que o argumento depende mora no hover.
@@ -141,8 +147,8 @@ Não procure onde caberia um passo ou um hover: quem decide o passo é a composi
 
 Três conferências, que nenhuma régua mede:
 
-- Fatos: cada número e cada fato, de slide e de fala, conferido contra a lista de fatos da nota de trabalho. O que não estiver nela sai, ou vira lacuna marcada. No deck de prova, um número sem origem numa fala escapou da checagem e do olho, e só a leitura das falas o achou.
-- Narrativa: a lista da doutrina, § 10. Os títulos em sequência contam a história, o corpo prova o título, a fala não repete o slide, a capa promete e o fecho retoma a promessa com um pedido.
+- Fatos: cada número e cada fato, de slide e de fala, conferido contra a lista de fatos da nota de trabalho, no valor, no trecho da fonte e no recorte. O título e a fala não dizem mais do que o recorte do número: o 88% que vale só para a gestão excelente não é o de quem faz gestão da mudança, «pela internet» não é «no celular», e a série de quem tem a casa como local principal não mede o híbrido. A paráfrase da nota se lê contra o trecho, e a conta e o número lido via veículo conferem com a classe que a lista dá. O que não estiver na lista sai, ou vira lacuna marcada, e a lacuna que o deck declara não ganha número de conta nem de hipótese em título, subtítulo ou fala. No deck de prova, um número sem origem numa fala escapou da checagem e do olho, e só a leitura das falas o achou.
+- Narrativa: a lista da doutrina, § 10. Os títulos em sequência contam a história, o corpo prova o título, a fala não repete o slide, a capa promete e o fecho retoma a promessa com um pedido. Toda afirmação geral de um slide («em cada etapa», «sempre», «ninguém») confere com o que os outros slides mostram.
 - Jargão: os sinais da doutrina, § 9, em título, subtítulo, rótulo e fala. Não há limiar: uma ocorrência já é defeito. Depois de trocar uma frase, confira se ela não caiu no sinal vizinho.
 
 ### Corrigir e repetir
@@ -172,7 +178,8 @@ Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide.
 5. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
 6. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
 7. O slide simplificado, com o motivo.
-8. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide.
+8. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide. Quando dois arquivos do material discordam, o que cada um diz, qual o deck usou e por que, e o slide que mostra o valor usado, ou «sem slide» quando nenhum o mostra.
+9. Números com ressalva, cada um com o slide: o lido via um veículo ou só no resumo da busca, e as contas nossas, com a fórmula; as de uma mesma fórmula entram numa linha só.
 
 As conferências de narrativa não viram item da nota. Sem render, a nota abre com «Deck não renderizado nem revisto: não há Chrome nem Chromium na máquina.» Uma nota de deck renderizado, com as outras partes:
 
@@ -184,6 +191,7 @@ Indício que ficou: slide 04, 112 palavras; o texto é a legenda do gráfico, e 
 Passos: slide 06, três avanços.
 Simplificado: slide 10, o fluxo com decisão virou lista, porque o losango não comportava a pergunta.
 Diverge do material: slide 03, a citação saiu da página; o slide usa o texto lido em 29.11.2026.
+Números com ressalva: slide 05, a taxa de adoção, lida via o jornal que cita o relatório; slide 08, a participação de 9%, conta nossa (vendas do modelo ÷ vendas do ano).
 ```
 
 ## 8. A crítica

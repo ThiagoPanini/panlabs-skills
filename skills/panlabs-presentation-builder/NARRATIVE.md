@@ -131,6 +131,8 @@ A releitura do deck montado confere esta lista, slide a slide:
 
 - Os títulos, lidos em sequência, contam a história.
 - O corpo de cada slide prova o título dele.
+- O título e a fala não dizem mais do que o recorte do número que o corpo mostra: quem a medida conta, o quê, onde e quando.
+- Toda afirmação geral de um slide («em cada etapa», «sempre», «uma pessoa decide») confere com o que os outros slides mostram, e nenhum a desmente.
 - Toda fala tem até 30 palavras, diz o que o slide não mostra e não repete o título.
 - A capa promete, e o fecho retoma a promessa com um pedido ou uma pergunta à plateia.
 - Nenhum sinal da tabela da seção 9 aparece em título, subtítulo, afirmação, pergunta, rótulo ou fala.

@@ -7,9 +7,15 @@
 // (#341) plants the round of a critique missing what the next session resumes from: the work
 // note and the photos kept in vN/, the note updated before the source (absent, and after it), the
 // facts read again, the old number beside the new, "sem slide" for the gap the cut took, the
-// critique in the divergence item, and the version inside the ceiling. Each plant is written
-// to a scratch copy of SKILL.md; the tracked file is never touched, and the commands of every
-// case run from the real skill folder.
+// critique in the divergence item, and the version inside the ceiling. The facts family (#342)
+// plants the check of facts missing what it reaches: the recorte and the trecho noted with each fact,
+// the conta that never fills a lacuna, the file of firmer origin that wins, the class of a researched
+// fact, «via» and «conta nossa» on the source line, the slide with a lacuna written as if the block
+// were there, the title and fala read against the recorte, the general claim read against the other
+// slides, the item of números com ressalva, the divergence of two files, and the two readings of
+// NARRATIVE.md § 10 (planted in a scratch NARRATIVE.md beside a copy of SKILL.md). Each plant is
+// written to a scratch copy of SKILL.md; the tracked file is never touched, and the commands of
+// every case run from the real skill folder.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -69,6 +75,22 @@ function swapInStep(n, first, second) {
     return lines.join('\n');
   });
 }
+
+// A scratch directory with a copy of the real SKILL.md and a NARRATIVE.md that lost every line matching <pattern>
+// from its section 10; the NARRATIVE.md is the planted file, and the ruler reads the SKILL.md beside it.
+function narrativeWithout(pattern) {
+  return (dir) => {
+    const text = fs.readFileSync(path.join(SKILL, 'NARRATIVE.md'), 'utf8');
+    const from = text.search(/^## 10\. /m);
+    const kept = text.slice(0, from) + text.slice(from).split('\n').filter((line) => !pattern.test(line)).join('\n');
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), fs.readFileSync(real, 'utf8'));
+    fs.writeFileSync(path.join(dir, 'NARRATIVE.md'), kept);
+    return path.join(dir, 'NARRATIVE.md');
+  };
+}
+
+// The ruler takes a SKILL.md; a NARRATIVE.md under proof stands beside the one it is read with.
+const besideSkill = (target) => [path.join(path.dirname(target), 'SKILL.md')];
 
 const PLANTS = [
   {
@@ -153,10 +175,87 @@ const PLANTS = [
     plant: editInStep(8, (line) => line.replace(/dentro do teto/gi, 'no limite')),
     fix: /step 8 does not say what wins when the critique asks for more than a ceiling -- add that the explicit request wins/,
   },
+  {
+    defect: 'step 1 notes each fact with its origin and never the trecho of the source',
+    plant: editInStep(1, (line) => (/^Anote enquanto lê/.test(line) ? line.replace(/trecho/gi, 'resumo') : line)),
+    fix: /step 1 does not make each fact carry its recorte and the trecho of the source -- say in "Anote enquanto lê"/,
+  },
+  {
+    defect: 'step 1 has no class of conta, so a conta fills the lacuna the deck declares',
+    plant: withoutInStep(1, /^Conta é/),
+    fix: /step 1 has no class of conta that never fills a lacuna -- add a paragraph "Conta é …"/,
+  },
+  {
+    defect: 'step 1 never says which of two disagreeing files of the material wins',
+    plant: withoutInStep(1, /discordam/),
+    fix: /step 1 does not say what wins when two files of the material disagree -- add a paragraph saying the registro de origem mais firme wins/,
+  },
+  {
+    defect: 'step 2 gives the facts it finds no class, so a number read in a newspaper is named as the source',
+    plant: editInStep(2, (line) => (/^Cada fato achado/.test(line) ? line.replace(/só no resumo da busca/g, 'só na busca') : line)),
+    fix: /step 2 gives the facts it finds no class -- say each fact of the list carries how it was read/,
+  },
+  {
+    defect: 'step 5 gives the source line no «conta nossa»',
+    plant: editInStep(5, (line) => (/^- Linha de fonte/.test(line) ? line.replace(/conta nossa/g, 'conta') : line)),
+    fix: /step 5 gives the source line no form for a fact read through a veículo or computed by us -- add «via <veículo>» and «conta nossa»/,
+  },
+  {
+    defect: 'step 5 lets the subtitle of a slide with a lacuna announce what is missing',
+    plant: editInStep(5, (line) => (/^- Lacuna/.test(line) ? line.replace(/subtítulo/g, 'texto') : line)),
+    fix: /step 5 does not say how a slide with a lacuna is written -- add to the "Lacuna" item that title, subtitle and fala are written as if the block were there/,
+  },
+  {
+    defect: 'step 6 reads the facts for their value and never for their recorte',
+    plant: editInStep(6, (line) => (/^- Fatos/.test(line) ? line.replace(/recorte/g, 'valor') : line)),
+    fix: /step 6 reads the facts for their value and never for their reach -- add to the "Fatos" item that title and fala say no more than the recorte/,
+  },
+  {
+    defect: 'step 6 lets a conta or a hypothesis fill the lacuna in a title or a fala',
+    plant: editInStep(6, (line) => (/^- Fatos/.test(line) ? line.replace(/lacuna/gi, 'falta') : line)),
+    fix: /step 6 does not check the conta and the lacuna -- add to the "Fatos" item that a conta and a number read via a veículo are read against their class/,
+  },
+  {
+    defect: 'step 6 never reads a general claim of a slide against the other slides',
+    plant: editInStep(6, (line) => (/^- Narrativa/.test(line) ? line.replace(/afirmação geral/gi, 'frase') : line)),
+    fix: /step 6 does not read a general claim of a slide against the other slides -- add to the "Narrativa" item that every afirmação geral/,
+  },
+  {
+    defect: 'the delivery list of step 7 has no item for the numbers read through a veículo or computed by us',
+    plant: withoutInStep(7, /^\d+\.\s.*ressalva/i),
+    fix: /step 7 has no item of números com ressalva -- add one to the delivery list, slide by slide/,
+  },
+  {
+    defect: 'the divergence item of step 7 never covers two files of the material that disagree',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*diverge/i.test(line) ? line.replace(/discord\w*/gi, 'se contradizem') : line)),
+    fix: /the divergence item of step 7 covers the material and the critique, and never two files of the material that disagree/,
+  },
+  {
+    defect: 'NARRATIVE.md § 10 never makes the reading check a general claim against the other slides',
+    plant: narrativeWithout(/afirmação geral/i),
+    real: path.join(SKILL, 'NARRATIVE.md'),
+    args: besideSkill,
+    fix: /NARRATIVE\.md § 10 does not make the reading check a general claim against the other slides -- add an item/,
+    green: false,
+  },
+  {
+    defect: 'NARRATIVE.md § 10 never makes the reading check the reach of a number',
+    plant: narrativeWithout(/recorte/i),
+    real: path.join(SKILL, 'NARRATIVE.md'),
+    args: besideSkill,
+    fix: /NARRATIVE\.md § 10 does not make the reading check the reach of a number -- add an item/,
+    green: false,
+  },
+  {
+    defect: 'step 7 lists the numbers with ressalva with no slide, so the author cannot find them in the deck',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*ressalva/i.test(line) ? line.replace(/slide/gi, 'lugar') : line)),
+    fix: /step 7 has no item of números com ressalva -- add one to the delivery list, slide by slide/,
+  },
 ];
 
 const failures = [];
-PLANTS.forEach(({ defect, plant, fix }, i) => {
-  failures.push(...proofCase({ ruler, real, defect, plant, fix, green: i === PLANTS.length - 1 }));
+PLANTS.forEach((one, i) => {
+  const { defect, plant, fix } = one;
+  failures.push(...proofCase({ ruler, real: one.real || real, defect, plant, fix, args: one.args, green: one.green === undefined ? i === PLANTS.length - 1 : one.green }));
 });
 conclude('check-journey', failures);

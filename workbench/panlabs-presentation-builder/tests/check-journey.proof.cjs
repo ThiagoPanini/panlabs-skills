@@ -13,9 +13,16 @@
 // fact, «via» and «conta nossa» on the source line, the slide with a lacuna written as if the block
 // were there, the title and fala read against the recorte, the general claim read against the other
 // slides, the item of números com ressalva, the divergence of two files, and the two readings of
-// NARRATIVE.md § 10 (planted in a scratch NARRATIVE.md beside a copy of SKILL.md). Each plant is
-// written to a scratch copy of SKILL.md; the tracked file is never touched, and the commands of
-// every case run from the real skill folder.
+// NARRATIVE.md § 10 (planted in a scratch NARRATIVE.md beside a copy of SKILL.md). The choices
+// family (#343) plants the delivery note missing what the deck decided alone: the item "Escolhas do
+// deck" (absent, and before the central message), its four contents (the reading chosen, where the deck
+// leaves the request, what it proposes, the side of a critique), its line in the example, the pointer
+// from step 4 and from step 8, and the number the primary source itself revised. The size family (#343)
+// plants the minutes that never become slides: step 3 without the conversion (and without the cover and
+// the closing counting, and without the floor below 8), step 8 without the critique of time, NARRATIVE.md
+// § 2 without the rule of the question that is cut, and NARRATIVE.md § 7 with a gap between the deck
+// without parts and the deck with them. Each plant is written to a scratch copy of SKILL.md; the tracked
+// file is never touched, and the commands of every case run from the real skill folder.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -85,6 +92,20 @@ function narrativeWithout(pattern) {
     const kept = text.slice(0, from) + text.slice(from).split('\n').filter((line) => !pattern.test(line)).join('\n');
     fs.writeFileSync(path.join(dir, 'SKILL.md'), fs.readFileSync(real, 'utf8'));
     fs.writeFileSync(path.join(dir, 'NARRATIVE.md'), kept);
+    return path.join(dir, 'NARRATIVE.md');
+  };
+}
+
+// A scratch directory with a copy of the real SKILL.md and a NARRATIVE.md whose section <n> went through <change(text)>;
+// the NARRATIVE.md is the planted file, and the ruler reads the SKILL.md beside it.
+function narrativeSectionChanged(n, change) {
+  return (dir) => {
+    const text = fs.readFileSync(path.join(SKILL, 'NARRATIVE.md'), 'utf8');
+    const from = text.search(new RegExp(`^## ${n}\\. `, 'm'));
+    const next = text.slice(from + 1).search(/^## \d+\. /m);
+    const to = next < 0 ? text.length : from + 1 + next;
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), fs.readFileSync(real, 'utf8'));
+    fs.writeFileSync(path.join(dir, 'NARRATIVE.md'), text.slice(0, from) + change(text.slice(from, to)) + text.slice(to));
     return path.join(dir, 'NARRATIVE.md');
   };
 }
@@ -250,6 +271,91 @@ const PLANTS = [
     defect: 'step 7 lists the numbers with ressalva with no slide, so the author cannot find them in the deck',
     plant: editInStep(7, (line) => (/^\d+\.\s.*ressalva/i.test(line) ? line.replace(/slide/gi, 'lugar') : line)),
     fix: /step 7 has no item of números com ressalva -- add one to the delivery list, slide by slide/,
+  },
+  {
+    defect: 'the delivery list of step 7 has no item for what the deck decided alone',
+    plant: withoutInStep(7, /^\d+\.\s.*escolhas do deck/i),
+    fix: /step 7 has no "Escolhas do deck" item in the delivery note's list -- add it right after "Pedido não atendido"/,
+  },
+  {
+    defect: 'the "Escolhas do deck" item stands before the central message',
+    plant: swapInStep(7, /mensagem central/i, /escolhas do deck/i),
+    fix: /step 7 lists "Escolhas do deck" before the central message -- move it right after "Pedido não atendido"/,
+  },
+  {
+    defect: 'the "Escolhas do deck" item never names the reading the deck chose for a vague request',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*escolhas do deck/i.test(line) ? line.replace(/leitura/gi, 'opção') : line)),
+    fix: /the "Escolhas do deck" item of step 7 never names the reading chosen -- say it carries the reading the deck chose when the request does not say the audience or the purpose/,
+  },
+  {
+    defect: 'the "Escolhas do deck" item never names where the deck leaves the request',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*escolhas do deck/i.test(line) ? line.replace(/sai do pedido/gi, 'foge') : line)),
+    fix: /the "Escolhas do deck" item of step 7 never names where the deck leaves the request -- say it carries each slide that leaves the request/,
+  },
+  {
+    defect: 'the "Escolhas do deck" item never names what the deck proposes that the request does not bring',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*escolhas do deck/i.test(line) ? line.replace(/propõe/gi, 'faz') : line)),
+    fix: /the "Escolhas do deck" item of step 7 never names what the deck proposes -- say it carries each slide that proposes what the request does not bring/,
+  },
+  {
+    defect: 'the "Escolhas do deck" item never says which side a critique puts the presenter on',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*escolhas do deck/i.test(line) ? line.replace(/lado/gi, 'ponto') : line)),
+    fix: /the "Escolhas do deck" item of step 7 never says which side a critique puts the presenter on -- say a critique that makes the deck ask for a decision names the lado/,
+  },
+  {
+    defect: 'the example of the delivery note in step 7 has no "Escolhas do deck" line',
+    plant: withoutInStep(7, /^Escolhas do deck:/),
+    fix: /the example of the delivery note in step 7 has no "Escolhas do deck:" line -- add it right after the "Pedido não atendido:" line/,
+  },
+  {
+    defect: 'step 4 sends the reading chosen for a vague request to the work note and nowhere else',
+    plant: editInStep(4, (line) => line.replace(/Escolhas do deck/g, 'nota')),
+    fix: /step 4 sends the choice made for a vague request to the work note only -- say it goes to the "Escolhas do deck" item of step 7 too/,
+  },
+  {
+    defect: 'step 8 never says that a critique that changes the audience or the purpose reaches the "Escolhas do deck" item',
+    plant: editInStep(8, (line) => line.replace(/Escolhas do deck/g, 'nota')),
+    fix: /step 8 does not send a critique that changes the audience or the purpose to the "Escolhas do deck" item -- say the round names the new reading and the lado/,
+  },
+  {
+    defect: 'the divergence item of step 7 never covers a number the primary source itself revised',
+    plant: editInStep(7, (line) => (/^\d+\.\s.*diverge/i.test(line) ? line.replace(/revis\w*/gi, 'mudou') : line)),
+    fix: /the divergence item of step 7 never covers a number the primary source itself revised -- add that case, with the old value, the new one and the date/,
+  },
+  {
+    defect: 'step 3 gives no way from the minutes of a request to slides',
+    plant: editInStep(3, (line) => (/^O tamanho vem do pedido/.test(line) ? line.replace(/minuto/gi, 'hora') : line)),
+    fix: /step 3 does not say how the minutes of a request become slides -- say one slide per minute, the cover and the closing counting/,
+  },
+  {
+    defect: 'step 3 lets the cover and the closing stand outside the count of slides per minute',
+    plant: editInStep(3, (line) => (/^O tamanho vem do pedido/.test(line) ? line.replace(/fecho/gi, 'fim') : line)),
+    fix: /step 3 does not say how the minutes of a request become slides -- say one slide per minute, the cover and the closing counting/,
+  },
+  {
+    defect: 'step 3 never says how far a request of time can take the deck below 8 slides',
+    plant: editInStep(3, (line) => (/^O tamanho vem do pedido/.test(line) ? line.replace(/piso/gi, 'chão') : line)),
+    fix: /step 3 does not say how far a request of time can take the deck below 8 slides -- give the floor/,
+  },
+  {
+    defect: 'step 8 never says that a critique of time converts the minutes and cuts by the same rule',
+    plant: editInStep(8, (line) => line.replace(/minuto/gi, 'hora')),
+    fix: /step 8 does not say what a critique of time does -- add that the minutes convert as in step 3 and the cut follows NARRATIVE\.md § 2/,
+  },
+  {
+    defect: 'NARRATIVE.md § 2 has no rule for the question the time cannot hold',
+    plant: narrativeSectionChanged(2, (section) => section.split('\n').filter((line) => !/cort/i.test(line)).join('\n')),
+    real: path.join(SKILL, 'NARRATIVE.md'),
+    args: besideSkill,
+    fix: /NARRATIVE\.md § 2 has no rule for the question the time cannot hold -- add that the questions without which the audience does not approve the message stay, and each cut one goes to the fala/,
+    green: false,
+  },
+  {
+    defect: 'NARRATIVE.md § 7 leaves 13 and 14 slides with no rule: no parts up to 12, parts from 15',
+    plant: narrativeSectionChanged(7, (section) => section.replace(/Até 14 slides/, 'Até 12 slides')),
+    real: path.join(SKILL, 'NARRATIVE.md'),
+    args: besideSkill,
+    fix: /NARRATIVE\.md § 7 leaves 13 and 14 slides with no rule: the deck without parts ends at 12 and the one with parts starts at 15 -- close the gap/,
   },
 ];
 

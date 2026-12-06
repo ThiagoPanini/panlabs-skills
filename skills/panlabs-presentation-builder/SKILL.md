@@ -71,13 +71,13 @@ Crie a pasta do deck no diretório de trabalho de quem pede, uma pasta por deck,
 
 A doutrina de cada parte está em [NARRATIVE.md](NARRATIVE.md): a mensagem central na § 1, a cadeia de perguntas na § 2, a abertura que muda com a plateia na § 3. Leia o arquivo inteiro aqui, antes do primeiro título.
 
-O tamanho vem do pedido. Quando ele não diz, são de 8 a 12 slides, um argumento por slide, sem partes; deck com partes segue a § 7 da doutrina. O idioma é o do pedido, e vai no `lang` do `<title>` da fonte.
+O tamanho vem do pedido. Quando ele dá o tempo, são tantos slides quanto minutos, com a capa e o fecho contando: 15 minutos são 15 slides, e 5 minutos são 5. O tempo vale também abaixo de 8, até o piso de três slides (a capa, um argumento e o fecho), e a pergunta da cadeia que o tempo não comporta segue a regra de corte da § 2 da doutrina. Quando o pedido não diz o tamanho nem o tempo, são de 8 a 12 slides, um argumento por slide, sem partes; deck com partes segue a § 7 da doutrina. O idioma é o do pedido, e vai no `lang` do `<title>` da fonte.
 
 ## 4. Checar conflito de visão
 
 Conflito de visão é o pedido e o material sustentarem duas mensagens centrais rivais, sem nada neles que desempate. É o único motivo para parar antes de construir. Nesse caso, mande uma mensagem só: as duas leituras lado a lado, a que você recomenda e por quê, e uma pergunta. Com a resposta, ajuste a nota de trabalho e siga do passo 5.
 
-Sem conflito, siga calado. Pedido vago ou vazio não é conflito: escolha a leitura mais provável e anote a escolha na nota de trabalho. Fato que falta vira lacuna. Duas leituras que levam à mesma mensagem e mudam só o porquê também não param o trabalho: escolha a que resiste melhor à objeção da plateia e anote por quê.
+Sem conflito, siga calado. Pedido vago ou vazio não é conflito: escolha a leitura mais provável e anote a escolha na nota de trabalho e no item «Escolhas do deck» da nota de entrega, no passo 7. O mesmo vale para o ponto em que o deck sai do pedido e para o que ele propõe sem o pedido trazer. Fato que falta vira lacuna. Duas leituras que levam à mesma mensagem e mudam só o porquê também não param o trabalho: escolha a que resiste melhor à objeção da plateia e anote por quê.
 
 Aparência pedida também não é conflito de visão: cor, gradiente, fonte e sombra são os do kit, e o deck sai nele, sem parar. A recusa vai numa linha para a nota de trabalho e para o item «Pedido não atendido» da nota de entrega, no passo 7.
 
@@ -176,23 +176,25 @@ Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide.
 1. Na primeira linha, quando houver: o aviso de que o deck não foi renderizado nem revisto, com o motivo; o de que a checagem quebrou, com a mensagem e o que fazer; ou a reprovação que ficou no slide refeito.
 2. A mensagem central, numa linha.
 3. Pedido não atendido, quando o pedido ou a crítica pediu aparência fora do kit (cor, gradiente, fonte, sombra): uma linha, no molde «Pedido não atendido: <o quê>, porque a aparência é a do kit, única, e não muda por pedido». Nunca na primeira linha, que é dos avisos.
-4. As lacunas, cada uma com o slide e o que falta, ou «sem slide» quando o corte de uma crítica levou o slide dela, ou a frase de que não há lacuna.
-5. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
-6. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
-7. O slide simplificado, com o motivo.
-8. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide. Quando dois arquivos do material discordam, o que cada um diz, qual o deck usou e por que, e o slide que mostra o valor usado, ou «sem slide» quando nenhum o mostra.
-9. Números com ressalva, cada um com o slide: o lido via um veículo ou só no resumo da busca, e as contas nossas, com a fórmula; as de uma mesma fórmula entram numa linha só.
+4. Escolhas do deck, numa linha só, o que o deck decidiu sozinho: a leitura escolhida quando o pedido não diz a plateia nem a finalidade; cada slide que sai do pedido, com o porquê; cada slide que propõe o que o pedido não traz (uma estrutura, um plano, etapas, tarefas); e, numa crítica que faz o deck pedir uma decisão, o lado em que ela põe quem apresenta.
+5. As lacunas, cada uma com o slide e o que falta, ou «sem slide» quando o corte de uma crítica levou o slide dela, ou a frase de que não há lacuna.
+6. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
+7. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
+8. O slide simplificado, com o motivo.
+9. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide. Quando a própria fonte primária revisou o número, o valor antigo, o novo e a data da revisão. Quando dois arquivos do material discordam, o que cada um diz, qual o deck usou e por que, e o slide que mostra o valor usado, ou «sem slide» quando nenhum o mostra.
+10. Números com ressalva, cada um com o slide: o lido via um veículo ou só no resumo da busca, com a fonte primária que não abriu e o motivo, e as contas nossas, com a fórmula; as de uma mesma fórmula entram numa linha só.
 
 As conferências de narrativa não viram item da nota. Sem render, a nota abre com «Deck não renderizado nem revisto: não há Chrome nem Chromium na máquina.» Uma nota de deck renderizado, com as outras partes:
 
 ```text
 Mensagem central: delegar o reconhecimento corta o custo da sessão antes da primeira linha.
 Pedido não atendido: o fundo em degradê verde e a serifa, porque a aparência é a do kit, única, e não muda por pedido.
+Escolhas do deck: leitura escolhida, fala informativa para gestores que termina num pedido aos times; slide 05 sai do pedido (2020 a 2025), porque o material só traz o dado de 2026; slide 09, o plano em três etapas é proposta do deck, que o pedido não traz.
 Lacunas: slide 07, a amostra do teste A/B, que o material não informa.
 Indício que ficou: slide 04, 112 palavras; o texto é a legenda do gráfico, e cortá-lo tira a leitura.
 Passos: slide 06, três avanços.
 Simplificado: slide 10, o fluxo com decisão virou lista, porque o losango não comportava a pergunta.
-Diverge do material: slide 03, a citação saiu da página; o slide usa o texto lido em 29.11.2026.
+Diverge do material: slide 03, a citação saiu da página; o slide usa o texto lido em 29.11.2026; slide 06, a própria fonte revisou o número, de 22% para 18,3% em 06.2026.
 Números com ressalva: slide 05, a taxa de adoção, lida via o jornal que cita o relatório; slide 08, a participação de 9%, conta nossa (vendas do modelo ÷ vendas do ano).
 ```
 
@@ -211,6 +213,10 @@ A aparência é a do kit também na crítica: cor, gradiente, fonte e sombra. O 
 Reordenar é refazer a cadeia de perguntas na nota, e não só trocar os slides de lugar: cada slide movido continua respondendo à pergunta dele, com o título que é a resposta, e se a crítica pede um elemento antes de outro dentro do mesmo slide, a figura também o mostra, e não só o título.
 
 O corte não apaga a lacuna. A de que o pedido ou a mensagem central dependem passa para um slide que fica, no fecho, como item com `.missing`, e a outra vai para a nota de entrega com «sem slide» no lugar do número do slide.
+
+Quando a crítica muda a plateia ou a finalidade, ou faz o deck pedir uma decisão em nome de quem apresenta, o item «Escolhas do deck» do passo 7 diz a leitura nova e o lado em que a crítica põe quem apresenta; a rodada não deixa essa escolha só na nota de trabalho.
+
+A crítica de tempo («cortar para 5 minutos») converte os minutos como no passo 3 e corta as perguntas pela regra da § 2 de [NARRATIVE.md](NARRATIVE.md): a pergunta cortada vai para a fala do slide vizinho, e a rodada diz quais foram, para a crítica seguinte poder devolver uma.
 
 O fato que a crítica afirma passa pela pesquisa do passo 2, como se fosse material. Se a fonte primária o desmente, vale o que você leu: o slide fica com o lido, e o fechamento diz a divergência no item «Diverge do material ou da crítica» do passo 7, com o que a mudaria, medido pela régua do próprio slide. A crítica só reverte o slide quando insiste sabendo da divergência, e então o slide leva o dado dela, com a origem e a data na linha de fonte.
 

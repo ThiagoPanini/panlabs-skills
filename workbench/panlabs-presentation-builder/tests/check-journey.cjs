@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Five families:
+// way the session that follows it reads it, from the brief to the delivery note. Seven families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central
@@ -41,6 +41,20 @@
 //             recorte and a general claim against the other slides; step 7 has the item of números com
 //             ressalva and the divergence of two files; NARRATIVE.md § 10 carries both readings. Each is
 //             found by its key word, never by its wording.
+//
+//   choices   the delivery note says what the deck decided alone (#343): step 7 has the item "Escolhas do
+//             deck" after the central message, carrying the reading chosen for a vague request, each slide
+//             that leaves the request, each slide that proposes what the request does not bring, and the side a
+//             critique puts the presenter on; the example of the note carries its line; step 4 sends the
+//             choice there and not only to the work note; step 8 sends a critique that changes the audience or
+//             the purpose there; the divergence item covers a number the primary source itself revised.
+//
+//   size      minutes become slides (#343): step 3 gives one slide per minute, the cover and the closing
+//             counting, and a floor below 8; step 8 converts and cuts a critique of time by the same rule;
+//             NARRATIVE.md § 2 says which question stays when the time cannot hold the chain and where the
+//             cut one goes (the fala); NARRATIVE.md § 7 leaves no number of slides between the deck without
+//             parts and the deck with them. Each is found by a key word, never by its wording; the last is
+//             read from the two numbers the section states.
 //
 //   node check-journey.cjs [<SKILL.md>]
 //
@@ -290,6 +304,82 @@ function judgeFacts(bodies, narrative) {
   return out;
 }
 
+// What the deck decided alone reaches the delivery note (#343). The item has a place, a content and a
+// line in the example; step 4 and step 8 send the choice there. Each rule is found by a key word.
+function judgeChoices(bodies) {
+  const lines = (n) => bodies.get(n) || [];
+  const body = (n) => lines(n).join('\n');
+  const items = lines(7).filter((line) => /^\d+\.\s/.test(line));
+  const chosen = items.findIndex((line) => /escolhas do deck/i.test(line));
+  const central = items.findIndex((line) => /mensagem central/i.test(line));
+  const out = [];
+  if (chosen < 0) {
+    out.push('choices: step 7 has no "Escolhas do deck" item in the delivery note\'s list -- add it right after "Pedido não atendido", in one line: ' +
+      'the reading chosen, each slide that leaves the request, each slide that proposes what the request does not bring, and the lado of a critique');
+  } else {
+    const item = items[chosen];
+    if (central >= 0 && chosen < central) out.push('choices: step 7 lists "Escolhas do deck" before the central message -- move it right after "Pedido não atendido"');
+    if (!/leitura/i.test(item)) {
+      out.push('choices: the "Escolhas do deck" item of step 7 never names the reading chosen -- say it carries the reading the deck chose when the request does not say the audience or the purpose');
+    }
+    if (!/sai do pedido/i.test(item)) {
+      out.push('choices: the "Escolhas do deck" item of step 7 never names where the deck leaves the request -- say it carries each slide that leaves the request, with the reason');
+    }
+    if (!/propõe/i.test(item)) {
+      out.push('choices: the "Escolhas do deck" item of step 7 never names what the deck proposes -- say it carries each slide that proposes what the request does not bring');
+    }
+    if (!/lado/i.test(item)) {
+      out.push('choices: the "Escolhas do deck" item of step 7 never says which side a critique puts the presenter on -- say a critique that makes the deck ask for a decision names the lado');
+    }
+  }
+  if (!/^Escolhas do deck:/m.test(body(7))) {
+    out.push('choices: the example of the delivery note in step 7 has no "Escolhas do deck:" line -- add it right after the "Pedido não atendido:" line');
+  }
+  if (!/escolhas do deck/i.test(body(4))) {
+    out.push('choices: step 4 sends the choice made for a vague request to the work note only -- say it goes to the "Escolhas do deck" item of step 7 too');
+  }
+  if (!/escolhas do deck/i.test(body(8))) {
+    out.push('choices: step 8 does not send a critique that changes the audience or the purpose to the "Escolhas do deck" item -- say the round names the new reading and the lado');
+  }
+  const diverges = items.find((line) => /diverge/i.test(line)) || '';
+  if (!/revis/i.test(diverges)) {
+    out.push('choices: the divergence item of step 7 never covers a number the primary source itself revised -- add that case, with the old value, the new one and the date');
+  }
+  return out;
+}
+
+// Minutes become slides (#343). The rule has to be where the session reads the size, where a critique of
+// time reads it again, and in the doctrine that says which question stays when the time cannot hold them all.
+function judgeSize(bodies, chain, parts) {
+  const lines = (n) => bodies.get(n) || [];
+  const size = lines(3).find((line) => /^O tamanho vem do pedido/.test(line)) || '';
+  const out = [];
+  if (!/minuto/i.test(size) || !/capa/i.test(size) || !/fecho/i.test(size)) {
+    out.push('size: step 3 does not say how the minutes of a request become slides -- say one slide per minute, the cover and the closing counting');
+  }
+  if (!/abaixo de 8/i.test(size) || !/piso/i.test(size)) {
+    out.push('size: step 3 does not say how far a request of time can take the deck below 8 slides -- give the floor (the cover, one argument and the closing)');
+  }
+  if (!/minuto/i.test(lines(8).join('\n')) || !/§ 2/.test(lines(8).join('\n'))) {
+    out.push('size: step 8 does not say what a critique of time does -- add that the minutes convert as in step 3 and the cut follows NARRATIVE.md § 2');
+  }
+  if (!/cort/i.test(chain) || !/fala/i.test(chain)) {
+    out.push('size: NARRATIVE.md § 2 has no rule for the question the time cannot hold -- add that the questions without which the audience does not approve ' +
+      'the message stay, and each cut one goes to the fala of the neighbouring slide');
+  }
+  const upTo = Number((parts.match(/Até (\d+) slides/) || [])[1]);
+  const from = Number((parts.match(/A partir de (\d+) slides/) || [])[1]);
+  if (!upTo || !from) {
+    out.push('size: NARRATIVE.md § 7 no longer says up to how many slides the deck has no parts and from how many it has -- keep "Até N slides" and "A partir de M slides"');
+  } else if (upTo >= from) {
+    out.push(`size: NARRATIVE.md § 7 gives ${from} slides both no parts and parts -- the deck without parts ends before the one with parts starts`);
+  } else if (from - upTo > 1) {
+    const left = Array.from({ length: from - upTo - 1 }, (_, i) => upTo + 1 + i).join(' and ');
+    out.push(`size: NARRATIVE.md § 7 leaves ${left} slides with no rule: the deck without parts ends at ${upTo} and the one with parts starts at ${from} -- close the gap`);
+  }
+  return out;
+}
+
 const quote = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 
 function judgeCommands(commands) {
@@ -331,20 +421,24 @@ function judgeCommands(commands) {
   return out;
 }
 
-// Section 10 of NARRATIVE.md, the list the reading of the deck checks (#342): the one beside the SKILL.md
-// being read, or the skill's own when the copy under test carries none.
-function narrativeSection10(skillMd) {
+// Section <n> of NARRATIVE.md, up to the next numbered section: the one beside the SKILL.md being read, or the
+// skill's own when the copy under test carries none. Section 10 is the list the reading of the deck checks (#342),
+// section 2 the chain of questions and section 7 the parts (#343).
+function narrativeSection(skillMd, n) {
   const beside = path.join(path.dirname(skillMd), 'NARRATIVE.md');
   const file = fs.existsSync(beside) ? beside : path.join(SKILL, 'NARRATIVE.md');
   const text = fs.readFileSync(file, 'utf8');
-  const from = text.search(/^## 10\. /m);
-  return from < 0 ? '' : text.slice(from);
+  const from = text.search(new RegExp(`^## ${n}\\. `, 'm'));
+  if (from < 0) return '';
+  const next = text.slice(from + 1).search(/^## \d+\. /m);
+  return next < 0 ? text.slice(from) : text.slice(from, from + 1 + next);
 }
 
 const target = path.resolve(process.argv[2] || path.join(SKILL, 'SKILL.md'));
 if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of the skill's SKILL.md`]);
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
 const bodies = sections(fs.readFileSync(target, 'utf8'));
-const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeFacts(bodies, narrativeSection10(target)), ...judgeCommands(commands)];
+const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeFacts(bodies, narrativeSection(target, 10)), ...judgeChoices(bodies),
+  ...judgeSize(bodies, narrativeSection(target, 2), narrativeSection(target, 7)), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique and the check of facts in place, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique, the check of facts, what the deck decided alone and the minutes turned into slides in place, ${commands.length} command(s) ran against the smoke deck`);

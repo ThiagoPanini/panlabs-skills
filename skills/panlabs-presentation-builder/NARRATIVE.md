@@ -15,6 +15,7 @@ Nenhum molde de gênero decide a ordem. Ela sai assim:
 1. Liste o que a plateia perguntaria antes de aceitar a mensagem central, na ordem em que perguntaria.
 2. Cada pergunta vira um slide, e o título do slide é a resposta.
 3. O que não responde pergunta nenhuma sai do deck.
+4. Quando o tempo ou o tamanho do pedido não comporta todas as perguntas, corte: ficam as perguntas sem as quais a plateia não aprova a mensagem central. A pergunta cortada deixa de ser slide e vira uma cláusula na fala do slide vizinho que a toca; a nota de trabalho a mantém na cadeia, marcada «na fala», e a crítica de tempo seguinte pode devolvê-la a slide.
 
 ## 3. A abertura muda com a plateia
 
@@ -77,7 +78,7 @@ O último slide retoma a promessa da capa com um pedido ou uma pergunta à plate
 
 ## 7. Partes, só em deck longo
 
-- De 8 a 12 slides, o deck não tem partes: sem percurso e sem transição. A passagem de um ponto ao outro fica com o título e a fala.
+- Até 14 slides, o deck não tem partes: sem percurso e sem transição. A passagem de um ponto ao outro fica com o título e a fala.
 - A partir de 15 slides, agrupe as perguntas em partes. O percurso, o slide que lista as partes, vem depois da capa, e cada parte abre com uma transição, alternando fundo laranja (`on-accent`) e fundo branco (`on-white`).
 - Quem pedir transição num deck curto recebe.
 

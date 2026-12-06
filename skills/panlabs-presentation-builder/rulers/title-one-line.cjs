@@ -13,6 +13,12 @@
 // The title is the slide's .title, or its first h2 when the slide has none -- the h2 that
 // forgot its class (step-title reads it as the title, too); an h1 is a cover, a part or a
 // close, set on several lines by design, and is left alone.
+//
+// The header strip is the third line it holds (#335): the label the assembler writes from
+// data-head sits beside the counter in one line of 1152 px, and a label of 147 characters broke
+// the strip in two, set the counter «07 /» over «08» and dropped the title 18 px below its
+// neighbours, with no ruler to say so. The kit now keeps both on one line, so a long label runs
+// past the strip instead, and it is judged the same way: lines, then its own box.
 const LIMITS = {
   // The widest either may run whatever its box: the content area is 1152 px, plus one of rounding.
   width: 1153,
@@ -22,7 +28,7 @@ const LIMITS = {
 
 module.exports = {
   output: 'failure',
-  repair: 'cut the title or the subtitle until it fits one line in its own box, and move what was cut to the slide body or to the presenter note -- the title keeps the kit\'s size, so do not shrink the letter to make it fit',
+  repair: 'cut the title, the subtitle or the header label (data-head) until it fits one line in its own box, and move what was cut to the slide body or to the presenter note -- the title keeps the kit\'s size, so do not shrink the letter to make it fit; the header label is a short name, the part or the deck',
 
   // In the page: the lines each title and subtitle sets, and how wide it runs against its box.
   inSlide: function (slide) {
@@ -35,6 +41,8 @@ module.exports = {
       if (bare) targets.push({ role: 'title', el: bare });
     }
     for (const el of slide.querySelectorAll('.subtitle')) targets.push({ role: 'subtitle', el });
+    const strip = slide.querySelector('.head');
+    if (strip) targets.push({ role: 'header strip', el: strip });
     for (const { role, el } of targets) {
       const box = el.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) continue;

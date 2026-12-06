@@ -25,9 +25,11 @@ conclude('off-kit-style', [
     defect: 'an italic, a weight of 800, a text-shadow, a box-shadow, a glow and a drop shadow, each on its slide',
     plants: [
       { says: 'a line in font-style: italic', html: line('Um itálico.', 'font-style:italic'), measure: /^font-style: italic/ },
-      { says: 'a line inside <em>, the italic the browser gives it', html: slideOf({ title: 'Um em.', body: cards('<span class="p-17">uma palavra <em>destacada</em> na linha</span>') }), measure: /^font-style: italic/ },
+      // #335: the kit sets em, i, cite, dfn and var upright, so the italic the browser gives them is no longer painted.
+      { says: 'a line with an <em>, an <i> and a <cite>, which the kit sets upright', html: slideOf({ title: 'Um em.', body: cards('<span class="p-17">uma palavra <em>destacada</em>, outra <i>em itálico</i> e uma <cite>citação</cite> na linha</span>') }), quiet: true },
       { says: 'a line in font-weight: 800', html: line('Um peso 800.', 'font-weight:800'), measure: /^font-weight: 800 .*600/ },
-      { says: 'a line inside <strong>, the weight 700 the browser gives it', html: slideOf({ title: 'Um strong.', body: cards('<span class="p-17">uma palavra <strong>destacada</strong> na linha</span>') }), measure: /^font-weight: 700/ },
+      // #335: the kit sets strong, b, th and the headings at 600, so the 700 the browser gives them is no longer painted.
+      { says: 'a line with a <strong>, a <b> and a <th>, which the kit sets at 600', html: slideOf({ title: 'Um strong.', body: cards('<span class="p-17">uma palavra <strong>destacada</strong> e outra <b>em negrito</b></span><table class="p-17"><tr><th>Peça</th><td>o peso</td></tr></table>') }), quiet: true },
       { says: 'a line with a text-shadow', html: line('Uma sombra de texto.', 'text-shadow:0 2px 8px #000000'), measure: /^text-shadow: /, place: /span/ },
       { says: 'a card with a box-shadow', html: onCard('Uma sombra de card.', 'box-shadow:0 8px 24px rgba(0,0,0,0.5)'), measure: /^box-shadow: /, place: /card/ },
       { says: 'a card with a wide inset box-shadow, the glow of the card', html: onCard('Um brilho por dentro.', 'box-shadow:inset 0 0 80px rgba(255,255,255,0.4)'), measure: /^box-shadow: .*inset/, place: /card/ },

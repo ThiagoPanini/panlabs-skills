@@ -11,6 +11,11 @@
 // two lines under an h2 that forgot its class. The quiet plants are the ones on the line's
 // own side: a short title in that same column, which fits it, and the 26 px title cut to
 // one line. The clean the ruler is calibrated on is the 58 approved slides.
+//
+// The header strip is the third thing it holds (#335): a data-head of 146 characters broke the
+// strip into two lines and dropped the counter and the title, and nothing said so; with the kit's
+// strip set nowrap the label runs past the strip instead, and either way the ruler fails it,
+// naming the strip. The quiet plant is a label of 64 characters, which fits beside the counter.
 const { rulerCase, conclude, plantInSlide } = require('../proof_driver.cjs');
 const { approvedClean, quietCase, withSlide, slideOf } = require('../hint_driver.cjs');
 
@@ -32,6 +37,11 @@ const LONG = 'Um título que não cabe numa linha só, porque fala de tudo o que
 const column = (head, tail = '') => '<section class="slide" data-head="Coluna">\n'
   + `<div class="body row" style="margin-top:26px"><div style="width:540px;flex:none">${head}${tail}</div><div class="panel fill"></div></div>\n`
   + '<aside class="notes">Fala de teste.</aside>\n</section>';
+
+// A header label, written by hand in data-head, that the strip cannot hold beside its counter.
+const LONG_HEAD = '03 · O kit · Diagramas regulares e irregulares, com os nós, as zonas, as ligações, os rótulos de ligação e o desenho inteiro de cada um';
+const FITTING_HEAD = '03 · O kit · Diagramas regulares, irregulares e as ligações dele';
+const withHead = (source, n, head) => editSlide(source, n, (slide) => slide.replace(/data-head="[^"]*"/, `data-head="${head}"`));
 
 const NARROW = 'Título dentro de uma coluna estreita.';
 const SHORT = 'Numa coluna.';
@@ -93,6 +103,19 @@ const failures = [
       body: '<div class="body grid cols-3"><div class="card"><span class="t-34">Um</span><span class="p-17 mute">primeiro card</span></div><div class="card"><span class="t-34">Dois</span><span class="p-17 mute">segundo card</span></div><div class="card"><span class="t-34">Três</span><span class="p-17 mute">terceiro card</span></div></div>',
     }).replace('<h2 class="title">', '<h2 style="width:560px">')),
     expect: { slide: 2, measure: /^title is on 2 lines, more than one \(\d+ px tall\)$/ },
+  }),
+  ...rulerCase({
+    ruler: 'title-one-line',
+    output: 'failures',
+    defect: 'slide 2 writes a data-head of 135 characters: the strip cannot hold it beside the counter',
+    plant: (source) => withHead(source, 2, LONG_HEAD),
+    expect: { slide: 2, measure: /^header strip is \d+ px wide, past its own box of 1152 px by \d+ px$/ },
+  }),
+  ...quietCase({
+    ruler: 'title-one-line',
+    defect: 'a data-head of 64 characters, which fits the strip beside the counter',
+    plant: (source) => withHead(source, 2, FITTING_HEAD),
+    slide: 2,
   }),
   ...quietCase({
     ruler: 'title-one-line',

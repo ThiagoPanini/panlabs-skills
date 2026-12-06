@@ -34,12 +34,21 @@
 }
 .slide a { color: inherit; text-decoration: none; }
 .slide p, .slide h1, .slide h2, .slide h3, .slide ol, .slide ul, .slide figure { margin: 0; }
+/* Plain HTML (#335). The browser gives emphasis an italic the faces do not have (Inter is
+   embedded upright only, so it is synthesised, and rule 4 of the kit forbids it), and a
+   weight of 700 where the kit stops at 600; it sets code in a monospace of the machine.
+   Zero specificity, so a role class (.t-22, .code) still wins. A list comes with no marker:
+   the number of a step is written by hand (KIT.md). */
+:where(.slide) :where(em, i, cite, dfn, var) { font-style: normal; }
+:where(.slide) :where(h1, h2, h3, h4, h5, h6, b, strong, th, dt) { font-weight: 600; }
+:where(.slide) :where(code, kbd, pre, samp) { font: inherit; font-family: var(--mono); }
 .slide ol, .slide ul { list-style: none; padding: 0; }
 
-/* The two transition grounds. They redefine the tokens, so every piece follows. */
+/* The two transition grounds. They redefine the tokens, so every piece follows: on the orange the
+   accent is the black, and the text on the accent is the orange (#335). */
 .slide.on-accent {
   --bg: #F77C55; --ink: #0A0A0A; --mute: #0A0A0A; --data-2: rgba(10,10,10,0.62);
-  --rule: rgba(10,10,10,0.3); --rule-strong: rgba(10,10,10,0.3); --accent: #0A0A0A;
+  --rule: rgba(10,10,10,0.3); --rule-strong: rgba(10,10,10,0.3); --accent: #0A0A0A; --on-accent: #F77C55;
 }
 .slide.on-white {
   --bg: #FFFFFF; --ink: #0A0A0A; --mute: #6B6B6B; --data-2: rgba(10,10,10,0.62);
@@ -63,6 +72,10 @@
   font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--mute);
 }
+/* A long label does not break the strip into two lines and push the counter onto a second one;
+   the render check measures the strip and says to cut the label (#335). */
+.head > * { white-space: nowrap; }
+.head > :last-child { flex: none; }
 /* The owner's rule: a one-line title, a one-line subtitle, both at the top. */
 .title { margin: 26px 0 0 !important; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
 .subtitle { margin: 10px 0 0 !important; font-size: 22px; line-height: 1.3; color: var(--mute); white-space: nowrap; }
@@ -132,7 +145,7 @@
   background: var(--surface);
 }
 .card { transition: background 160ms var(--ease); }
-.card.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; }
+.card.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: var(--on-accent); }
 .panel { box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
 
 /* Rows separated by a hairline: agenda, list, table, comparison. The rows share the height. */
@@ -178,7 +191,7 @@
   font-size: 21px; line-height: 1.2; font-weight: 500;
 }
 .node { background: var(--bg); transition: background 160ms var(--ease); }
-.node.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: #0A0A0A; font-weight: 600; }
+.node.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: var(--on-accent); font-weight: 600; }
 .node.is-ghost { border-style: dashed; color: var(--mute); }
 .node.decision { border: 0; padding: 0 64px; align-items: center; text-align: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(255,255,255,0.1); font-size: 19px; font-weight: 600; }
 .node small, .card small { display: block; margin-top: 6px; font-size: 16px; line-height: 1.3; font-weight: 400; }

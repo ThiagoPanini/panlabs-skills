@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Eight families:
+// way the session that follows it reads it, from the brief to the delivery note. Nine families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central
@@ -65,6 +65,13 @@
 //             and, at full size, the slide that changed; step 5 sends the session to the examples by
 //             the text index, never to the sheets first. Each is found by its key word, never
 //             by its wording.
+//
+//   hints     a hint is a line of the delivery note, never a gate (#332): step 6 says a hint does not open a
+//             pass (only a failure or the look does), says it is corrected only inside a pass already open and
+//             that otherwise it goes to one line of the delivery note, and keeps the hint of a kit rule
+//             (gradient, off-accent-hue) as the exception that is fixed with no pass of its own; step 7's item of
+//             the hint that was left takes one line per slide, with the reason only when the hint was judged
+//             and kept on purpose. Each is found by its key word, never by its wording.
 //
 //   node check-journey.cjs [<SKILL.md>]
 //
@@ -409,9 +416,9 @@ function judgeLook(bodies) {
     out.push('look: step 6 leaves the new look of a pass to the slide that changed -- say in "Corrigir e repetir" that the look of each pass is the ' +
       'whole sheet, because the repair of one slide breaks the neighbour');
   }
-  if (!lines(6).some((line) => /^- /.test(line) && /sem reprovação nem indício/i.test(line) && /acaba/i.test(line))) {
-    out.push('look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure and no ' +
-      'hint, and a sheet and a report that raise nothing, end the loop with no pass');
+  if (!lines(6).some((line) => /^- /.test(line) && /sem reprovação/i.test(line) && /acaba/i.test(line) && /sem passe/i.test(line))) {
+    out.push('look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure, ' +
+      'and a sheet and a report that raise nothing, end the loop with no pass');
   }
   const kept = lines(6).find((line) => /^- /.test(line) && /Reprovação se corrige/.test(line)) || '';
   const left = lines(7).find((line) => /^\d+\.\s.*indício que sobrou/i.test(line)) || '';
@@ -427,6 +434,32 @@ function judgeLook(bodies) {
   if (/olhe a folha/i.test(examples) || !/índice/i.test(examples) || !/folha/i.test(examples)) {
     out.push('look: step 5 sends the session to the sheets of the examples before their source -- say it picks the model by the index in text ' +
       'and opens its source, and opens at most the one sheet that holds the chosen number');
+  }
+  return out;
+}
+
+// A hint is a line of the delivery note, never a gate (#332). Each rule is found by a key word in the step that
+// carries it, never by its wording.
+function judgeHints(bodies) {
+  const lines = (n) => bodies.get(n) || [];
+  const bullets = lines(6).filter((line) => /^- /.test(line));
+  const out = [];
+  if (!bullets.some((line) => /indício não abre (um )?passe/i.test(line))) {
+    out.push('hints: step 6 lets a hint open a pass -- say in "Corrigir e repetir" that a hint does not open a pass: only a failure or the look ' +
+      'opens one, and the hint is corrected only inside a pass already open');
+  }
+  if (!bullets.some((line) => /indício/i.test(line) && /(^|[^\p{L}])linha([^\p{L}]|$)/iu.test(line) && /nota de entrega/i.test(line))) {
+    out.push('hints: step 6 never says where a hint that opened no pass goes -- say in "Corrigir e repetir" that it goes to one line of the delivery note');
+  }
+  const kit = bullets.find((line) => /gradient/.test(line)) || '';
+  if (!/exceção/i.test(kit) || !/passe/i.test(kit)) {
+    out.push('hints: the hint of a kit rule (gradient, off-accent-hue) waits for the delivery note like the others -- say in "Corrigir e repetir" ' +
+      'that it is the exception to "indício não abre passe": it is fixed even when no failure and no look opened a pass');
+  }
+  const left = lines(7).find((line) => /^\d+\.\s.*indício que sobrou/i.test(line)) || '';
+  if (!/(^|[^\p{L}])linha([^\p{L}]|$)/iu.test(left) || !/só quando/i.test(left)) {
+    out.push('hints: step 7 asks a reason for every hint that was left -- say in the item of the hint that was left that it takes one line per slide, ' +
+      'with the measure and, only when the hint was judged and kept on purpose, the reason');
   }
   return out;
 }
@@ -490,6 +523,6 @@ if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of 
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
 const bodies = sections(fs.readFileSync(target, 'utf8'));
 const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeFacts(bodies, narrativeSection(target, 10)), ...judgeChoices(bodies),
-  ...judgeSize(bodies, narrativeSection(target, 2), narrativeSection(target, 7)), ...judgeLook(bodies), ...judgeCommands(commands)];
+  ...judgeSize(bodies, narrativeSection(target, 2), narrativeSection(target, 7)), ...judgeLook(bodies), ...judgeHints(bodies), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique, the check of facts, what the deck decided alone, the minutes turned into slides and the look of the self-review in place, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique, the check of facts, what the deck decided alone, the minutes turned into slides, the look of the self-review and the hint that is a line of the note in place, ${commands.length} command(s) ran against the smoke deck`);

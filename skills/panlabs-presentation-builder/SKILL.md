@@ -19,7 +19,7 @@ Os comandos partem da pasta desta skill. Neles, `<pasta>` é a pasta do deck, `<
 - Lacuna: o fato de que o deck precisa e que nem o pedido, nem o material, nem a pesquisa dão. Fica marcada à vista no slide e entra nas duas notas.
 - Fala: a nota de quem apresenta, uma por slide, com até 30 palavras.
 - Nota de trabalho: o `work-note.md` da pasta do deck, escrito antes do primeiro slide.
-- Checagem de render: o `check.cjs`, que abre o deck no navegador, fotografa cada slide e passa as réguas sobre o que o navegador pintou. A reprovação impede o slide de sair como pronto; o indício aponta um lugar para você julgar.
+- Checagem de render: o `check.cjs`, que abre o deck no navegador, fotografa cada slide e passa as réguas sobre o que o navegador pintou. A reprovação impede o slide de sair como pronto; o indício aponta um lugar para você julgar e não segura a entrega: o que sobra vai numa linha da nota de entrega.
 - Auto-revisão: o laço do passo 6, calado, entre a primeira montagem e a entrega.
 - Nota de entrega: a mensagem no chat que acompanha o arquivo.
 - Crítica: a resposta de quem pediu, apontando slides por número.
@@ -160,10 +160,10 @@ Três conferências, que nenhuma régua mede:
 Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar e ler.
 
 - No máximo três passes de correção depois da primeira montagem. O laço acaba antes se um passe não achar nada.
-- Só a checagem ou a folha abrem um passe: o que a checagem apontou, ou o que a folha e o relatório levantaram. Se a primeira checagem sai sem reprovação nem indício e a folha e o relatório não levantam nada, o laço acaba ali, sem passe, e o deck vai para a leitura de fatos e para a entrega. O olhar em tamanho real, slide a slide, é da crítica, passo 8, e não da primeira versão.
+- Só a reprovação e o olhar abrem um passe: a reprovação que a checagem deu, ou o que a folha e o relatório levantaram. Indício não abre passe. Se a primeira checagem sai sem reprovação e a folha e o relatório não levantam nada, o laço acaba ali, sem passe, e o deck vai para a leitura de fatos e para a entrega, com o indício que a checagem apontou numa linha da nota. O olhar em tamanho real, slide a slide, é da crítica, passo 8, e não da primeira versão.
 - Todo passe que mexeu em algo é seguido de nova checagem e novo olhar, e o novo olhar é da folha inteira, nunca só do slide que mudou: o conserto de um slide estraga o vizinho. No deck de prova, o passe 1 criou dois defeitos, e o passe 2 os tirou. A foto em tamanho real é do slide que mudou e que a checagem ainda aponta.
-- Reprovação se corrige. Indício você julga: corrija o que for defeito, e o que sobrar no teto vai para a nota de entrega, slide a slide, com o motivo. O defeito que só o olho viu e que o terceiro passe não tirou vai para a mesma parte da nota, com o que se via na folha.
-- Pedido de quem pede não mantém indício de regra do kit, como `gradient` e `off-accent-hue`: corrija-o, e a recusa vai para o item «Pedido não atendido» da nota de entrega.
+- Reprovação se corrige. Indício você julga, e só dentro de um passe que a reprovação ou o olhar já abriu: corrija ali o que for defeito, e o que sobrar, ou tudo o que aparecer sem passe aberto, vai para a nota de entrega, numa linha por slide. Numa corrida a frio, as sessões corrigiram os seis indícios que apareceram e não deixaram nenhum na nota, e um passe abriu só por um indício que o passe anterior tinha criado. O defeito que só o olho viu e que o terceiro passe não tirou vai para a mesma parte da nota, com o que se via na folha.
+- Pedido de quem pede não mantém indício de regra do kit, como `gradient` e `off-accent-hue`: corrija-o, e a recusa vai para o item «Pedido não atendido» da nota de entrega. É a exceção a «indício não abre passe»: a aparência é a do kit, e esse indício se corrige mesmo quando nenhuma reprovação nem o olhar abriu o passe.
 - Slide reprovado não é entregue. Se o terceiro passe não limpar um slide, refaça-o com uma composição mais simples do kit, que passe, e anote qual slide foi simplificado e por quê. O deck só sai com reprovação à vista se nem o slide refeito passar, e então o defeito abre a nota de entrega.
 
 ### Sem navegador
@@ -181,7 +181,7 @@ Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide.
 3. Pedido não atendido, quando o pedido ou a crítica pediu aparência fora do kit (cor, gradiente, fonte, sombra): uma linha, no molde «Pedido não atendido: <o quê>, porque a aparência é a do kit, única, e não muda por pedido». Nunca na primeira linha, que é dos avisos.
 4. Escolhas do deck, numa linha só, o que o deck decidiu sozinho: a leitura escolhida quando o pedido não diz a plateia nem a finalidade; cada slide que sai do pedido, com o porquê; cada slide que propõe o que o pedido não traz (uma estrutura, um plano, etapas, tarefas); e, numa crítica que faz o deck pedir uma decisão, o lado em que ela põe quem apresenta.
 5. As lacunas, cada uma com o slide e o que falta, ou «sem slide» quando o corte de uma crítica levou o slide dela, ou a frase de que não há lacuna.
-6. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado, e o defeito que só o olho viu e que o terceiro passe não tirou, com o que se via.
+6. O indício que sobrou da auto-revisão, uma linha por slide, com a medida e, só quando o indício foi julgado e mantido de propósito, o motivo; e o defeito que só o olho viu e que o terceiro passe não tirou, com o que se via.
 7. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
 8. O slide simplificado, com o motivo.
 9. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide. Quando a própria fonte primária revisou o número, o valor antigo, o novo e a data da revisão. Quando dois arquivos do material discordam, o que cada um diz, qual o deck usou e por que, e o slide que mostra o valor usado, ou «sem slide» quando nenhum o mostra.
@@ -194,7 +194,7 @@ Mensagem central: delegar o reconhecimento corta o custo da sessão antes da pri
 Pedido não atendido: o fundo em degradê verde e a serifa, porque a aparência é a do kit, única, e não muda por pedido.
 Escolhas do deck: leitura escolhida, fala informativa para gestores que termina num pedido aos times; slide 05 sai do pedido (2020 a 2025), porque o material só traz o dado de 2026; slide 09, o plano em três etapas é proposta do deck, que o pedido não traz.
 Lacunas: slide 07, a amostra do teste A/B, que o material não informa.
-Indício que ficou: slide 04, 112 palavras; o texto é a legenda do gráfico, e cortá-lo tira a leitura.
+Indício que ficou: slide 04, 112 palavras, a legenda do gráfico, que cortada tira a leitura; slide 09, a figura ocupa 59% da altura.
 Passos: slide 06, três avanços.
 Simplificado: slide 10, o fluxo com decisão virou lista, porque o losango não comportava a pergunta.
 Diverge do material: slide 03, a citação saiu da página; o slide usa o texto lido em 29.11.2026; slide 06, a própria fonte revisou o número, de 22% para 18,3% em 06.2026.

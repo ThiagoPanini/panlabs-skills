@@ -182,6 +182,12 @@ module.exports = {
     const EDGE = 0.01;
     const bound = slide.getBoundingClientRect();
     const scale = bound.width / slide.offsetWidth || 1;
+    // The screen px one px of an element's font size is drawn at: the slide's scale, or, inside
+    // an svg, the matrix of its viewBox, which already holds the slide's (#313, C-036).
+    const drawn = (el) => {
+      const matrix = el.namespaceURI === 'http://www.w3.org/2000/svg' && el.getScreenCTM ? el.getScreenCTM() : null;
+      return matrix ? Math.hypot(matrix.a, matrix.b) || scale : scale;
+    };
     const place = (r) => ({ left: (r.left - bound.left) / scale, right: (r.right - bound.left) / scale, top: (r.top - bound.top) / scale, bottom: (r.bottom - bound.top) / scale });
     const name = (el) => el.tagName.toLowerCase() + (el.classList && el.classList.length ? `.${[...el.classList].join('.')}` : '');
     const said = (el) => (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32);
@@ -279,7 +285,7 @@ module.exports = {
         if (!node.textContent.trim() || !el || el.closest('script,style,.notes') || !shown(el)) continue;
         let k = owners.indexOf(el);
         if (k < 0) k = owners.push(el) - 1;
-        const size = parseFloat(getComputedStyle(el).fontSize) * scale;
+        const size = parseFloat(getComputedStyle(el).fontSize) * drawn(el);
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const r of range.getClientRects()) {

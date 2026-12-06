@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Three families:
+// way the session that follows it reads it, from the brief to the delivery note. Five families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central
@@ -32,13 +32,23 @@
 //             explicitly passes is offered back inside the ceiling. Each is found by its key
 //             word, never by its wording.
 //
+//   facts     the check of facts reaches what a number says, where it was read and what it fills (#342):
+//             step 1 notes each fact with its recorte and the trecho of the source, marks a conta as
+//             conta (never filling the lacuna the deck declares) and says which of two disagreeing
+//             files wins; step 2 gives each fact a class (na página, via um veículo, só no resumo da
+//             busca, conta nossa); step 5 gives the source line «via» and «conta nossa» and writes a
+//             slide with a lacuna as if the block were there; step 6 reads title and fala against the
+//             recorte and a general claim against the other slides; step 7 has the item of números com
+//             ressalva and the divergence of two files; NARRATIVE.md § 10 carries both readings. Each is
+//             found by its key word, never by its wording.
+//
 //   node check-journey.cjs [<SKILL.md>]
 //
-// With no argument it reads the skill's SKILL.md. The commands always run from the real skill
+// With no argument it reads the skill's SKILL.md (and the NARRATIVE.md beside it). The commands always run from the real skill
 // folder: a planted copy of SKILL.md changes the text, never the scripts.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: the wording of a step beyond the key words of the
-// refusal and critique families (reword any other paragraph and it stays green), the ceilings and the other
+// refusal, critique and facts families (reword any other paragraph and it stays green), the ceilings and the other
 // parts of the delivery note (read, not matched), what a command prints, and the paths SKILL.md cites -- the structure gate's references family
 // (scripts/check-skills.sh) owns those. It opens a browser through check.cjs, so it stands on
 // the render check of layers 1 and 2.
@@ -209,6 +219,77 @@ function judgeCritique(bodies) {
   return out;
 }
 
+// The check of facts reaches what the number says, where it was read and what it fills (#342).
+// Each rule is found by a key word in the step that carries it, never by its wording.
+function judgeFacts(bodies, narrative) {
+  const lines = (n) => bodies.get(n) || [];
+  const body = (n) => lines(n).join('\n');
+  const find = (n, pattern) => lines(n).find((line) => pattern.test(line)) || '';
+  const out = [];
+  const note = find(1, /^Anote enquanto lê/);
+  if (!/recorte/i.test(note) || !/trecho/i.test(note)) {
+    out.push('facts: step 1 does not make each fact carry its recorte and the trecho of the source -- say in "Anote enquanto lê" that every ' +
+      'fact is noted with the recorte of its measure (whom it counts, what, where, when, under what condition) and the trecho of the source, in its language, beside the paraphrase');
+  }
+  const account = find(1, /^Conta\b/);
+  if (!/fórmula/i.test(account) || !/lacuna/i.test(account)) {
+    out.push('facts: step 1 has no class of conta that never fills a lacuna -- add a paragraph "Conta é …" saying a conta goes in the list ' +
+      'marked as conta, with its fórmula and entries, and never fills the lacuna the deck declares, in title, subtitle or fala');
+  }
+  const discord = find(1, /discord/i);
+  if (!/mais firme/i.test(discord) || !/nota de entrega/i.test(discord)) {
+    out.push('facts: step 1 does not say what wins when two files of the material disagree -- add a paragraph saying the registro de origem ' +
+      'mais firme wins, the work note keeps both values, the slide that touches it shows the value used, and the divergence goes to the nota de entrega');
+  }
+  const found = find(2, /^Cada fato achado/);
+  if (!/classe/i.test(found) || !/\bvia\b/i.test(found) || !/resumo da busca/i.test(found) || !/conta nossa/i.test(found)) {
+    out.push('facts: step 2 gives the facts it finds no class -- say each fact of the list carries how it was read: na página da fonte, ' +
+      'via um veículo, só no resumo da busca, or conta nossa, and that the class follows it to the source line and the delivery note');
+  }
+  const source = find(5, /^- Linha de fonte/);
+  if (!/\bvia\b/i.test(source) || !/conta nossa/i.test(source)) {
+    out.push('facts: step 5 gives the source line no form for a fact read through a veículo or computed by us -- add «via <veículo>» and «conta nossa» to the "Linha de fonte" item');
+  }
+  const gap = find(5, /^- Lacuna/);
+  if (!/subtítulo/i.test(gap) || !/\bfala\b/i.test(gap) || !/nota de entrega/i.test(gap)) {
+    out.push('facts: step 5 does not say how a slide with a lacuna is written -- add to the "Lacuna" item that title, subtitle and fala are written as if ' +
+      'the block were there, and that the warning of what is missing goes only under the label and in the nota de entrega');
+  }
+  const facts = find(6, /^- Fatos/);
+  if (!/recorte/i.test(facts) || !/trecho/i.test(facts)) {
+    out.push('facts: step 6 reads the facts for their value and never for their reach -- add to the "Fatos" item that title and fala say no more ' +
+      'than the recorte of the number, and that the paraphrase is read against the trecho of the source');
+  }
+  if (!/conta/i.test(facts) || !/lacuna/i.test(facts)) {
+    out.push('facts: step 6 does not check the conta and the lacuna -- add to the "Fatos" item that a conta and a number read via a veículo are ' +
+      'read against their class, and that no title, subtitle or fala gives the lacuna the deck declares a number');
+  }
+  if (!/afirmação geral/i.test(find(6, /^- Narrativa/))) {
+    out.push('facts: step 6 does not read a general claim of a slide against the other slides -- add to the "Narrativa" item that every afirmação geral ' +
+      'of a slide (em cada etapa, sempre, ninguém) agrees with what the others show');
+  }
+  const items = lines(7).filter((line) => /^\d+\.\s/.test(line));
+  const reserve = items.find((line) => /ressalva/i.test(line)) || '';
+  if (!/\bvia\b/i.test(reserve) || !/conta/i.test(reserve) || !/slide/i.test(reserve)) {
+    out.push('facts: step 7 has no item of números com ressalva -- add one to the delivery list, slide by slide: the numbers read via a veículo or ' +
+      'only in the search summary, and the contas nossas with their fórmula');
+  }
+  const diverges = items.find((line) => /diverge/i.test(line)) || '';
+  if (!/discord/i.test(diverges) || !/mostra/i.test(diverges)) {
+    out.push('facts: the divergence item of step 7 covers the material and the critique, and never two files of the material that disagree -- ' +
+      'add that case, with the value the deck used and the slide that shows it');
+  }
+  if (!/afirmação geral/i.test(narrative)) {
+    out.push('facts: NARRATIVE.md § 10 does not make the reading check a general claim against the other slides -- ' +
+      'add an item saying every afirmação geral of a slide (em cada etapa, sempre, ninguém) agrees with what the others show');
+  }
+  if (!/recorte/i.test(narrative)) {
+    out.push('facts: NARRATIVE.md § 10 does not make the reading check the reach of a number -- ' +
+      'add an item saying title and fala say no more than the recorte of the number the body shows');
+  }
+  return out;
+}
+
 const quote = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 
 function judgeCommands(commands) {
@@ -250,10 +331,20 @@ function judgeCommands(commands) {
   return out;
 }
 
+// Section 10 of NARRATIVE.md, the list the reading of the deck checks (#342): the one beside the SKILL.md
+// being read, or the skill's own when the copy under test carries none.
+function narrativeSection10(skillMd) {
+  const beside = path.join(path.dirname(skillMd), 'NARRATIVE.md');
+  const file = fs.existsSync(beside) ? beside : path.join(SKILL, 'NARRATIVE.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const from = text.search(/^## 10\. /m);
+  return from < 0 ? '' : text.slice(from);
+}
+
 const target = path.resolve(process.argv[2] || path.join(SKILL, 'SKILL.md'));
 if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of the skill's SKILL.md`]);
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
 const bodies = sections(fs.readFileSync(target, 'utf8'));
-const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeCommands(commands)];
+const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeFacts(bodies, narrativeSection10(target)), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit and the round of a critique in place, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique and the check of facts in place, ${commands.length} command(s) ran against the smoke deck`);

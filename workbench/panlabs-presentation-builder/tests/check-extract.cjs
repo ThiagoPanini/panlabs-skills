@@ -24,6 +24,14 @@
 // of text on it and a page with a small logo), and the four captions-*: written byte by byte,
 // because the bytes are what they measure (a speaker said the same word twice, one byte of
 // Windows-1252 in a UTF-8 file, UTF-16 with no mark, and a file that is all Windows-1252).
+// The pptx-deck.pptx of #340 is made with python-pptx and was opened in PowerPoint, which showed
+// what each of its six slides says (the hidden one, the notes, the table, the text in a group, a
+// chart and a blank slide); ata.docm and fila.xlsm are ata.docx and fila.xlsx with the content
+// type Word and Excel give a macro-enabled file; the two *-password files are the same documents
+// encrypted with a password (msoffcrypto-tool, the way Office does it: a zip inside an OLE
+// container); renamed-pdf.docx and renamed-docx.pdf are a file under the other's name, and
+// docx-bad-deflate.docx is ata.docx with 20 bytes of its compressed text inverted, the zip
+// directory intact; xlsx-big.xlsx is 2,400 rows of orders, made with XlsxWriter.
 // Beside them, expected.json, written by hand from what each file shows when opened:
 //
 //   first      the document's first line: the text starts with it, nothing before
@@ -43,10 +51,18 @@
 //     expected phrase in it, nothing absent in it, and no source id or sources block of
 //     the old provenance machinery anywhere;
 //   - every file expected.json refuses exits with its code, says why, prints nothing;
-//   - every docx, xlsx and pdf cut in half, and a caption file with no cue in it, exits 1
+//   - every docx, xlsx, pptx and pdf (and the macro-enabled twins) cut in half, and a caption file with no cue in it, exits 1
 //     naming the damage and printing nothing on stdout;
 //   - every pdf, on a machine without pypdf, exits 3 naming pypdf;
-//   - a path with no file at it exits 2, as it does in count.py and check.cjs.
+//   - a path with no file at it exits 2, as it does in count.py and check.cjs;
+//   - (#340) a format outside the list is refused saying how to get it read (a .pptx is read,
+//     an old .doc, .xls and .ppt are to be saved as the new format, a picture is looked at, a
+//     video is read by its captions); a file under another's extension, or one that is an
+//     OLE container (a password, or the old format), is named for what it is; a zlib error in
+//     a part is a damaged file and not a traceback; a text over 30 kB says its size on stderr;
+//     a reader that closes the pipe early (| head) leaves no traceback and exit 0; and a
+//     python3 -I, which hides the user's own site-packages, is told apart from a machine that
+//     lacks pypdf.
 //
 // WHAT IT DELIBERATELY DOES NOT MEASURE: links and research, which the composing session
 // does with its own tools, and how the session uses the text.
@@ -60,7 +76,7 @@ const path = require('path');
 const SKILL = path.resolve(__dirname, '..', '..', '..', 'skills', 'panlabs-presentation-builder');
 const MATERIAL = path.resolve(__dirname, '..', 'material');
 const READER = path.resolve(process.argv[2] || path.join(SKILL, 'extract.py'));
-const BINARY = new Set(['.docx', '.xlsx', '.pdf']);
+const BINARY = new Set(['.docx', '.xlsx', '.pptx', '.docm', '.xlsm', '.pdf']);
 const CAPTIONS = new Set(['.vtt', '.srt']);
 // The shapes the old provenance machinery wrapped every text in: the `# F1 · where`
 // heading, the `<li data-…>` fragment, the paste instructions and the text's own heading.
@@ -73,8 +89,8 @@ function verdict(ok, message, repair) {
   return ok;
 }
 
-function read(file, env = {}) {
-  const r = spawnSync('python3', [READER, file], {
+function read(file, env = {}, flags = []) {
+  const r = spawnSync('python3', [...flags, READER, file], {
     encoding: 'utf8',
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...env },
     timeout: 120000,
@@ -127,6 +143,8 @@ function refused(name, want) {
   verdict(got.code === want.exit && got.out.trim() === '' && got.err.includes(want.says),
     `${name}: refused, exit ${want.exit}, saying ${quote(want.says)} (exit ${got.code})`,
     `make extract.py exit ${want.exit} on ${name}, print nothing on stdout and say ${quote(want.says)} on stderr -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+  verdict(!/Traceback/.test(got.err), `${name}: the refusal is a message, not a traceback`,
+    `make extract.py catch what ${name} raises and name it on stderr: it ended in ${quote(got.err.split('\n').pop())}`);
 }
 
 function damaged(name, scratch) {
@@ -148,6 +166,8 @@ function damaged(name, scratch) {
   const got = read(copy);
   verdict(got.code === 1 && got.out.trim() === '', `${name} ${how}: exit 1, nothing on stdout (exit ${got.code}, ${got.out.trim().length} chars on stdout)`,
     `make extract.py exit 1 and name the damage on stderr when ${name} is ${how} -- never hand back part of a file as the whole`);
+  verdict(!/Traceback/.test(got.err), `${name} ${how}: a message, not a traceback`,
+    `make extract.py catch what ${name} raises when it is ${how} and say it is damaged: it ended in ${quote(got.err.split('\n').pop())}`);
   verdict(/damaged/.test(got.err) && got.err.includes(name), `${name} ${how}: the error names the file and the damage`,
     `make extract.py's error name ${name} and say it is damaged -- it said ${quote(got.err.split('\n').pop() || '')}`);
 }
@@ -169,6 +189,92 @@ function nowhere(scratch) {
     `make extract.py exit 2 when there is no file at the path, as count.py and check.cjs do -- 1 says the file is the problem, and there is no file -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
 }
 
+// A FORMAT OUTSIDE THE LIST is refused with the way to get it read (#340, C-153): the session
+// has no other way of its own to read a .pptx or an old .doc, so "some other way" is no help.
+const OTHER_WAYS = [
+  ['.doc', 'save it as .docx'],
+  ['.odt', 'save it as .docx'],
+  ['.xls', 'save it as .xlsx'],
+  ['.ppt', 'save it as .pptx'],
+  ['.PNG', 'look at it with the session'],
+  ['.jpg', 'look at it with the session'],
+  ['.mp4', '.vtt'],
+  ['.zip', '.pptx'],
+];
+
+function otherWays(scratch) {
+  for (const [ext, says] of OTHER_WAYS) {
+    const file = path.join(scratch, `legacy${ext}`);
+    fs.writeFileSync(file, 'x');
+    const got = read(file);
+    verdict(got.code === 1 && got.out.trim() === '' && got.err.includes(says) && !/some other way/.test(got.err),
+      `${path.basename(file)}: refused, saying ${quote(says)} (exit ${got.code})`,
+      `make extract.py say what to do with a ${ext} file: ${quote(says)} -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+  }
+}
+
+// THE SAME ZIP UNDER ANOTHER NAME (#340): a template, a macro-enabled file and a slide show
+// are the zip of XML their plain format is, and read as it; a Word file under .xlsx is named.
+const SAME_ZIP = [
+  ['ata.docx', ['.dotx']],
+  ['fila.xlsx', ['.xltx']],
+  ['pptx-deck.pptx', ['.pptm', '.ppsx']],
+];
+
+function sameZip(scratch) {
+  for (const [name, exts] of SAME_ZIP) {
+    const want = read(path.join(MATERIAL, name));
+    for (const ext of exts) {
+      const copy = path.join(scratch, `copy${ext}`);
+      fs.copyFileSync(path.join(MATERIAL, name), copy);
+      const got = read(copy);
+      verdict(got.code === 0 && got.out === want.out,
+        `${ext} read as ${name} is read (exit ${got.code})`,
+        `make extract.py read a ${ext} as it reads ${path.extname(name)}: it is the same zip of XML -- it said ${quote(got.err.split('\n').pop() || 'nothing')}`);
+    }
+  }
+  const wrong = path.join(scratch, 'ata-as-sheet.xlsx');
+  fs.copyFileSync(path.join(MATERIAL, 'ata.docx'), wrong);
+  const got = read(wrong);
+  verdict(got.code === 1 && got.out.trim() === '' && got.err.includes('is a Word document'),
+    `a Word file named .xlsx: refused, saying it is a Word document (exit ${got.code})`,
+    `make extract.py look inside a zip and say what it is when its extension says another -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+}
+
+// python3 -I HIDES THE USER'S SITE-PACKAGES, and pypdf lives there on this machine (#340,
+// C-152): the reader said "not on this machine" of a library that is on it. HOME is the one
+// thing -I does not ignore, so the user site is planted under a scratch HOME.
+function isolated(name, scratch) {
+  const home = path.join(scratch, 'home');
+  const env = { ...process.env, HOME: home, PYTHONDONTWRITEBYTECODE: '1' };
+  const site = spawnSync('python3', ['-c', 'import site; print(site.getusersitepackages())'],
+    { encoding: 'utf8', env }).stdout.trim();
+  fs.mkdirSync(path.join(site, 'pypdf'), { recursive: true });
+  fs.writeFileSync(path.join(site, 'pypdf', '__init__.py'), 'class PdfReader:\n    pass\n');
+  // a machine whose own site-packages carries pypdf shows it to -I too: -S hides that as well
+  const seen = spawnSync('python3', ['-I', '-c', 'import pypdf'], { env }).status === 0;
+  const flags = seen ? ['-I', '-S'] : ['-I'];
+  const got = read(path.join(MATERIAL, name), { HOME: home }, flags);
+  verdict(got.code === 3 && got.out.trim() === '' && got.err.includes('-I') && got.err.includes(site),
+    `${name} under python3 ${flags.join(' ')}, pypdf in the user's site: exit 3, naming -I and where pypdf is (exit ${got.code})`,
+    `make extract.py say, when pypdf is in the user's site and this Python runs isolated, that -I hides it and where it is (${quote(site)}) -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+  verdict(!/not on this machine/.test(got.err), `${name} under python3 ${flags.join(' ')}: it does not say pypdf is not on this machine`,
+    `make extract.py stop saying "pypdf is not on this machine" when it is: the Python is isolated, and the user's site is hidden from it`);
+}
+
+// A READER THAT LEAVES (| head, #340 C-157): the text was asked for by someone who stopped
+// reading, and a traceback with exit 1 says the file is the problem.
+function pipeClosed(name) {
+  const script = 'python3 "$0" "$1" 2>"$2" | true; echo ${PIPESTATUS[0]}';
+  const errFile = path.join(os.tmpdir(), `check-extract-pipe-${process.pid}.err`);
+  const r = spawnSync('bash', ['-c', script, READER, path.join(MATERIAL, name), errFile], { encoding: 'utf8' });
+  const err = fs.existsSync(errFile) ? fs.readFileSync(errFile, 'utf8') : '';
+  fs.rmSync(errFile, { force: true });
+  verdict(r.stdout.trim() === '0' && !/Traceback|BrokenPipe/.test(err),
+    `${name} piped into a reader that leaves: exit 0, no traceback (exit ${r.stdout.trim()})`,
+    `make extract.py catch BrokenPipeError when stdout is closed early and exit 0: it ended in ${quote(err.trim().split('\n').pop() || 'exit ' + r.stdout.trim())}`);
+}
+
 if (!fs.existsSync(READER)) {
   console.log(`   ✗ no reader at ${READER}\n     → put extract.py in the skill, or point this check at one`);
   process.exit(1);
@@ -186,6 +292,10 @@ try {
     if (path.extname(name).toLowerCase() === '.pdf') withoutPypdf(name, scratch);
   }
   nowhere(scratch);
+  otherWays(scratch);
+  sameZip(scratch);
+  isolated('pdf-pages.pdf', scratch);
+  pipeClosed('xlsx-big.xlsx');
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

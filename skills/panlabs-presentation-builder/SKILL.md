@@ -28,13 +28,13 @@ Os comandos partem da pasta desta skill. Neles, `<pasta>` é a pasta do deck, `<
 
 Leia o pedido e todo o material que ele aponta, inteiro, antes de escrever qualquer coisa. Nada que se descobre lendo vira pergunta.
 
-Link e página você lê com as ferramentas da sessão, e vídeo entra pela legenda. Texto colado e arquivo `.md`, `.txt`, `.csv` ou `.html` você lê como estão. Arquivo `.docx`, `.xlsx`, `.pdf` e legenda de vídeo (`.vtt`, `.srt`) passam pelo leitor de material, que imprime o texto no terminal:
+Link e página você lê com as ferramentas da sessão, e vídeo entra pela legenda. Texto colado e arquivo `.md`, `.txt`, `.csv` ou `.html` você lê como estão, e imagem (`.png`, `.jpg`) você olha com a ferramenta de imagem da sessão. Arquivo `.docx`, `.xlsx`, `.pptx`, `.pdf` (com os gêmeos `.docm`, `.xlsm` e `.pptm`) e legenda de vídeo (`.vtt`, `.srt`) passam pelo leitor de material, que imprime o texto:
 
 ```bash
-python3 extract.py <arquivo>
+python3 extract.py <arquivo> > <saída>/texto.txt
 ```
 
-Texto longo vai para um arquivo, com `>`, e você o lê em fatias. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo (formato que o leitor não lê, danificado, com senha, sem texto), o 2, que não há arquivo naquele caminho, e o 3, que é a máquina (falta o `pypdf`, ou o pdf é só imagem); a mensagem diz qual. Página de pdf sem texto aparece no lugar dela, marcada. O que um arquivo ilegível traria vira assunto da pesquisa.
+O texto sai inteiro, e por isso vai para um arquivo, com `>`, cujo tamanho você vê com `wc -c` e que você lê em fatias (`sed -n 1,200p`); acima de 30 kB o leitor diz no terminal quantos bytes e linhas são. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo: formato que o leitor não lê (a mensagem diz o caminho: o `.doc`, o `.xls` e o `.ppt` se salvam no formato novo, a imagem se olha), danificado, com senha ou com a extensão trocada (a mensagem diz qual dos dois), sem texto. O 2 diz que não há arquivo naquele caminho, e o 3, que é a máquina: o `pypdf` não importa neste Python, ou o pdf é só imagem; a mensagem diz qual. Rode o leitor sem `-I`: o `pypdf` costuma morar no site do usuário, que `-I` esconde, e a mensagem diz onde ele está; se ele não existe em lugar nenhum, o leitor diz como instalá-lo sem mexer no Python do sistema (`uv run --with pypdf python3 extract.py <arquivo>`, ou `pip install --user pypdf`). Página de pdf e slide sem texto aparecem no lugar, marcados, e as palavras de um gráfico ou de um diagrama do `.pptx` não são lidas (o leitor avisa). O que um arquivo ilegível traria vira assunto da pesquisa.
 
 Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura), o recorte da medida (quem ela conta, o quê, onde, quando, e a condição que a restringe, como «com gestão excelente») e o trecho da fonte que o diz, de uma frase, no idioma dela, ao lado da sua paráfrase. A conferência do passo 6 lê o trecho e o recorte: a paráfrase que desliza (a queda da fatia do tempo de colaboração virar «menos tempo») e o título que passa do recorte só aparecem contra a frase da fonte.
 

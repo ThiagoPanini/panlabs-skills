@@ -4,8 +4,9 @@
     python3 extract.py <file>        the text on stdout; > to keep it in a file
 
 Whoever asks for a deck points at files about the subject, and some of them are not text:
-a Word document, a spreadsheet, a PDF, the captions of a recorded meeting or a video. This
-reads .docx, .xlsx, .pdf, .vtt and .srt into plain text, so the session reads the material
+a Word document, a spreadsheet, a deck, a PDF, the captions of a recorded meeting or a video.
+This reads .docx, .xlsx, .pptx, .pdf, .vtt and .srt into plain text (and the .docm, .dotx,
+.xlsm, .xltx, .pptm and .ppsx twins, the same zip of XML), so the session reads the material
 without anyone converting it first. The text is the document's own words and nothing
 else: no header, no source id, no instructions around it.
 
@@ -31,6 +32,12 @@ else: no header, no source id, no instructions around it.
           :seconds, the result of a formula. A formula the file never calculated -- saved
           with no result, or in a workbook that asks to be recalculated on load, as
           XlsxWriter does with a 0 in each one -- prints as "=<formula>"
+  .pptx   every slide under its own mark, "[slide 2 of 6]" ("[slide 4 of 6, hidden]" when the
+          slide is hidden), in the order the deck shows them: the words of its shapes in the order
+          they are drawn, a group's shapes included, a table as rows with " | " between the cells;
+          the speaker notes after the slide, a line each, as "[notes] ..."; a slide with no
+          words is named in its place; a chart or a diagram (SmartArt) is named on stderr, its
+          words being in a part this does not read; the slide number and the date are left out
   .pdf    every page under its own mark, "[page 2 of 5]", a blank line between pages; a page
           with no text in it is named in its place, and so is a page that is a picture with a
           stamp of text on it ("[page 2 of 5 is mostly an image: ...]", then the text it had),
@@ -43,15 +50,20 @@ else: no header, no source id, no instructions around it.
           UTF-16 (with or without a mark) or Windows-1252, and a byte that is not UTF-8 in a
           UTF-8 file is read as Windows-1252
 
-THE STANDARD LIBRARY READS ALL OF IT BUT THE PDF. A .docx and an .xlsx are zips of XML,
-and the captions are text. A PDF's text needs pypdf, and nothing else is ever installed.
+THE STANDARD LIBRARY READS ALL OF IT BUT THE PDF. A .docx, an .xlsx and a .pptx are zips of
+XML, and the captions are text. A PDF's text needs pypdf, and nothing else is ever installed.
+pypdf is usually in the user's own site-packages, which python3 -I (and -s, -S) does not read:
+under -I the reader says so and says where pypdf is, and does not say it is missing.
 
 IT NEVER HANDS BACK PART OF A FILE AS THE WHOLE. When it cannot read a file, it prints
 nothing on stdout, says on stderr what is wrong and what to do, and exits non-zero:
 
     0   the text was printed
-    1   the file is the problem: a format this does not read, damaged, protected, or with
-        no text in it
+    1   the file is the problem: a format this does not read (the message says how to get it
+        read: a .doc is saved as .docx, a picture is looked at), damaged (a zip cut short, a
+        compressed stream broken in the middle), protected (a password turns an Office file
+        into an OLE container, which is named as such) or under the extension of another
+        format (a PDF called .docx), or with no text in it
     2   usage: no file at that path, or not one path given -- the code count.py and check.cjs
         give the same case (the review of #271)
     3   the machine is the problem: pypdf is missing, or the PDF is only pictures and
@@ -60,19 +72,24 @@ nothing on stdout, says on stderr what is wrong and what to do, and exits non-ze
 A file that reads but cannot be vouched for in part is printed all the same, and says on
 stderr what the part is (exit 0): the formulas of an .xlsx that carries no result for them,
 the tables of a .pdf (their columns are a reading by position), the lines of a caption file
-that were not UTF-8.
+that were not UTF-8, the charts and diagrams of a .pptx. A text over 30 kB says its size
+and its lines on stderr ("extract: note: ..."), because it comes whole and is for a file,
+and a reader that closes the pipe early (| head) is left alone: no traceback, exit 0.
 
 Links are not read here: the session reads a web page or a video with its own tools.
 Nothing is ever written, inside this skill or anywhere else.
 """
 import decimal
 import html
+import importlib.machinery
 import logging
 import os
 import re
+import site
 import sys
 import unicodedata
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from typing import NamedTuple
@@ -138,7 +155,9 @@ def _part(z, member, path):
         return ET.fromstring(z.read(member))
     except KeyError:
         raise damaged(path, f"it has no {member} inside it")
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, OSError) as e:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, OSError, zlib.error) as e:
+        # zlib.error is what a compressed stream broken in the middle raises, and it is no
+        # BadZipFile: the zip's directory can be whole while the text inside it is not (#340)
         raise damaged(path, f"its {member} cannot be unpacked: {e}")
     except ET.ParseError as e:
         raise damaged(path, f"its {member} is not well-formed XML: {e}")
@@ -405,15 +424,17 @@ def _w_text(el, doc):
     return _said(" ".join(lines))
 
 
-def _w_relationships(z, names, path):
-    """The document's relationships: Id -> (kind, member), the kind being the last word of the type."""
-    if "word/_rels/document.xml.rels" not in names:
+def _rels_of(z, names, path, part):
+    """The relationships of one part: Id -> (kind, member), the kind being the last word of the type."""
+    folder, name = part.rsplit("/", 1)
+    rels = f"{folder}/_rels/{name}.rels"
+    if rels not in names:
         return {}
     found = {}
-    for rel in _part(z, "word/_rels/document.xml.rels", path).iter():
+    for rel in _part(z, rels, path).iter():
         if _local(rel.tag) == "Relationship" and rel.get("Id") and rel.get("Target") \
                 and rel.get("TargetMode") != "External":
-            found[rel.get("Id")] = (rel.get("Type", "").rsplit("/", 1)[-1], _member(rel.get("Target"), "word"))
+            found[rel.get("Id")] = (rel.get("Type", "").rsplit("/", 1)[-1], _member(rel.get("Target"), folder))
     return found
 
 
@@ -424,7 +445,7 @@ def _docx(path, warn):
         body = next((el for el in root if _local(el.tag) == "body"), None)
         if body is None:
             raise damaged(path, "its word/document.xml has no body")
-        rels = _w_relationships(z, names, path)
+        rels = _rels_of(z, names, path, "word/document.xml")
 
         def load(kind):
             member = next((m for k, m in rels.values() if k == kind), None)
@@ -791,6 +812,124 @@ def _xlsx(path, warn):
     return _tidy("\n\n".join(out))
 
 
+# ── .pptx ────────────────────────────────────────────────────────────────────
+# A DECK IS A ZIP OF XML, as a .docx is, and a slide is printed under its own mark,
+# "[slide 2 of 6]", as a page of a pdf is: the number the audience counts, in the order the
+# deck shows them (the list in ppt/presentation.xml, not the order of the files). The words
+# are the <a:t> runs of the shapes in the order they are drawn, a group's shapes and a
+# table's cells (a row is its cells joined by " | ") included; the slide number and the date
+# are placeholders that hold a field and not words, and are left out. A hidden slide is
+# printed and marked, as a hidden sheet is. The speaker notes come after the slide, a line
+# each, as "[notes] ...". A chart or a diagram (SmartArt) draws its words in a part this does
+# not read, so the slide that holds one is named on stderr, and a slide with no words at all
+# is named in its place, so a slide that is a picture is never silently missing.
+P_FIELD_PLACEHOLDERS = frozenset(("sldNum", "dt"))
+PPT_DRAWN = {"chart": "a chart", "diagram": "a diagram (SmartArt)"}
+
+
+def _a_words(el):
+    """The words of one <a:p> or <a:txBody>: its runs joined, a line break as a space."""
+    out = []
+    for run in el.iter():
+        tag = _local(run.tag)
+        if tag == "t":
+            out.append(run.text or "")
+        elif tag == "br":
+            out.append(" ")
+    return _said("".join(out))
+
+
+def _a_paragraphs(body):
+    return [words for p in body if _local(p.tag) == "p" for words in [_a_words(p)] if words]
+
+
+def _a_cell(cell):
+    body = _child(cell, "txBody")
+    return " ".join(_a_paragraphs(body)) if body is not None else ""
+
+
+def _p_placeholder(shape):
+    """The kind of placeholder a shape is ("sldNum", "body"...), or "" when it is not one."""
+    ph = next((el for el in shape.iter() if _local(el.tag) == "ph"), None)
+    return (ph.get("type") or "obj") if ph is not None else ""
+
+
+def _p_shapes(tree, lines, drawn):
+    """The text of a shape tree in the order it is drawn; drawn collects the charts and diagrams."""
+    for el in tree:
+        tag = _local(el.tag)
+        if tag == "sp":
+            if _p_placeholder(el) in P_FIELD_PLACEHOLDERS:
+                continue
+            body = _child(el, "txBody")
+            if body is not None:
+                lines.extend(_a_paragraphs(body))
+        elif tag == "grpSp":
+            _p_shapes(el, lines, drawn)
+        elif tag == "AlternateContent":
+            # A choice and its fallback are one shape drawn twice: the choice is the one read
+            kept = next((c for c in el if _local(c.tag) == "Choice"), None)
+            _p_shapes(kept if kept is not None else el, lines, drawn)
+        elif tag == "graphicFrame":
+            for data in el.iter():
+                if _local(data.tag) != "graphicData":
+                    continue
+                kind = (data.get("uri") or "").rsplit("/", 1)[-1]
+                if kind == "table":
+                    for row in data.iter():
+                        if _local(row.tag) == "tr":
+                            cells = [_a_cell(c) for c in row if _local(c.tag) == "tc"]
+                            if any(cells):
+                                lines.append(" | ".join(cells))
+                elif kind in PPT_DRAWN:
+                    drawn.setdefault(kind, True)
+
+
+def _pptx(path, warn):
+    with _open_zip(path, ".pptx") as z:
+        names = set(z.namelist())
+        deck = _part(z, "ppt/presentation.xml", path)
+        rels = _rels_of(z, names, path, "ppt/presentation.xml")
+        order = [next((v for k, v in el.attrib.items() if k.endswith("}id")), "")
+                 for el in deck.iter() if _local(el.tag) == "sldId"]
+        if not order:
+            raise damaged(path, "its ppt/presentation.xml lists no slide")
+        total = len(order)
+        out, where = [], {}
+        for n, rid in enumerate(order, start=1):
+            member = rels.get(rid, ("", ""))[1]
+            if member not in names:
+                raise damaged(path, f"slide {n} is listed in the deck and missing from the file")
+            slide = _part(z, member, path)
+            tree = next((el for el in slide.iter() if _local(el.tag) == "spTree"), None)
+            lines, drawn = [], {}
+            if tree is not None:
+                _p_shapes(tree, lines, drawn)
+            for kind in drawn:
+                where.setdefault(kind, []).append(n)
+            notes = []
+            link = next((m for k, m in _rels_of(z, names, path, member).values() if k == "notesSlide"), None)
+            if link in names:
+                for shape in _part(z, link, path).iter():
+                    body = _child(shape, "txBody") if _local(shape.tag) == "sp" else None
+                    if body is not None and _p_placeholder(shape) == "body":
+                        notes.extend(f"[notes] {words}" for words in _a_paragraphs(body))
+            label = f"slide {n} of {total}" + (", hidden" if slide.get("show") in ("0", "false") else "")
+            if lines:
+                out.append("\n".join([f"[{label}]", *lines, *notes]))
+            else:
+                out.append("\n".join([f"[{label} has no text: it is blank or only pictures, and this "
+                                      "reader does not read images]", *notes]))
+    name = os.path.basename(path)
+    for kind, slides in where.items():
+        many = len(slides) > 1
+        warn(f"{name}: slide{'s' if many else ''} {', '.join(map(str, slides))} "
+             f"{'hold' if many else 'holds'} {PPT_DRAWN[kind]}, and the words and numbers drawn in "
+             f"{'them' if many else 'it'} are not read here: ask for them as a table or as text, or "
+             "read them in the original, before they go in a slide")
+    return _tidy("\n\n".join(out))
+
+
 # ── .pdf ─────────────────────────────────────────────────────────────────────
 # A PAGE IS PRINTED UNDER ITS OWN MARK, "[page 2 of 3]", so the session can say where a
 # sentence came from; the mark of a page that carries no text, or whose text is a stamp on
@@ -918,10 +1057,30 @@ def _pdf(path, warn):
     try:
         from pypdf import PdfReader
     except ImportError:
+        # -I (and -s, -S) keeps the user's own site-packages out of the path, and the machine's
+        # pypdf is usually there: saying it is not on the machine would be false, and the
+        # session would install a second copy (#340)
+        isolated = sys.flags.isolated or sys.flags.no_user_site or sys.flags.no_site
+        user_site = site.getusersitepackages() if isolated else ""
+        if user_site and importlib.machinery.PathFinder.find_spec("pypdf", [user_site]):
+            raise Absent(
+                f"pypdf is installed in {user_site}, which this Python does not read because it "
+                "runs isolated (-I, -s and -S keep the user's own packages out): run this again "
+                "without the flag, as python3 extract.py <file>"
+            )
+        how = ("get it without touching the system's Python (uv run --with pypdf python3 extract.py "
+               "<file>, or python3 -m pip install --user pypdf, with --break-system-packages when the "
+               "system manages that Python)")
+        if isolated:
+            raise Absent(
+                f"pypdf cannot be imported by this Python ({sys.executable}), which runs isolated "
+                f"(-I, -s and -S keep the user's own packages out): {how}, and run this again without "
+                "the flag, or copy the passage you need by hand"
+            )
         raise Absent(
-            "pypdf is not on this machine, and a PDF's text is not something the standard "
-            "library can read: install it (pip install pypdf) and run this again, or copy "
-            "the passage you need by hand"
+            f"pypdf cannot be imported by this Python ({sys.executable}), and a PDF's text is not "
+            f"something the standard library can read: {how}, and run this again, or copy the "
+            "passage you need by hand"
         )
     # pypdf narrates the repairs it makes to a slightly broken file; the text is the answer.
     logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -1049,7 +1208,88 @@ def _captions(path, warn):
 
 # A reader is (path, warn) -> text; warn(message) is how it says, beside the text, what it
 # printed without being able to vouch for it (an .xlsx formula the file never calculated).
-READERS = {".docx": _docx, ".xlsx": _xlsx, ".pdf": _pdf, ".vtt": _captions, ".srt": _captions}
+# The three Office kinds also read their macro-enabled, template and slide-show twins, the
+# same zip of XML under another content type (#340).
+KINDS = {
+    "word": (".docx", ".docm", ".dotx"),
+    "sheet": (".xlsx", ".xlsm", ".xltx"),
+    "slides": (".pptx", ".pptm", ".ppsx"),
+    "pdf": (".pdf",),
+}
+KIND_READERS = {"word": _docx, "sheet": _xlsx, "slides": _pptx, "pdf": _pdf}
+KIND_OF = {ext: kind for kind, exts in KINDS.items() for ext in exts}
+KIND_EXT = {kind: exts[0] for kind, exts in KINDS.items()}
+READERS = {ext: KIND_READERS[kind] for ext, kind in KIND_OF.items()} | {".vtt": _captions, ".srt": _captions}
+KIND_NAMES = {"word": "a Word document (.docx)", "sheet": "an Excel workbook (.xlsx)",
+              "slides": "a PowerPoint deck (.pptx)", "pdf": "a PDF"}
+KIND_MARK = {"word": "word/document.xml", "sheet": "xl/workbook.xml", "slides": "ppt/presentation.xml"}
+OLE_HEAD = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+# A FORMAT THIS DOES NOT READ comes back with the way to get it read: the session has no other
+# reader of its own for an old .doc or a .pptx, so "read it some other way" is no help (#340).
+OTHER_WAYS = (
+    ((".doc", ".dot", ".rtf", ".odt", ".pages"),
+     "open it in Word (or LibreOffice) and save it as .docx, or ask for it that way"),
+    ((".xls", ".xlt", ".ods", ".numbers"),
+     "open it in Excel (or LibreOffice) and save it as .xlsx, or ask for it that way"),
+    ((".ppt", ".pps", ".odp", ".key"),
+     "open it in PowerPoint and save it as .pptx, or export it as a PDF, or ask for it that way"),
+    ((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic"),
+     "this reader reads text and not pictures: look at it with the session's own image tool, and "
+     "if it is a scan of a document, ask for the document itself"),
+    ((".mp3", ".m4a", ".wav", ".mp4", ".mov", ".mkv", ".webm"),
+     "this reader reads captions and not sound or video: save the captions as .vtt or .srt "
+     "and point here"),
+)
+TAKES = ".docx, .xlsx, .pptx, .pdf, .vtt and .srt (and the .docm, .dotx, .xlsm, .xltx, .pptm and .ppsx twins)"
+
+
+def _other_way(where, extension):
+    name = os.path.basename(where)
+    for extensions, way in OTHER_WAYS:
+        if extension in extensions:
+            return f"{name} is not a format this reads ({extension}): {way}"
+    return (f'{name} is not a format this reads ("{extension or name}"): it takes {TAKES}, and a text '
+            "file (.md, .txt, .csv, .html) is read as it is, with no reader in between. Ask for it "
+            "saved as one of those, or as a PDF")
+
+
+def _sniffed(where):
+    """What the file is by its first bytes and its zip directory: a kind, "ole", or "" when unsure."""
+    with open(where, "rb") as fh:
+        head = fh.read(1024)
+    if head.startswith(OLE_HEAD):
+        return "ole"
+    if b"%PDF-" in head:
+        return "pdf"
+    if head.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(where) as z:
+                names = set(z.namelist())
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, OSError):
+            return ""
+        return next((kind for kind, member in KIND_MARK.items() if member in names), "")
+    return ""
+
+
+def _is_what_it_says(where, extension):
+    """Refuse a file that is not what its extension says it is, naming what it is (#340)."""
+    claimed = KIND_OF.get(extension)
+    if not claimed:
+        return
+    found = _sniffed(where)
+    name = os.path.basename(where)
+    if found == "ole":
+        raise Refused(
+            f"{name} is not {KIND_NAMES[claimed]}: it has a password, or it is in the old Office "
+            "format (.doc, .xls, .ppt), and this reader opens neither. Ask for a copy without a "
+            "password, saved as .docx, .xlsx or .pptx"
+        )
+    if found and found != claimed:
+        raise Refused(
+            f"{name} is {KIND_NAMES[found]}, not {KIND_NAMES[claimed]}: its extension is wrong: "
+            f"point this reader at a copy named {KIND_EXT[found]}"
+        )
 
 
 def read(where, warn=lambda message: None):
@@ -1061,12 +1301,9 @@ def read(where, warn=lambda message: None):
         raise Nowhere(f"point at a file that is there: {where} is not, or is a directory")
     extension = os.path.splitext(where)[1].lower()
     if extension not in READERS:
-        raise Refused(
-            f'read "{extension or os.path.basename(where)}" some other way: this reader takes '
-            ".docx, .xlsx, .pdf, .vtt and .srt, and a text file (.md, .txt, .csv, .html) is "
-            "read as it is, with no reader in between"
-        )
+        raise Refused(_other_way(where, extension))
     try:
+        _is_what_it_says(where, extension)
         text = READERS[extension](where, warn)
     except OSError as e:
         raise Refused(f"open {os.path.basename(where)} some other way: {e.strerror or e}")
@@ -1076,10 +1313,13 @@ def read(where, warn=lambda message: None):
     return text
 
 
+LONG_TEXT = 30_000   # bytes: past this a text is not read whole in a terminal, and the size is said
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1 or args[0].startswith("-"):
-        print("usage: python3 extract.py <file>   (.docx, .xlsx, .pdf, .vtt or .srt; the text "
+        print("usage: python3 extract.py <file>   (.docx, .xlsx, .pptx, .pdf, .vtt or .srt; the text "
               "goes to stdout)", file=sys.stderr)
         return USAGE
     warnings = []
@@ -1096,8 +1336,21 @@ def main(argv=None):
         return MACHINE_PROBLEM
     for message in warnings:
         print(f"extract: warning: {message}", file=sys.stderr)
+    size = len((text + "\n").encode("utf-8"))
+    if size > LONG_TEXT:
+        # THE SIZE IS SAID, because the text comes whole and a terminal is no place for it (#340)
+        print(f"extract: note: the text is {size} bytes in {text.count(chr(10)) + 1} lines, too long to read "
+              "whole: keep it in a file (python3 extract.py <file> > <name>.txt), see its size with "
+              "wc -c, and read it in slices (sed -n 1,200p <name>.txt), or only the part the deck needs",
+              file=sys.stderr)
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.stdout.write(text + "\n")
+    try:
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # THE READER OF THE PIPE LEFT (| head): what it asked for it has, and the file is not the
+        # problem. stdout goes to nowhere so the flush at exit does not raise it again (#340)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return 0
 
 

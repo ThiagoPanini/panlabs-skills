@@ -168,11 +168,11 @@ Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide.
 1. Na primeira linha, quando houver: o aviso de que o deck não foi renderizado nem revisto, com o motivo; o de que a checagem quebrou, com a mensagem e o que fazer; ou a reprovação que ficou no slide refeito.
 2. A mensagem central, numa linha.
 3. Pedido não atendido, quando o pedido ou a crítica pediu aparência fora do kit (cor, gradiente, fonte, sombra): uma linha, no molde «Pedido não atendido: <o quê>, porque a aparência é a do kit, única, e não muda por pedido». Nunca na primeira linha, que é dos avisos.
-4. As lacunas, cada uma com o slide e o que falta, ou a frase de que não há lacuna.
+4. As lacunas, cada uma com o slide e o que falta, ou «sem slide» quando o corte de uma crítica levou o slide dela, ou a frase de que não há lacuna.
 5. O indício que sobrou da auto-revisão, slide a slide, com a medida e o motivo de ter ficado.
 6. Os slides com passos, com o número de avanços de cada um, lido em `slides[].steps` do `check.json`.
 7. O slide simplificado, com o motivo.
-8. Onde o deck diverge do material: o que o material diz, o que a fonte primária diz e a data da leitura.
+8. Onde o deck diverge do material ou da crítica: o que um deles diz, o que a fonte primária diz e a data da leitura; quando é a crítica, também o que mudaria o slide.
 
 As conferências de narrativa não viram item da nota. Sem render, a nota abre com «Deck não renderizado nem revisto: não há Chrome nem Chromium na máquina.» Uma nota de deck renderizado, com as outras partes:
 
@@ -192,12 +192,19 @@ A crítica é texto livre, que aponta slides por número. Corrija o que ela alca
 
 A aparência é a do kit também na crítica: cor, gradiente, fonte e sombra. O pedido que a muda não se atende, o deck não muda, e a rodada diz numa linha, no item «Pedido não atendido» da nota de entrega (passo 7), que o visual é o do kit e por quê. A recusa registrada na nota de trabalho vale para as rodadas seguintes, e a retomada não a reabre.
 
-1. Guarde a versão anterior ao lado: copie o `source.html` e o `deck.html` para uma pasta `v1/` dentro da pasta do deck na primeira rodada, `v2/` na segunda, e assim por diante.
-2. Edite a fonte. Reescreva a fala de cada slide que mudou.
-3. Passe pelo laço do passo 6 com os mesmos tetos, e olhe de novo, em tamanho real, cada slide que mudou. A checagem fotografa de um slide com passos só o passo zero e o estado final: os passos do meio não têm foto, e a régua `step-order` aponta a seta que entra antes do nó que ela alcança. Cada seta ou ligação leva o `data-step` do nó em que chega.
-4. Feche a rodada dizendo o que mudou, slide a slide, com o indício e a lacuna que sobraram nesses slides.
+1. Guarde a versão anterior ao lado: copie o `source.html`, o `deck.html`, o `work-note.md` e a pasta `photos/` para uma pasta `v1/` dentro da pasta do deck na primeira rodada, `v2/` na segunda, e assim por diante. A nota e as fotos entram porque a rodada reescreve as duas, e sem a cópia não há com o que comparar.
+2. Atualize a nota de trabalho antes de editar a fonte, no lugar e não ao lado: a plateia e a mensagem central, só se a crítica as muda; a cadeia de perguntas, na ordem nova, quando a crítica alcança a narrativa; e o fato que ela traz, na lista de fatos, com a origem «crítica de <quem pediu>, <data>». Sem isso o laço do passo 6 tira da fonte o fato que a crítica trouxe, e a retomada lê uma nota que não é mais a do deck.
+3. Edite a fonte. Reescreva a fala de cada slide que mudou; o fato que só a fala antiga trazia vai para outro slide ou sai do deck de propósito, e a rodada diz qual.
+4. Passe pelo laço do passo 6 com os mesmos tetos, e olhe de novo, em tamanho real, cada slide que mudou. A checagem fotografa de um slide com passos só o passo zero e o estado final: os passos do meio não têm foto, e a régua `step-order` aponta a seta que entra antes do nó que ela alcança. Cada seta ou ligação leva o `data-step` do nó em que chega. Leia de novo, contra a lista de fatos, cada slide e cada fala que mudaram: o olhar não pega a fala que afirma o que a lista desmente.
+5. Feche a rodada dizendo o que mudou, slide a slide, com o indício e a lacuna que sobraram nesses slides, e depois as partes do passo 7 que houver, nunca as vazias. Diga que a leitura de fatos rodou e o que saiu do deck. Quando a ordem muda, o número novo vem com o antigo ao lado («02, antes 08»), porque a crítica seguinte aponta por número.
 
-A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos blocos da sequência, desligar é tirar todos os `data-step` do slide, e trocar a entrada é o `data-step-in` do bloco (`light` para Acende, `focus` para Foco; sem atributo é Surge). O critério e os tetos do passo 5 continuam valendo.
+Reordenar é refazer a cadeia de perguntas na nota, e não só trocar os slides de lugar: cada slide movido continua respondendo à pergunta dele, com o título que é a resposta, e se a crítica pede um elemento antes de outro dentro do mesmo slide, a figura também o mostra, e não só o título.
+
+O corte não apaga a lacuna. A de que o pedido ou a mensagem central dependem passa para um slide que fica, no fecho, como item com `.missing`, e a outra vai para a nota de entrega com «sem slide» no lugar do número do slide.
+
+O fato que a crítica afirma passa pela pesquisa do passo 2, como se fosse material. Se a fonte primária o desmente, vale o que você leu: o slide fica com o lido, e o fechamento diz a divergência no item «Diverge do material ou da crítica» do passo 7, com o que a mudaria, medido pela régua do próprio slide. A crítica só reverte o slide quando insiste sabendo da divergência, e então o slide leva o dado dela, com a origem e a data na linha de fonte.
+
+A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos blocos da sequência, desligar é tirar todos os `data-step` do slide, e trocar a entrada é o `data-step-in` do bloco (`light` para Acende, `focus` para Foco; sem atributo é Surge). O critério e os tetos do passo 5 continuam valendo, mas o teto é dose, não proibição como a aparência do kit: o indício é seu para julgar. O pedido explícito da crítica que passa de um teto, como sete avanços onde o teto é três, ou uma tabela onde o critério diz «nunca em lista», vence: o slide sai como pedido, o indício fica, o motivo de ele ter ficado, que é o pedido, vai na nota da rodada, e a nota oferece a versão dentro do teto.
 
 Para retomar um deck de uma sessão anterior, abra a pasta dele: lá estão o `source.html`, o `work-note.md`, o `deck.html` e as fotos. Leia a nota de trabalho e a fonte antes de mexer, e siga como numa crítica.
 

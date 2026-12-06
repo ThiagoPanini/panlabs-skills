@@ -90,7 +90,7 @@ Para cada slide, escolha a forma que melhor prova o título: número, gráfico, 
 - Unidade: uma grafia por deck, a mesma na prosa e nos gráficos. Se o texto escreve «125k», o gráfico declara `"suffix": "k"`; se escreve «125 mil», declara `"unit": "mil"`; nunca as duas no mesmo deck.
 - Linha de fonte: o slide que usa um fato pesquisado leva a origem e a data da leitura em `<p class="source">`.
 - Fala: todo slide tem a sua, em `<aside class="notes">`, com uma ou duas frases e até 30 palavras, que dizem o que o slide não mostra e não repetem o título (doutrina, § 8).
-- Passo: entra por um critério só, onde o slide desenha uma sequência que a fala percorre, como um fluxo ou um mecanismo em etapas. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide, e o título à vista no passo zero. As três entradas e as duas granularidades estão em [kit/KIT.md](kit/KIT.md) § Passos.
+- Passo: entra por um critério só, onde o slide desenha uma sequência que a fala percorre, como um fluxo ou um mecanismo em etapas. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide e no máximo um slide em cada quatro com passos, e o título à vista no passo zero. As três entradas e as duas granularidades estão em [kit/KIT.md](kit/KIT.md) § Passos.
 - Hover: nunca é posto à mão. Card, nó, linha de `.rows` e marca de gráfico reagem ao mouse sozinhos, e nenhum fato de que o argumento depende mora no hover.
 
 ## 6. Montar, medir e olhar

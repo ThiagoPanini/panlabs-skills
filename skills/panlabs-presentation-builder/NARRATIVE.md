@@ -90,7 +90,7 @@ No gabarito, cada uma das quatro partes responde a uma pergunta da plateia:
 | O que ela sabe desenhar? | 03 · O kit | 21 a 43 |
 | Como sei que funciona? | 04 · A prova | 44 a 46 |
 
-O percurso é o slide 02, e as transições dos slides 11 (laranja) e 20 (branco) mostram a alternância.
+O percurso é o slide 02, e as transições dos slides 11 (laranja) e 20 (branco) mostram a alternância. O gabarito é a exceção que a regra não segue: a parte 01 (slide 03) e a 04 (slide 44) abrem com slide comum, e só a 02 e a 03 abrem com transição. No deck novo, siga a regra e abra cada parte com a sua.
 
 ## 8. A fala
 

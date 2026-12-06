@@ -9,7 +9,11 @@
 // class reached only inside an @media block, a modifier chained onto a documented class,
 // an attribute of stage.css the catalog never names, and a class the catalog names only
 // in prose -- the catalog documents a class in code, or the session copying it cannot
-// tell the class from the word.
+// tell the class from the word. Then the two claims of #326: a class the catalog teaches
+// that no stylesheet selects (the `.to` that drew no arrow), and a Paper Mono rule outside
+// the 12 to 15 px the catalog promises that the catalog does not name as an exception (the
+// `.code` at 21 px). And the third: a count an example writes about the skill, «seis passos»
+// and «dez formas de gráfico», that the skill itself does not bear out.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -40,6 +44,24 @@ function append(real, text) {
   };
 }
 
+// A plant that changes an example copies what the ruler reads beside the catalog -- the
+// examples, SKILL.md and CHARTS.md, one folder up -- into the scratch folder, and swaps one
+// line of one example; the ruler, given the copy of the catalog, finds the rest beside it.
+const EXAMPLES = path.join(KIT, 'examples');
+function inExample(name, from, to) {
+  return (dir) => {
+    const tree = path.join(dir, 'skill');
+    fs.mkdirSync(path.join(tree, 'kit'), { recursive: true });
+    for (const f of ['SKILL.md', 'CHARTS.md']) fs.copyFileSync(path.join(SKILL, f), path.join(tree, f));
+    for (const f of ['KIT.md', 'kit.css', 'stage.css']) fs.copyFileSync(path.join(KIT, f), path.join(tree, 'kit', f));
+    fs.cpSync(EXAMPLES, path.join(tree, 'kit', 'examples'), { recursive: true });
+    const planted = path.join(tree, 'kit', 'examples', name);
+    fs.writeFileSync(planted, fs.readFileSync(planted, 'utf8').split(from).join(to));
+    return planted;
+  };
+}
+const argsInTree = (planted) => ['KIT.md', 'kit.css', 'stage.css'].map((f) => path.join(path.dirname(path.dirname(planted)), f));
+
 const PLANTS = [
   {
     real: KIT_CSS,
@@ -67,6 +89,38 @@ const PLANTS = [
   },
   {
     real: CATALOG,
+    defect: 'the catalog teaches a class, .planted-ghost, that no stylesheet of the kit selects (the .to of #326)',
+    plant: append(CATALOG, 'Draw the link with `.planted-ghost`.'),
+    fix: /\.planted-ghost[\s\S]*change KIT\.md to the class the kit draws/,
+  },
+  {
+    real: KIT_CSS,
+    defect: 'kit.css gains .planted-mono, Paper Mono at 21 px, beside the catalog\'s promise of 12 to 15 px (the .code of #326)',
+    plant: append(KIT_CSS, '.planted-mono { font-family: var(--mono); font-size: 21px; }'),
+    fix: /\.planted-mono[\s\S]*21 px[\s\S]*name \.planted-mono as the exception in the Paper Mono line of KIT\.md/,
+  },
+  {
+    real: CATALOG,
+    defect: 'the Paper Mono line of the catalog loses the exception it made for .code, which kit.css sets at 21 px',
+    plant: rewrite(CATALOG, ', menos o código (`.code`, 21)', ''),
+    fix: /\.code[\s\S]*21 px[\s\S]*name \.code as the exception in the Paper Mono line of KIT\.md/,
+  },
+  {
+    real: path.join(EXAMPLES, '13-swimlanes.html'),
+    defect: 'an example says «seis passos» (the #326 slide 13) while SKILL.md numbers its journey up to eight',
+    plant: inExample('13-swimlanes.html', '</section>', '<p class="p-20">Seis passos, nenhuma entrevista.</p>\n</section>'),
+    args: argsInTree,
+    fix: /13-swimlanes\.html[\s\S]*«seis passos»[\s\S]*SKILL\.md[\s\S]*write 8 in 13-swimlanes\.html/,
+  },
+  {
+    real: path.join(EXAMPLES, '31-showcase-charts.html'),
+    defect: 'an example says «dez formas de gráfico» (the #326 slide 31) while CHARTS.md draws nine',
+    plant: inExample('31-showcase-charts.html', '</section>', '<p class="p-20">São dez formas de gráfico.</p>\n</section>'),
+    args: argsInTree,
+    fix: /31-showcase-charts\.html[\s\S]*«dez formas de gráfico»[\s\S]*CHARTS\.md[\s\S]*write 9 in 31-showcase-charts\.html/,
+  },
+  {
+    real: CATALOG,
     defect: 'the catalog names .zone only in prose, never in code',
     plant: rewrite(CATALOG, '`.zone`', 'a classe zone'),
     fix: /document \.zone in KIT\.md, in code/,
@@ -74,7 +128,7 @@ const PLANTS = [
 ];
 
 const failures = [];
-PLANTS.forEach(({ real, defect, plant, fix }, i) => {
-  failures.push(...proofCase({ ruler, real, defect, plant, fix, args: argsWith(real), green: i === PLANTS.length - 1 }));
+PLANTS.forEach(({ real, defect, plant, fix, args }, i) => {
+  failures.push(...proofCase({ ruler, real, defect, plant, fix, args: args || argsWith(real), green: i === PLANTS.length - 1 }));
 });
 conclude('check-catalog', failures);

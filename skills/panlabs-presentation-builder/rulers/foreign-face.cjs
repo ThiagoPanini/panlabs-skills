@@ -13,8 +13,14 @@
 // Faces are tried in the element's own font-family order first, so two faces with the
 // same glyphs are told apart by the name the element asked for.
 //
-// A letter the faces lack is also missing-glyph's; an emoji is told only there, since
-// every family falls back to the same emoji face for it.
+// A character outside the faces' repertoire is missing-glyph's, and only its (#316): the
+// ruler tells the letters the faces do have. Telling the arrow typed in Inter here too
+// made a second entry whose repair, «drop the font-family written by hand», sent the
+// session after a font-family nobody wrote. The repertoire is faces.json's, read in judge.
+//
+// It reads what a text node does not hold: the marker of a list item, in the face of the
+// item, a string of list-style-type or the content of ::marker; and the value of an <input>
+// that shows text, or its placeholder, which a form control paints in the face it asks.
 //
 // One kind of text is drawn, not set, and is left out: an SVG text whose length the
 // drawing fixes (textLength with lengthAdjust="spacingAndGlyphs"), stretched to the
@@ -35,6 +41,10 @@ const LIMITS = {
 
 function embedded() {
   return JSON.parse(fs.readFileSync(FACES, 'utf8')).faces.map((f) => f.family);
+}
+
+function repertoire() {
+  return new Set([...JSON.parse(fs.readFileSync(FACES, 'utf8')).repertoire]);
 }
 
 module.exports = {
@@ -81,9 +91,8 @@ module.exports = {
         byFace[face] = (byFace[face] || '') + ch;
       }
       for (const [face, chars] of Object.entries(byFace)) {
-        const f = faces[face] || (faces[face] = { count: 0, places: [] });
-        f.count += 1;
-        if (f.places.length < 8) f.places.push({ place, asked: style.fontFamily, chars });
+        const f = faces[face] || (faces[face] = { places: [] });
+        if (f.places.length < 200) f.places.push({ place, asked: style.fontFamily, chars });
       }
     };
     const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
@@ -101,21 +110,37 @@ module.exports = {
         const text = [...String(style.content || '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join('');
         if (text.trim()) tell(text, style, `${label(el)}${pseudo}`);
       }
+      // The marker of a list item takes the face of the item: the content of ::marker, else the string of list-style-type.
+      const own = getComputedStyle(el);
+      if (own.display === 'list-item') {
+        const marker = getComputedStyle(el, '::marker');
+        const quoted = /"/.test(marker.content || '') ? marker.content : own.listStyleType;
+        const text = [...String(quoted || '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join('');
+        if (text.trim()) tell(text, marker, `${label(el)}::marker`);
+      }
+      if (el.tagName === 'INPUT' && ['text', 'search', 'url', 'email', 'tel', 'number', 'button', 'submit', 'reset'].includes(el.type)) {
+        const text = el.value || el.placeholder || '';
+        if (text.trim()) tell(text, own, label(el));
+      }
     }
     return faces;
   },
 
   judge({ slides }) {
     const allowed = embedded();
+    const has = repertoire();
     const entries = [];
     for (const { n, measured } of slides) {
-      for (const [face, { count, places }] of Object.entries(measured || {})) {
+      for (const [face, { places }] of Object.entries(measured || {})) {
         if (allowed.includes(face)) continue;
+        // The letters the faces lack are missing-glyph's; what is left is what a face of the machine painted by choice.
+        const mine = places.map((p) => ({ ...p, chars: [...p.chars].filter((ch) => has.has(ch)).join('') })).filter((p) => p.chars);
+        if (!mine.length) continue;
         const painter = face ? `the face "${face}", which is not ${allowed.join(' nor ')}` : 'a face of the machine';
-        for (const { place, asked, chars } of places.slice(0, LIMITS.shown)) {
+        for (const { place, asked, chars } of mine.slice(0, LIMITS.shown)) {
           entries.push({ slide: n, place, measure: `"${chars.slice(0, 24)}" painted in ${painter} (font-family: ${asked})` });
         }
-        if (count > LIMITS.shown) entries.push({ slide: n, place: places[LIMITS.shown].place, measure: `and ${count - LIMITS.shown} more place(s) painted in ${painter}` });
+        if (mine.length > LIMITS.shown) entries.push({ slide: n, place: mine[LIMITS.shown].place, measure: `and ${mine.length - LIMITS.shown} more place(s) painted in ${painter}` });
       }
     }
     return entries;

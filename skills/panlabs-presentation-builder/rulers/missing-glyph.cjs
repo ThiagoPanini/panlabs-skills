@@ -6,8 +6,10 @@
 // the one place the sideways ones are painted (faces.json's stageOnly, not a slide's).
 //
 // What a slide paints: every text node in it, SVG text included; the text of a
-// ::before or ::after; and the tooltip the stage paints from a mark's data-tip,
-// data-tip-label and data-tip-context. Whitespace and the characters that paint
+// ::before or ::after; the marker of a list item, a string of list-style-type or the content
+// of ::marker; the value of an <input> that shows text, or its placeholder when the value is
+// empty (#316) -- a form control paints it, and it is no text node; and the tooltip the stage
+// paints from a mark's data-tip, data-tip-label and data-tip-context. Whitespace and the characters that paint
 // nothing (soft hyphen, zero-width joiners and spaces) are left out. The presenter
 // note is not painted on a slide, so it is not read.
 const fs = require('fs');
@@ -52,6 +54,16 @@ module.exports = {
       for (const pseudo of ['::before', '::after']) {
         const content = getComputedStyle(el, pseudo).content;
         for (const m of String(content || '').matchAll(/"((?:[^"\\]|\\.)*)"/g)) add(m[1].replace(/\\(.)/g, '$1'), { place: `${label(el)}${pseudo}`, mono: mono(el) });
+      }
+      // The marker of a list item: the content of ::marker if it has one, else the string of list-style-type.
+      const style = getComputedStyle(el);
+      if (style.display === 'list-item') {
+        const marker = getComputedStyle(el, '::marker').content;
+        const quoted = /"/.test(marker || '') ? marker : style.listStyleType;
+        for (const m of String(quoted || '').matchAll(/"((?:[^"\\]|\\.)*)"/g)) add(m[1].replace(/\\(.)/g, '$1'), { place: `${label(el)}::marker`, mono: mono(el) });
+      }
+      if (el.tagName === 'INPUT' && ['text', 'search', 'url', 'email', 'tel', 'number', 'button', 'submit', 'reset'].includes(el.type)) {
+        add(el.value || el.placeholder || '', { place: label(el), mono: mono(el) });
       }
       for (const attr of ['data-tip-label', 'data-tip', 'data-tip-context']) {
         const value = el.getAttribute(attr);

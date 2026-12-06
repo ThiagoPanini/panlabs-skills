@@ -1,0 +1,11 @@
+1
+00:00:01,000 --> 00:00:03,000
+Reunião de orçamento: ação nº 3, meta de 95%.
+
+2
+00:00:04,000 --> 00:00:06,000
+Próxima revisão em março, com a coordenação.
+
+3
+00:00:07,000 --> 00:00:08,000
+Nota colada de outro arquivo: caf� pronto.

@@ -67,6 +67,14 @@
 //     percent of the chart's width, to within two points (#323: «30%» that filled half the
 //     bar, and the 47% that filled the whole box).
 //
+//   - the chart is written in the deck's language (#324): in a deck whose lang is not
+//     Portuguese no text of a chart, no value or context line of its tooltip and no
+//     accessible label carries a decimal comma or one of the Portuguese phrases the drawer
+//     writes by itself («do total», «acima da média», «Gráfico de», «Referência:»...), and a
+//     figure's data-expect-aria is the whole aria-label of its svg, word for word. The
+//     English corpus (charts/source-en.html) is the deck that pins both, and its
+//     data-expect-text and data-expect-tip pin the English spelling of each form.
+//
 // WHAT IT DELIBERATELY DOES NOT MEASURE: how far the width charts.py estimates is from the
 // painted one when nothing leaves or touches, the look of each form (the photos and the
 // self-review own it), and the tooltip's behaviour on the stage (#281).
@@ -250,6 +258,23 @@ function measureCharts() {
       }
     }
     const marks = [...svg.querySelectorAll('[data-tip]')];
+    // The deck's language (#324): the stage's lang, the one the assembler puts on it. Outside
+    // Portuguese the drawer writes English, and none of what it writes may stay Portuguese:
+    // the comma as the decimal mark, and the phrases it uses for the tooltip's context line,
+    // the key of the form and the accessible label. This runs in the page, so it names no
+    // constant of the module.
+    const lang = (slide.closest('[lang]') || document.documentElement).getAttribute('lang') || 'pt';
+    const portuguese = /^pt(?![a-z0-9])/i.test(lang);
+    const aria = svg.getAttribute('aria-label') || '';
+    const foreign = [];
+    if (!portuguese) {
+      const comma = /\d,\d{1,2}(?!\d)/;
+      const phrase = /do total|da média|na média|da referência|na referência|acima de|abaixo de|igual a|ponto anterior|desde a |até a |início da série|sem variação|sem amplitude|amplitude de|parcelas|ponto de partida|o que falta|Restante|Gráfico|Referência/i;
+      const seen = (what, s) => { if (comma.test(s) || phrase.test(s)) foreign.push(`"${s}" (${what})`); };
+      for (const t of texts) seen('text', t.s.trim());
+      for (const m of marks) { seen('tooltip value', m.getAttribute('data-tip') || ''); seen('tooltip context', m.getAttribute('data-tip-context') || ''); }
+      seen('aria-label', aria);
+    }
     const lines = (m) => ['data-tip-label', 'data-tip', 'data-tip-context'].map((a) => (m.getAttribute(a) || '').trim());
     const tips = marks.map(lines);
     const wantTips = (svg.parentElement.dataset.expectTip || '').split('||').map((s) => s.trim()).filter(Boolean);
@@ -278,6 +303,7 @@ function measureCharts() {
       name: svg.parentElement.dataset.spec || `chart ${k + 1}`,
       W, H, texts: texts.length, outside, touching, small, missing, literals: [...new Set(literals)], faint,
       stubs, twins, crowded, squeezed, bothSides, far, apart, spans,
+      lang, foreign: [...new Set(foreign)], aria, wantAria: svg.parentElement.dataset.expectAria || '',
       marks: marks.length,
       bare: tips.filter((t) => t.some((line) => !line)).length,
       echo: tips.filter(([l, v, c]) => c && (c === l || c === v)).map(([l, , c]) => `"${l}" carries "${c}"`),
@@ -339,6 +365,16 @@ function judge(chart, n) {
     ok = false;
     red(`${where}: ${s} (data-expect-span)`,
       'make charts.py draw each mark as long as its value says -- a share of a whole in percent over that whole, a bar over the "max" the declaration gives -- and never over the largest value alone');
+  }
+  if (chart.foreign.length) {
+    ok = false;
+    red(`${where}: the deck is in "${chart.lang}" and the chart writes Portuguese in it: ${chart.foreign.slice(0, 3).join('; ')}${chart.foreign.length > 3 ? ` (${chart.foreign.length} in all)` : ''}`,
+      'make charts.py write every text of the chart in the deck\'s language -- the decimal and thousands marks, the tooltip\'s context line, the form\'s name and the rest of the accessible label -- from the lang assemble.py hands to charts.draw');
+  }
+  if (chart.wantAria && chart.aria !== chart.wantAria) {
+    ok = false;
+    red(`${where}: the accessible label reads "${chart.aria}", and data-expect-aria asks for "${chart.wantAria}"`,
+      'make charts.py write the aria-label as the declaration gives it: the form\'s name, what the chart measures, the unit and the data, then the reference, in the deck\'s language');
   }
   if (chart.bothSides) {
     ok = false;

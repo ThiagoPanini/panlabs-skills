@@ -11,13 +11,17 @@
 // letter, two cut names that read alike, two big numbers closer than half their size, names
 // set over their bars with no more room above than below, value labels on both sides of
 // their marks, a value written far from its own mark, and a box too narrow for its names
-// (the drawer refuses it, and the ruler reports what the assembler said).
+// (the drawer refuses it, and the ruler reports what the assembler said). Two plants more
+// (#324): a deck in English whose chart writes a decimal comma, a «do total» and «Gráfico de»
+// (the English corpus is the real one there, and must stay green), and an accessible label
+// that is not the one the figure's data-expect-aria gives.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, plantInSlide, conclude } = require('./proof_driver.cjs');
 
 const RULER = path.join(__dirname, 'check-charts.cjs');
 const CORPUS = path.resolve(__dirname, '..', 'charts', 'source.html');
+const CORPUS_EN = path.resolve(__dirname, '..', 'charts', 'source-en.html');
 
 // A 400 x 240 chart: one mark that carries its label, value and context, and the planted text.
 function chart(name, text, attrs = '', tip = 'data-tip-label="Um" data-tip="12" data-tip-context="40% do total"') {
@@ -40,10 +44,10 @@ const ink = (x, y, size, text, extra = '') => `<text x="${x}" y="${y}" font-size
 const CROWDED = ['Norte', 'Sul', 'Leste', 'Oeste', 'Centro', 'Litoral', 'Serra', 'Vale', 'Planalto', 'Campos', 'Agreste', 'Sertão',
   'Pampa', 'Cerrado', 'Mata', 'Delta'].map((name, i) => `["${name}", ${10 + 3 * i}]`).join(', ');
 
-function plantChart(html) {
+function plantChart(html, corpus = CORPUS) {
   return (dir) => {
     const planted = path.join(dir, 'source.html');
-    fs.writeFileSync(planted, plantInSlide(fs.readFileSync(CORPUS, 'utf8'), 1, html));
+    fs.writeFileSync(planted, plantInSlide(fs.readFileSync(corpus, 'utf8'), 1, html));
     return planted;
   };
 }
@@ -195,5 +199,27 @@ conclude('check-charts', [
     defect: 'a chart declared in the corpus copy asks for sixteen columns in a box too narrow for their names',
     plant: plantChart(`<figure class="chart" data-spec="planted-narrow"><script type="application/json">{"form": "columns", "width": 560, "height": 300, "data": [${CROWDED}]}</script></figure>`),
     fix: /did not draw a declared chart -- slide 1: chart not drawn \(form: columns\): columns: the name "Norte" does not fit its column at 12 px[^\n]*\n\s+→ change the declaration as the warning says/,
+  }),
+  // #324: a chart in a deck whose lang is English, drawn as the Portuguese drawer wrote it before.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS_EN,
+    defect: 'a chart in the English corpus copy writes a decimal comma, «do total» and «Gráfico de»',
+    plant: plantChart('<figure class="chart" data-spec="planted-portuguese">'
+      + '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240" fill="none" role="img" aria-label="Gráfico de barras, hours waiting, em h: Payments 1.234,50">'
+      + '<rect x="0" y="80" width="300" height="40" style="fill:var(--bar)" data-tip-label="Payments" data-tip="1.234,50 h" data-tip-context="47% do total"></rect>'
+      + '<text x="20" y="40" font-size="20" style="fill:var(--ink)">1.234,50 h</text></svg></figure>', CORPUS_EN),
+    fix: /planted-portuguese[^\n]*the deck is in "en" and the chart writes Portuguese in it: "1\.234,50 h" \(text\)[^\n]*\n\s+→ make charts.py write every text of the chart in the deck's language/,
+  }),
+  // #324: the accessible label the figure pins is not the one the svg carries.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy carries an aria-label other than the one its data-expect-aria gives',
+    plant: plantChart('<figure class="chart" data-spec="planted-aria" data-expect-aria="Bar chart, hours, in h: Payments 12">'
+      + '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240" fill="none" role="img" aria-label="Gráfico de barras, hours, em h: Payments 12">'
+      + '<rect x="0" y="80" width="300" height="40" style="fill:var(--bar)" data-tip-label="Payments" data-tip="12 h" data-tip-context="3 h above the mean"></rect></svg></figure>'),
+    fix: /planted-aria[^\n]*the accessible label reads "Gráfico de barras, hours, em h: Payments 12", and data-expect-aria asks for "Bar chart, hours, in h: Payments 12"\n\s+→ make charts.py write the aria-label as the declaration gives it/,
   }),
 ]);

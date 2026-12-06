@@ -2,7 +2,7 @@
 
 <section class="slide" data-head="s03-line">
 <div class="body center">
-<figure class="chart" data-spec="s03-line" data-expect-tip="2026|44%|14% acima da média"><script type="application/json">
+<figure class="chart" data-spec="s03-line" data-expect-tip="2026|44%|14 p.p. acima da média"><script type="application/json">
 {"form": "line", "width": 1152, "height": 400, "unit": "%", "area": true, "about": "Adultos americanos que já usaram o ChatGPT", "x": ["2023", "2024", "2025", "2026"], "values": [18, 23, 34, 44], "highlight": "2026"}
 </script></figure>
 </div>
@@ -38,7 +38,7 @@
 
 <section class="slide" data-head="s32-bars">
 <div class="body center">
-<figure class="chart" data-spec="s32-bars" data-expect-tip="Chart.js|213 kB|3,3% do total"><script type="application/json">
+<figure class="chart" data-spec="s32-bars" data-expect-tip="Chart.js|213 kB|868 kB abaixo da média"><script type="application/json">
 {"form": "bars", "width": 1152, "height": 404, "unit": "kB", "about": "Peso minificado de cada biblioteca", "highlight": "SVG próprio da skill", "data": [["SVG próprio da skill", 0], ["uPlot", 51], ["Chart.js", 213], ["Highcharts", 280], ["ECharts", 1122], ["Plotly", 4821]], "reference": {"value": 109, "label": "um deck inteiro"}}
 </script></figure>
 </div>
@@ -47,7 +47,7 @@
 
 <section class="slide" data-head="s33-columns">
 <div class="body center">
-<figure class="chart" data-spec="s33-columns" data-expect-tip="slide comum, com tópicos|41,5|66% do total"><script type="application/json">
+<figure class="chart" data-spec="s33-columns" data-expect-tip="slide comum, com tópicos|41,5|10,1 acima da média"><script type="application/json">
 {"form": "columns", "width": 780, "height": 404, "about": "Palavras por slide", "highlight": "slide de afirmação e prova", "data": [["slide comum, com tópicos", 41.5], ["slide de afirmação e prova", 21.2]]}
 </script></figure>
 </div>
@@ -65,7 +65,7 @@
 
 <section class="slide" data-head="s35-slope">
 <div class="body center">
-<figure class="chart" data-spec="s35-slope" data-expect-tip="Tinta · Paleta nova · fundo #0A0A0A|19,8|+2,8 desde Tema antigo · fundo #141414"><script type="application/json">
+<figure class="chart" data-spec="s35-slope" data-expect-tip="Tinta · Paleta nova · fundo #0A0A0A|19,8|+2,8 desde tema antigo · fundo #141414"><script type="application/json">
 {"form": "slope", "width": 1152, "height": 396, "about": "Contraste de cada cor contra o fundo", "columns": ["Tema antigo · fundo #141414", "Paleta nova · fundo #0A0A0A"], "data": [{"label": "Tinta", "values": [17.0, 19.8]}, {"label": "Apoio", "values": [7.2, 6.1]}, {"label": "Acento", "values": [7.0, 7.5]}], "highlight": ["Acento", "Tinta"], "reference": {"value": 4.5, "label": "mínimo para texto"}}
 </script></figure>
 </div>
@@ -642,4 +642,67 @@
 </script></figure>
 </div>
 <aside class="notes">x-diverging-thousands-card, do #323: milhares em cartão: nenhum texto desce abaixo de 12 px (C-075).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-unit-k">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-unit-k" data-expect-text="46k|125k"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 404, "unit": "k", "about": "Tokens na janela até a primeira escrita", "data": [["Sessão sem o protocolo", 125], ["Sessão sob o protocolo", 46]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-unit-k, do #324: a unidade «k» é multiplicador e cola no número, como o suffix: «46k», não «46 k» (C-087).</aside>
+</section>
+
+<section class="slide" data-head="x-range-prefix-unit">
+<div class="body center">
+<figure class="chart" data-spec="x-range-prefix-unit" data-expect-text="R$ 95,00 a R$ 300,00|R$ 470,25 a R$ 2.330,00" data-expect-tip="Ônibus leito|R$ 95,00 a R$ 300,00|amplitude de R$ 205,00"><script type="application/json">
+{"form": "range", "width": 1152, "height": 400, "unit": "R$", "about": "Preço da passagem", "data": [{"label": "Ônibus leito", "from": 95, "to": 300}, {"label": "Trem noturno", "from": 470.25, "to": 2330}]}
+</script></figure>
+</div>
+<aside class="notes">x-range-prefix-unit, do #324: a moeda vem antes dos dois números da faixa, não só do segundo: «R$ 95,00 a R$ 300,00» (C-085).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-tiny">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-tiny" data-expect-text="0,0004|0,0012|0,0009" data-expect-tip="Tolerância|0,0004|0,0004 abaixo da média"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 404, "about": "Erro de cada método", "data": [["Tolerância", 0.0004], ["Folga", 0.0012], ["Desvio", 0.0009]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-tiny, do #324: valor abaixo de 0,001 não vira «0,000»: o teto de três casas subiu, e a conta da tooltip usa as casas do dado (C-086).</aside>
+</section>
+
+<section class="slide" data-head="x-bars-rates">
+<div class="body center">
+<figure class="chart" data-spec="x-bars-rates" data-expect-tip="Pagamento|92%|35 p.p. acima da média||Cadastro|39%|18 p.p. abaixo da média"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 404, "unit": "%", "about": "Estabelecimentos que fazem cada etapa", "data": [["Pagamento", 92], ["Cadastro", 39], ["Busca", 40]]}
+</script></figure>
+</div>
+<aside class="notes">x-bars-rates, do #324: taxas independentes não são partes de um todo, então a tooltip não diz «do total»; e a diferença entre porcentagens sai em pontos percentuais (C-084).</aside>
+</section>
+
+<section class="slide" data-head="x-columns-years">
+<div class="body center">
+<figure class="chart" data-spec="x-columns-years" data-expect-tip="2025|223,9|102,1 acima da média||2020|19,7|102,1 abaixo da média"><script type="application/json">
+{"form": "columns", "width": 780, "height": 404, "about": "Vendas por ano", "data": [["2020", 19.7], ["2025", 223.9]]}
+</script></figure>
+</div>
+<aside class="notes">x-columns-years, do #324: anos de venda não somam um todo, então a tooltip compara com a média e não escreve «do total» (C-084).</aside>
+</section>
+
+<section class="slide" data-head="x-columns-total-declared">
+<div class="body center">
+<figure class="chart" data-spec="x-columns-total-declared" data-expect-tip="Pagamentos|600|60% do total||Mobile|100|10% do total"><script type="application/json">
+{"form": "columns", "width": 780, "height": 404, "context": "total", "about": "Chamados por canal", "data": [["Pagamentos", 600], ["Busca", 300], ["Mobile", 100]]}
+</script></figure>
+</div>
+<aside class="notes">x-columns-total-declared, do #324: «do total» continua valendo quando a declaração pede «context»: «total» e as colunas são partes de um todo (C-084).</aside>
+</section>
+
+<section class="slide" data-head="x-slope-pp">
+<div class="body center">
+<figure class="chart" data-spec="x-slope-pp" data-expect-tip="Margem · 2025|10,2%|+4,5 p.p. até janeiro a outubro de 2026||Margem · Janeiro a outubro de 2026|14,7%|+4,5 p.p. desde 2025"><script type="application/json">
+{"form": "slope", "width": 1152, "height": 396, "unit": "%", "about": "Margem da loja", "columns": ["2025", "Janeiro a outubro de 2026"], "data": [{"label": "Margem", "values": [10.2, 14.7]}]}
+</script></figure>
+</div>
+<aside class="notes">x-slope-pp, do #324: a mudança de uma porcentagem para outra sai em pontos percentuais («+4,5 p.p.»), e o nome da coluna entra na frase com inicial minúscula (C-084).</aside>
 </section>

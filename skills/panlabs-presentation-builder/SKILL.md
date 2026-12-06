@@ -222,7 +222,7 @@ Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>`, 
 </section>
 ```
 
-- Idioma: o `lang` do `<title>`, `pt-BR` quando falta. O montador o põe na página e no palco, e a lista de teclas sai em português para `pt` e em inglês para qualquer outro.
+- Idioma: o `lang` do `<title>`, `pt-BR` quando falta. O montador o põe na página e no palco, e a lista de teclas e o texto que o desenhador escreve nos gráficos (o número, a linha de contexto da tooltip e o rótulo acessível) saem em português para `pt` e em inglês para qualquer outro.
 - Faixa de cabeçalho: o montador a escreve, com o `data-head` à esquerda e o contador `03 / 12` à direita. `data-head-right="29.11.2026"` troca o contador por outro texto, como a data na capa, e `data-head="none"` tira a faixa do slide.
 - Fundo de exceção: `class="slide on-accent"` é o fundo laranja e `class="slide on-white"` o fundo branco, para transição e encerramento. Os dois redefinem os tokens, e as peças acompanham.
 - Fala: `<aside class="notes">` sai do slide e vai para o painel de notas (tecla `n`).

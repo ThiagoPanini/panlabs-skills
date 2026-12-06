@@ -94,8 +94,12 @@
 #                        browser -- no text out of its box, none touching another, none under
 #                        12 px, every mark with label, value and a context sum, colours
 #                        by token -- and so is the smoke deck's chart on the dark, the orange
-#                        and the white ground. It stands on layer 2: the browser client and
-#                        the assembled single file are what it measures through.
+#                        and the white ground. The English corpus, charts/source-en.html, is
+#                        the same measure on a deck whose lang is en (#324): the number's marks,
+#                        the tooltip's context line and the accessible label come out in English,
+#                        each spelling pinned by data-expect-text, -tip and -aria. It stands on
+#                        layer 2: the browser client and the assembled single file are what it
+#                        measures through.
 #
 #   6  THE REFERENCE     check-reference proves it measures (a token's colour swapped on
 #                        one slide of a copy must go red naming that slide, the share of
@@ -346,6 +350,7 @@ step "charts/ · every spec of the corpus" node "$HERE/check-charts.cjs" "$WORKB
 step "decks/smoke · the chart on three grounds" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/smoke/source.html"
 step "decks/kit-examples · its declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/kit-examples/source.html"
 step "decks/context-economy · its declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
+step "charts/ · the English corpus" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source-en.html"
 end_layer 5
 
 echo

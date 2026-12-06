@@ -1,5 +1,5 @@
 {
-  "slides": 6,
+  "slides": 8,
   "background": "#0A0A0A",
   "backgrounds": {},
   "icons": {
@@ -24,9 +24,14 @@
     "slide 4: data-step-in=\"acende\" is now \"light\"",
     "slide 4: chart not drawn (form: spark): spark: \"highlight\": \"último\" is now \"last\"",
     "slide 5: chart not drawn: the figure holds no <script type=\"application/json\"> declaration",
-    "slide 6: chart drawn, but its years 2012, 2019, 2022, 2024, 2025 are 7, 3, 2, 1 years apart"
+    "slide 6: chart drawn, but its years 2012, 2019, 2022, 2024, 2025 are 7, 3, 2, 1 years apart",
+    "slide 7: data-step skips 1, 2",
+    "slide 8: data-step=\"0\" is not a whole number from 1 up",
+    "slide 8: data-step=\"abc\" is not a whole number from 1 up"
   ],
   "steps": {
-    "4": 1
+    "4": 1,
+    "7": 3,
+    "8": 1
   }
 }

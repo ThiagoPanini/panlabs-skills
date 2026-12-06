@@ -194,7 +194,7 @@ A aparência é a do kit também na crítica: cor, gradiente, fonte e sombra. O 
 
 1. Guarde a versão anterior ao lado: copie o `source.html` e o `deck.html` para uma pasta `v1/` dentro da pasta do deck na primeira rodada, `v2/` na segunda, e assim por diante.
 2. Edite a fonte. Reescreva a fala de cada slide que mudou.
-3. Passe pelo laço do passo 6 com os mesmos tetos, e olhe de novo, em tamanho real, cada slide que mudou.
+3. Passe pelo laço do passo 6 com os mesmos tetos, e olhe de novo, em tamanho real, cada slide que mudou. A checagem fotografa de um slide com passos só o passo zero e o estado final: os passos do meio não têm foto, e a régua `step-order` aponta a seta que entra antes do nó que ela alcança. Cada seta ou ligação leva o `data-step` do nó em que chega.
 4. Feche a rodada dizendo o que mudou, slide a slide, com o indício e a lacuna que sobraram nesses slides.
 
 A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos blocos da sequência, desligar é tirar todos os `data-step` do slide, e trocar a entrada é o `data-step-in` do bloco (`light` para Acende, `focus` para Foco; sem atributo é Surge). O critério e os tetos do passo 5 continuam valendo.

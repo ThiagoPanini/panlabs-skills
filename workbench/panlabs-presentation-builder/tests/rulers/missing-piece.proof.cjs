@@ -48,7 +48,7 @@ conclude('missing-piece', [
     plant: (source) => withSlide(source, 2, slideOf({
       title: 'Três cards e uma lacuna.',
       subtitle: 'O quarto card diz, tracejado, que é uma lacuna: não tem peça nenhuma de propósito.',
-      body: '<div class="body center"><div class="grid cols-2" style="height:372px">'
+      body: '<div class="body center"><div class="grid cols-2" style="height:420px">'
         + card(corner('undo-2', '164'), 'Devolve ao autor', 'Texto mal formalizado.')
         + card(corner('paperclip', '2.286'), 'Apensa a outro', 'Já tramita proposta parecida.')
         + card(corner('split', '73'), 'Manda às comissões', 'As de mérito e a de Justiça.')

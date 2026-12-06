@@ -3,8 +3,9 @@
 // the line and how far, and the check still exits 0 -- out-of-frame fails only what leaves
 // the frame, so these plants never trip it.
 //
-// Three plants: a source line 40 px past the right margin (the defect the cold runs let
-// through, C2 slide 07 and C3 slide 08), one about 5 px past it, and a card whose box runs
+// Three plants: a source line about 20 px past the right margin (the defect the cold runs let
+// through, C2 slide 07 and C3 slide 08; it stays 40 px inside the frame, since a line that
+// ends past the frame is out-of-frame's failure, #312), one about 5 px past it, and a card whose box runs
 // 12 px past it. Two plants sit on the right side of the line and the ruler must leave them
 // alone: the same source line 2 px short of the margin, and a card that ends on it.
 // approvedClean holds the line from the other side: the 58 approved slides list nothing.
@@ -25,8 +26,8 @@ conclude('text-margin', [
   ...rulerCase({
     ruler: 'text-margin',
     output: 'hints',
-    defect: 'slide 2 sets a source line that runs about 40 px past the right margin',
-    plant: (source) => withSlide(source, 2, withSource(`${LONG} um trecho`)),
+    defect: 'slide 2 sets a source line that runs about 20 px past the right margin',
+    plant: (source) => withSlide(source, 2, withSource(`${LONG} etc.`)),
     expect: { slide: 2, measure: /^\d+(\.\d)? px past the safe margin/ },
   }),
   ...rulerCase({

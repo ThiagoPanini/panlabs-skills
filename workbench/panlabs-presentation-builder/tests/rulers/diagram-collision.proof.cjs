@@ -9,6 +9,11 @@
 // quiet cases are what the same ruler used to accuse and must not: a wire onto the slanted
 // edge of a decision, a node in the empty corner of its bounding box, a label clear of the ring.
 //
+// The cases of #313 (C-036) are the size of text inside an svg that does not draw at the scale
+// of the slide: a label of 10 units in a viewBox that magnifies three times is 30 px tall on the
+// screen, and a wire through it is a wire through text; a label of 60 units in a viewBox that
+// shrinks to half is 30 px too, and a wire under its baseline is not.
+//
 // Every plant goes into the smoke deck's own diagram, slide 6: a host of 1152 × 360 with
 // four nodes, two labels, a zone around the node «Constrói» and four wires. The smoke deck
 // is the clean run, so that zone, with two wires crossing its edge, is already proof that a
@@ -27,6 +32,14 @@ const { rulerCase, conclude, renderCheck, entriesOf, SKILL, SMOKE } = require('.
 const RULER = 'diagram-collision';
 const LAST_WIRE = '<path class="arrowhead is-accent dashed" d="M656 300 H972 V136"></path>';
 const LAST_BOX = '<div class="zone" style="left:780px;top:20px;width:372px;height:140px"></div>';
+// A wire from «Origem» to «Destino» along y = 180, and an svg that holds one label and draws at
+// the scale of its viewBox: the label's ink is what the wire does or does not run through.
+const SCALED = (viewBox, size, x, y, text) => [
+  '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 180 H912"></path></svg>',
+  '<div class="node" style="left:0;top:140px;width:240px;height:80px">Origem</div>',
+  '<div class="node" style="left:912px;top:140px;width:240px;height:80px">Destino</div>',
+  `<svg viewBox="${viewBox}" style="position:absolute;left:300px;top:100px;width:384px;height:120px"><text x="${x}" y="${y}" font-size="${size}" fill="currentColor">${text}</text></svg>`,
+].join('\n');
 const BUILT = 'style="left:792px;top:46px;width:360px;height:88px">Constrói';
 
 // Puts `addition` right after `anchor`, which must occur exactly once: a plant that finds
@@ -189,6 +202,17 @@ const failures = [
       s = wire(s, 'M296 300 H120 V150');
       return after(s, BUILT, '').replace(BUILT, BUILT.replace('height:88px', 'height:88px;padding:0'));
     },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 runs a wire 6 px under the middle of a label of 10 units in a viewBox that magnifies three times: 30 px of text on the screen (#313)',
+    plant: (source) => redraw(source, SCALED('0 0 128 40', 10, 4, 28, 'Planted label')),
+    expect: { slide: 6, measure: /^wire runs \d+ px through the text$/ },
+  }),
+  ...quietCase({
+    defect: 'slide 6 runs a wire 12 px under the middle of a label of 60 units in a viewBox that shrinks to half: 30 px on the screen, ink apart from the wire (#313)',
+    plant: (source) => redraw(source, SCALED('0 0 768 240', 60, 20, 157, 'Reduced label')),
   }),
 ];
 conclude(RULER, failures);

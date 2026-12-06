@@ -706,3 +706,57 @@
 </div>
 <aside class="notes">x-slope-pp, do #324: a mudança de uma porcentagem para outra sai em pontos percentuais («+4,5 p.p.»), e o nome da coluna entra na frase com inicial minúscula (C-084).</aside>
 </section>
+
+<section class="slide" data-head="x-diverging-card-brl">
+<div class="body center">
+<figure class="chart" data-spec="x-diverging-card-brl" data-expect-said='the numbers of "Norte", "Sul", "Leste", "Oeste" are not written'><script type="application/json">
+{"form": "diverging", "width": 300, "height": 170, "unit": "R$", "sides": ["contra", "a favor"], "data": [{"label": "Norte", "values": [1250.5, 470.25]}, {"label": "Sul", "values": [470.25, 2330]}, {"label": "Leste", "values": [2330, 1050.75]}, {"label": "Oeste", "values": [1050.75, 1250.5]}]}
+</script></figure>
+</div>
+<aside class="notes">x-diverging-card-brl, do #328: valor em reais num cartão: a caixa não deixa coluna para os oito números, e o desenhador diz que não os escreveu (C-073).</aside>
+</section>
+
+<section class="slide" data-head="x-slope-card-brl">
+<div class="body center">
+<figure class="chart" data-spec="x-slope-card-brl" data-expect-said='the names "Norte", "Sul", "Leste", "Oeste" are not written, only their values'><script type="application/json">
+{"form": "slope", "width": 300, "height": 170, "unit": "R$", "columns": ["2024", "2025"], "data": [["Norte", 1250.5, 470.25], ["Sul", 470.25, 2330], ["Leste", 2330, 1050.75], ["Oeste", 1050.75, 1250.5]]}
+</script></figure>
+</div>
+<aside class="notes">x-slope-card-brl, do #328: quatro linhas num cartão: sobram os valores e faltam os quatro nomes, e o desenhador avisa (C-073).</aside>
+</section>
+
+<section class="slide" data-head="x-share-card-parts">
+<div class="body center">
+<figure class="chart" data-spec="x-share-card-parts" data-expect-said='the parts "Sul", "Oeste" are not on the slide, only in their tooltips'><script type="application/json">
+{"form": "share", "width": 300, "height": 170, "unit": "R$", "data": [["Norte", 1250500], ["Sul", 470250], ["Leste", 2330000], ["Oeste", 1050750]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-card-parts, do #328: quatro partes em reais num cartão: duas saem do slide e ficam só na dica, e o desenhador avisa (C-073).</aside>
+</section>
+
+<section class="slide" data-head="x-share-card-nine">
+<div class="body center">
+<figure class="chart" data-spec="x-share-card-nine" data-expect-said='the names and the percents of "Suporte"||cannot sit over its part, so a hairline ties it to the part'><script type="application/json">
+{"form": "share", "width": 300, "height": 170, "data": [["Suporte", 22], ["Vendas", 14], ["Marketing", 9.5], ["Produto", 8], ["Financeiro", 6], ["Jurídico", 4], ["Pessoas", 3], ["Diretoria", 2], ["Outros", 31.5]]}
+</script></figure>
+</div>
+<aside class="notes">x-share-card-nine, do #328: nove partes num cartão: nome e percentual saem, o número vai preso por fio e as menores saem do slide; o desenhador avisa de cada perda (C-072, C-073).</aside>
+</section>
+
+<section class="slide" data-head="x-line-point-lost">
+<div class="body center">
+<figure class="chart" data-spec="x-line-point-lost" data-expect-said='the value of the point "P4" is not written'><script type="application/json">
+{"form": "line", "width": 380, "height": 300, "x": ["P1", "P2", "P3", "P4", "P5", "P6"], "values": [480, 4800, 4800, 3100, 75, 95]}
+</script></figure>
+</div>
+<aside class="notes">x-line-point-lost, do #328: seis pontos em 380 x 300: o valor do quarto ponto não tem lugar ao lado da linha, e o desenhador avisa (C-073).</aside>
+</section>
+
+<section class="slide" data-head="x-diverging-notes-dropped">
+<div class="body center">
+<figure class="chart" data-spec="x-diverging-notes-dropped" data-expect-said='the notes of "Mais claro", "Usaria de novo"'><script type="application/json">
+{"form": "diverging", "width": 560, "height": 200, "sides": ["discordam", "concordam"], "data": [{"label": "Mais claro", "note": "depois da apresentação", "values": [8, 81]}, {"label": "Usaria de novo", "note": "depois da apresentação", "values": [11, 76]}, {"label": "Indicaria", "note": "depois da apresentação", "values": [14, 71]}, {"label": "Voltaria", "note": "depois da apresentação", "values": [17, 66]}, {"label": "Aprovou", "note": "depois da apresentação", "values": [20, 61]}, {"label": "Entendeu", "note": "depois da apresentação", "values": [23, 56]}]}
+</script></figure>
+</div>
+<aside class="notes">x-diverging-notes-dropped, do #328: seis linhas com nota em 560 x 200: as linhas ficam juntas demais e as notas saem de baixo dos nomes, e o desenhador avisa (C-073).</aside>
+</section>

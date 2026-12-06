@@ -264,14 +264,16 @@ def draw_figure(match, number, lang=LANG):
 def draw_chart(opening, raw, number, before='', after='', lang=LANG):
     """A declared chart is drawn by charts.py into its own figure, in the deck's language (#324),
     with what stood beside the declaration kept beside the drawing. One that cannot be drawn
-    stays marked at the size it declared, and the warning says what to change."""
+    stays marked at the size it declared, and the warning says what to change. One that is drawn
+    but with a number, a name or a part left out, or a number tied to its part by a hairline, is
+    warned too, one line for each kind of loss (#328)."""
     try:
         spec = json.loads(raw, parse_float=Decimal)
     except json.JSONDecodeError as error:
         spec, reason = {}, 'its spec is not JSON: %s -- write the declaration as one JSON object' % error
     else:
         try:
-            svg = charts.draw(spec, lang)
+            svg, left_out = charts.draw(spec, lang)
         except charts.SpecError as error:  # the drawer's message names what to change
             reason = str(error)
         except Exception as error:  # a drawer defect must not stop the deck: it stays visible
@@ -281,7 +283,7 @@ def draw_chart(opening, raw, number, before='', after='', lang=LANG):
             if ignored:
                 warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
                                 'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
-            for note in charts.advice(spec):
+            for note in charts.advice(spec) + left_out:
                 warnings.append('slide %d: chart drawn, but %s' % (number, note))
             extra = clip(FIGCAPTION.sub('', before + after))
             if extra:

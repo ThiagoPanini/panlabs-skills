@@ -14,7 +14,9 @@
 // (the drawer refuses it, and the ruler reports what the assembler said). Two plants more
 // (#324): a deck in English whose chart writes a decimal comma, a «do total» and «Gráfico de»
 // (the English corpus is the real one there, and must stay green), and an accessible label
-// that is not the one the figure's data-expect-aria gives.
+// that is not the one the figure's data-expect-aria gives. Two plants more (#328): a mark whose
+// value is written nowhere with nothing said by the assembler, and a figure that pins a sentence
+// the assembler does not print (the real corpus, green, is what pins the sentences it does).
 const fs = require('fs');
 const path = require('path');
 const { proofCase, plantInSlide, conclude } = require('./proof_driver.cjs');
@@ -221,5 +223,25 @@ conclude('check-charts', [
       + '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240" fill="none" role="img" aria-label="Gráfico de barras, hours, em h: Payments 12">'
       + '<rect x="0" y="80" width="300" height="40" style="fill:var(--bar)" data-tip-label="Payments" data-tip="12 h" data-tip-context="3 h above the mean"></rect></svg></figure>'),
     fix: /planted-aria[^\n]*the accessible label reads "Gráfico de barras, hours, em h: Payments 12", and data-expect-aria asks for "Bar chart, hours, in h: Payments 12"\n\s+→ make charts.py write the aria-label as the declaration gives it/,
+  }),
+  // #328: a value the drawing wrote nowhere, and the assembler said nothing about it -- the chart is
+  // written by hand, so no "chart drawn, but ..." line can exist for it.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy has a mark whose value is written nowhere and the assembler says nothing',
+    plant: plantChart(drawn('planted-unsaid', '', mark('rect', 'x="0" y="20" width="300" height="40"', 'Um', '12') + mark('rect', 'x="0" y="100" width="200" height="40"', 'Dois', '8')
+      + ink(320, 48, 20, '12'))),
+    fix: /planted-unsaid[^\n]*1 of 2 mark\(s\) have their value written nowhere in the chart, and the assembler said nothing about them: "Dois" = 8\n\s+→ make charts.py call Canvas.leave_out wherever a form gives up a value/,
+  }),
+  // #328: a figure that pins what the assembler must say, and the assembler says nothing.
+  ...proofCase({
+    ruler: RULER,
+    real: CORPUS,
+    green: false,
+    defect: 'a chart in the corpus copy pins, in data-expect-said, a sentence the assembler does not print',
+    plant: plantChart(drawn('planted-said', ` data-expect-said='the numbers of "Norte" are not written'`, mark('rect', 'x="0" y="20" width="300" height="40"', 'Um', '12') + ink(320, 48, 20, '12'))),
+    fix: /planted-said[^\n]*the assembler did not say "the numbers of "Norte" are not written" about this chart, which data-expect-said asks for \(it said: nothing\)\n\s+→ make charts.py leave out the text it gives up/,
   }),
 ]);

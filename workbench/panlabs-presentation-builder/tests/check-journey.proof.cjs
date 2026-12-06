@@ -27,6 +27,9 @@
 // report unnamed, the photo for every slide, the new look of a pass left to the slide that changed, the loop
 // that never ends at a clean check, the defect only the eye saw with no place in the note, the critique round
 // without the sheet, and the examples read by their sheets first.
+// The hints family (#332) plants a hint that is a gate again: the sentence "Indício não abre passe" cut out of step 6, the
+// hint left with no line of the delivery note to go to, the hint of a kit rule that waits for the note with the others, and
+// the item of step 7 that asks a reason for every hint that was left.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -378,12 +381,12 @@ const PLANTS = [
   },
   {
     defect: 'step 6 never ends the loop at a clean first check, so a clean deck still pays three passes of the eye',
-    plant: editInStep(6, (line) => line.replace(/sem reprovação nem indício/gi, 'sem nada')),
-    fix: /look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure and no hint/,
+    plant: editInStep(6, (line) => line.replace(/sem reprovação/gi, 'sem nada')),
+    fix: /look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure, and a sheet/,
   },
   {
     defect: 'the defect only the eye saw has no place in the delivery note of step 7',
-    plant: editInStep(7, (line) => line.replace(/, e o defeito que só o olho viu[^.]*/gi, '')),
+    plant: editInStep(7, (line) => line.replace(/[,;] e o defeito que só o olho viu[^.]*/gi, '')),
     fix: /look: the defect only the eye saw, left at the ceiling, has no place -- say in "Corrigir e repetir" that it goes to the delivery note/,
   },
   {
@@ -395,6 +398,26 @@ const PLANTS = [
     defect: 'step 5 sends the session to the sheets of the examples before their source, six sheets read for one model',
     plant: editInStep(5, (line) => line.replace(/Escolha o modelo pelo índice, em texto, e abra a fonte dele; só se faltar a aparência, abra a única folha que traz o número escolhido, nunca todas\./, 'Olhe a folha do modelo antes de abrir a fonte dele.')),
     fix: /look: step 5 sends the session to the sheets of the examples before their source -- say it picks the model by the index in text/,
+  },
+  {
+    defect: 'step 6 lets a hint open a pass, as it did before #332, so a deck clean of failures pays a pass for a line of the note',
+    plant: editInStep(6, (line) => line.replace(/indício não abre passe/gi, 'indício abre passe')),
+    fix: /hints: step 6 lets a hint open a pass -- say in "Corrigir e repetir" that a hint does not open a pass: only a failure or the look opens one/,
+  },
+  {
+    defect: 'step 6 sends the hint that opened no pass nowhere, so the session fixes it or drops it',
+    plant: editInStep(6, (line) => (/indício/i.test(line) ? line.replace(/nota de entrega/gi, 'conversa') : line)),
+    fix: /hints: step 6 never says where a hint that opened no pass goes -- say in "Corrigir e repetir" that it goes to one line of the delivery note/,
+  },
+  {
+    defect: 'step 6 leaves the hint of a kit rule (a gradient) to the delivery note with the others, so a look outside the kit ships',
+    plant: editInStep(6, (line) => (/gradient/.test(line) ? line.replace(/exceção/gi, 'regra') : line)),
+    fix: /hints: the hint of a kit rule \(gradient, off-accent-hue\) waits for the delivery note like the others -- say in "Corrigir e repetir" that it is the exception/,
+  },
+  {
+    defect: 'step 7 asks a reason for every hint that was left, so the session fixes it to avoid writing the reason',
+    plant: editInStep(7, (line) => (/indício que sobrou/i.test(line) ? line.replace(/uma linha por slide/gi, 'slide a slide').replace(/só quando/gi, 'sempre, com') : line)),
+    fix: /hints: step 7 asks a reason for every hint that was left -- say in the item of the hint that was left that it takes one line per slide/,
   },
 ];
 

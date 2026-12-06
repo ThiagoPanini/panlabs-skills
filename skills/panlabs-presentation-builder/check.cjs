@@ -27,6 +27,12 @@
 // and the photo of its beat zero (null without steps), plus `document` for what belongs
 // to no single slide.
 //
+// THE COMPOSITION REPORT (#331) is the one thing the check says that is not a verdict: per
+// slide, in `slides[].composition` and printed before the verdict, what the browser painted
+// as text -- the vertical bands, each block that wraps and where, the rows whose blocks run
+// different lengths (compose.cjs). The self-review reads it beside the contact sheet where it
+// used to open every slide at full size.
+//
 // A RULER IS ONE FILE in the rulers folder beside this one, found by listing that
 // folder: adding a ruler adds a file and touches nothing shared. A ruler exports
 //   output   'failure' or 'hint' -- the one list it speaks in
@@ -55,6 +61,7 @@ const fs = require('fs');
 const path = require('path');
 const { fileURLToPath } = require('url');
 const { launch, findChrome } = require('./cdp.cjs');
+const compose = require('./compose.cjs');
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -254,6 +261,13 @@ async function check(deckPath, outDir) {
       current = n;
       await browser.evaluate(settled(`show(${i}, 0)`));
       const final = await measureAll(n);
+      let composition;
+      try {
+        composition = compose.lines(await browser.evaluate(pageCall(compose.inSlide, n)));
+      } catch (error) {
+        if (error.code === 'PAGE_STUCK') throw error;
+        throw new NotReviewed(`the composition report broke measuring slide ${n}: ${error.message}`);
+      }
       const boxes = await browser.evaluate(measureSlide.toString());
       const png = `${String(n).padStart(2, '0')}.png`;
       fs.writeFileSync(path.join(outDir, png), Buffer.from(await browser.shot(), 'base64'));
@@ -267,7 +281,7 @@ async function check(deckPath, outDir) {
         fs.writeFileSync(path.join(outDir, zero), Buffer.from(await browser.shot(), 'base64'));
       }
       for (const name of Object.keys(final)) measured[name].push({ n, measured: final[name], zero: built ? first[name] : null });
-      slides.push({ n, png, steps: built, zero, failures: [], hints: [], ...boxes });
+      slides.push({ n, png, steps: built, zero, failures: [], hints: [], composition, ...boxes });
     }
     const fonts = await browser.evaluate("() => [...document.fonts].map((f) => ({ family: f.family.replace(/[\"']/g, ''), weight: f.weight, status: f.status }))");
     watching = false;
@@ -354,6 +368,12 @@ function report(result, outDir) {
       for (const e of mine) console.log(`${list === 'failures' ? 'failure' : 'hint'} · ${e.ruler} · ${e.slide ? `slide ${e.slide}` : 'the deck'} · ${e.place} · ${e.measure}`);
       console.log(`  → ${r.repair}`);
     }
+  }
+  console.log('composition, as the browser painted it:');
+  for (const s of result.slides) {
+    const [first, ...rest] = s.composition;
+    console.log(`  slide ${s.n}: ${first}`);
+    for (const line of rest) console.log(`    ${line}`);
   }
   const { failures, hints } = result.verdict;
   console.log(failures

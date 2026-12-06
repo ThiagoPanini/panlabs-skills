@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Seven families:
+// way the session that follows it reads it, from the brief to the delivery note. Eight families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central
@@ -55,6 +55,16 @@
 //             cut one goes (the fala); NARRATIVE.md § 7 leaves no number of slides between the deck without
 //             parts and the deck with them. Each is found by a key word, never by its wording; the last is
 //             read from the two numbers the section states.
+//
+//   look      the look of the self-review is the contact sheet and the text report, never the photo of
+//             every slide at full size (#331): step 6 names the composition report, keeps the
+//             full-size photo (`NN.png`) for the slide a ruler pointed or the sheet raised, says the
+//             new look of each pass is the whole sheet, says a clean first check and sheet end the
+//             loop with no pass, and sends the defect only the eye saw, left at the ceiling, to the
+//             delivery note (step 7's item of the hint that was left); step 8 looks at the whole sheet
+//             and, at full size, the slide that changed; step 5 sends the session to the examples by
+//             the text index, never to the sheets first. Each is found by its key word, never
+//             by its wording.
 //
 //   node check-journey.cjs [<SKILL.md>]
 //
@@ -380,6 +390,47 @@ function judgeSize(bodies, chain, parts) {
   return out;
 }
 
+// The look of the self-review is the sheet and the text report, and the photo is for what points (#331).
+// Each rule is found by a key word in the step that carries it, never by its wording.
+function judgeLook(bodies) {
+  const lines = (n) => bodies.get(n) || [];
+  const body = (n) => lines(n).join('\n');
+  const out = [];
+  if (!/relatório de composição/i.test(body(6)) || !/\.composition\b/.test(body(6))) {
+    out.push('look: step 6 never names the composition report -- say in "Checar o render" that check.cjs prints it before the verdict and writes it ' +
+      'to `slides[].composition`, and in "Olhar" that the look reads it beside the sheet');
+  }
+  const photo = lines(6).find((line) => /NN\.png/.test(line)) || '';
+  if (!/(^|[^\p{L}])só([^\p{L}]|$)/iu.test(photo) || !/apont/i.test(photo) || !/folha/i.test(photo)) {
+    out.push('look: step 6 opens every slide at full size -- make the sheet the look, and the photo `NN.png` only for the slide a ruler pointed ' +
+      'or the sheet or the report left in doubt, in the paragraph of "Olhar"');
+  }
+  if (!lines(6).some((line) => /^- /.test(line) && /folha inteira/i.test(line))) {
+    out.push('look: step 6 leaves the new look of a pass to the slide that changed -- say in "Corrigir e repetir" that the look of each pass is the ' +
+      'whole sheet, because the repair of one slide breaks the neighbour');
+  }
+  if (!lines(6).some((line) => /^- /.test(line) && /sem reprovação nem indício/i.test(line) && /acaba/i.test(line))) {
+    out.push('look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure and no ' +
+      'hint, and a sheet and a report that raise nothing, end the loop with no pass');
+  }
+  const kept = lines(6).find((line) => /^- /.test(line) && /Reprovação se corrige/.test(line)) || '';
+  const left = lines(7).find((line) => /^\d+\.\s.*indício que sobrou/i.test(line)) || '';
+  if (!/olho/i.test(kept) || !/olho/i.test(left)) {
+    out.push('look: the defect only the eye saw, left at the ceiling, has no place -- say in "Corrigir e repetir" that it goes to the delivery note, ' +
+      'and add it to the item of step 7 that lists the hint that was left');
+  }
+  if (!lines(8).some((line) => /^\d+\.\s/.test(line) && /passo 6/i.test(line) && /folha/i.test(line) && /tamanho real/i.test(line))) {
+    out.push('look: step 8 does not say what the round looks at -- say in the item that runs the loop of step 6 that it looks at the whole sheet ' +
+      'and, at full size, each slide that changed');
+  }
+  const examples = lines(5).find((line) => /kit\/examples\/INDEX\.md/.test(line)) || '';
+  if (/olhe a folha/i.test(examples) || !/índice/i.test(examples) || !/folha/i.test(examples)) {
+    out.push('look: step 5 sends the session to the sheets of the examples before their source -- say it picks the model by the index in text ' +
+      'and opens its source, and opens at most the one sheet that holds the chosen number');
+  }
+  return out;
+}
+
 const quote = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
 
 function judgeCommands(commands) {
@@ -439,6 +490,6 @@ if (!fs.existsSync(target)) fail([`no SKILL.md at ${target} -- pass the path of 
 const { headings, commands } = read(fs.readFileSync(target, 'utf8'));
 const bodies = sections(fs.readFileSync(target, 'utf8'));
 const reds = [...judgeSteps(headings), ...judgeRefusal(bodies), ...judgeCritique(bodies), ...judgeFacts(bodies, narrativeSection(target, 10)), ...judgeChoices(bodies),
-  ...judgeSize(bodies, narrativeSection(target, 2), narrativeSection(target, 7)), ...judgeCommands(commands)];
+  ...judgeSize(bodies, narrativeSection(target, 2), narrativeSection(target, 7)), ...judgeLook(bodies), ...judgeCommands(commands)];
 if (reds.length) fail(reds);
-console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique, the check of facts, what the deck decided alone and the minutes turned into slides in place, ${commands.length} command(s) ran against the smoke deck`);
+console.log(`check-journey: green -- the eight steps in order, the refusal of a look outside the kit, the round of a critique, the check of facts, what the deck decided alone, the minutes turned into slides and the look of the self-review in place, ${commands.length} command(s) ran against the smoke deck`);

@@ -62,7 +62,12 @@
 #                        every ruler of the skill runs its proof, then every tracked deck
 #                        is checked: no failure, one entry per slide, contact sheets beside
 #                        the photos, the deck untouched. Whatever judges composition later
-#                        speaks through this verdict.
+#                        speaks through this verdict. Last in the layer, check-compose
+#                        proves it measures (a copy of the skill with one piece of the
+#                        composition report cut out -- the wrapped blocks, the rows, the
+#                        vertical bands, check.json's lines, the printed report -- must go
+#                        red naming the repair), then judges the report on a planted slide
+#                        whose breaks and row are known (#331).
 #
 #   3  THE MATERIAL      check-extract proves it measures (six copies of the reader, each
 #      READER            with one defect planted, must go red naming the repair), then
@@ -333,6 +338,8 @@ done
 for deck in "${DECKS[@]}"; do
   step "decks/${deck%%=*}" node "$HERE/check-render.cjs" "${deck#*=}"
 done
+step "check-compose proves it measures" node "$HERE/check-compose.proof.cjs"
+step "composition report · a planted slide, said in text" node "$HERE/check-compose.cjs" "$SKILL"
 end_layer 2
 
 echo

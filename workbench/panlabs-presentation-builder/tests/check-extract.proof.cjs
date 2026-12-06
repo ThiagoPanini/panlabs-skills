@@ -21,6 +21,14 @@
 // footer, a note or a comment that is not there, a list that lost its numbers (or its restart,
 // or the number its style gives), a table in a cell flattened with the same separator, a text
 // box glued to its sentence, and text moved or deleted by a tracked change printed as well.
+//
+// And one per way the reader's entry used to fail the session that came in through it (#340):
+// a Python run with -I told that pypdf is not on the machine, a .pptx (or a macro-enabled
+// twin) refused as a format with no way out, the notes, the hidden mark, the slide number,
+// a group, a chart and a blank slide of a deck lost, an old .doc refused without saying what
+// to save it as, a password and a file under another's name called damaged, a stream broken
+// in the middle left as a traceback, a long text that says nothing of its size, and a pipe
+// closed early that ends in a traceback and exit 1.
 const fs = require('fs');
 const path = require('path');
 const { prove, SKILL } = require('./proof_driver.cjs');
@@ -57,7 +65,7 @@ prove({
   ruler,
   real,
   defect: 'a machine without pypdf is not told that pypdf is what it lacks',
-  plant: rewrite('    except ImportError:\n        raise Absent(', '    except ImportError:\n        return ""\n        raise Absent('),
+  plant: rewrite('        isolated = sys.flags.isolated or', '        return ""\n        isolated = sys.flags.isolated or'),
   fix: /make extract\.py exit 3 and name pypdf as the tool this machine lacks/,
 });
 
@@ -461,4 +469,127 @@ prove({
   defect: 'UTF-16 with no byte-order mark is read as UTF-8, and refused as a file with no cue in it',
   plant: rewrite('    if half and raw[1::2].count(0) > half * 0.3 and raw[0::2].count(0) < half * 0.05:\n        return raw.decode("utf-16-le", "replace")\n', ''),
   fix: /make extract\.py read captions-utf16-nobom\.srt: extract: captions-utf16-nobom\.srt is damaged/,
+});
+
+// ── the entry of the reader (#340) ───────────────────────────────────────────
+
+prove({
+  ruler,
+  real,
+  defect: 'a Python run with -I is told that pypdf is not there, with no word of the user site that -I hides',
+  plant: rewrite('isolated = sys.flags.isolated or sys.flags.no_user_site or sys.flags.no_site', 'isolated = False'),
+  fix: /make extract\.py say, when pypdf is in the user's site and this Python runs isolated, that -I hides it and where it is/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the macro-enabled twin of a Word file is not read as a Word file',
+  plant: rewrite('"word": (".docx", ".docm", ".dotx"),', '"word": (".docx", ".dotx"),'),
+  fix: /make extract\.py read ata\.docm: extract: ata\.docm is not a format this reads/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the slide show and the macro-enabled twins of a deck are not read as a deck',
+  plant: rewrite('"slides": (".pptx", ".pptm", ".ppsx"),', '"slides": (".pptx",),'),
+  fix: /make extract\.py read a \.pptm as it reads \.pptx: it is the same zip of XML/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the speaker notes of a slide are not printed',
+  plant: rewrite('            if link in names:', '            if False:'),
+  fix: /make extract\.py read it out of pptx-deck\.pptx: the text lacks «A fila de deploy/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a hidden slide is printed as an ordinary one',
+  plant: rewrite('(", hidden" if slide.get("show") in ("0", "false") else "")', '""'),
+  fix: /make extract\.py read it out of pptx-deck\.pptx: the text lacks «\[slide 4 of 6, hidden\]/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the slide-number field is printed as if it were words',
+  plant: rewrite('if _p_placeholder(el) in P_FIELD_PLACEHOLDERS:', 'if False:'),
+  fix: /make extract\.py drop «‹#›»: it is the format's furniture/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the shapes inside a group are not read',
+  plant: rewrite('        elif tag == "grpSp":\n            _p_shapes(el, lines, drawn)', '        elif tag == "grpSp":\n            pass'),
+  fix: /make extract\.py read it out of pptx-deck\.pptx: the text lacks «Espera por equipe\nEquipe/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a chart whose words are not read is passed over without a word on stderr',
+  plant: rewrite('    for kind, slides in where.items():', '    for kind, slides in {}.items():'),
+  fix: /make extract\.py warn on stderr, beside the text, with «slide 5»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a slide with no words is not named in its place',
+  plant: rewrite('            if lines:\n', '            if True:\n'),
+  fix: /make extract\.py print the document's own text alone, with nothing after it -- it ends with «\[slide 6 of 6\]»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'an old .doc is refused with the same words as any format, and no way out',
+  plant: rewrite('            return f"{name} is not a format this reads ({extension}): {way}"',
+    '            return f\'read "{extension}" some other way\''),
+  fix: /make extract\.py say what to do with a \.doc file: «save it as \.docx»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a PDF under a .docx name, and a Word file under .pdf, are called damaged, not what they are',
+  plant: rewrite('    if found and found != claimed:', '    if False:'),
+  fix: /make extract\.py exit 1 on renamed-pdf\.docx, print nothing on stdout and say «is a PDF»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a file with a password (an OLE container, not a zip) is called damaged, and told to be saved again',
+  plant: rewrite('    if found == "ole":', '    if False:'),
+  fix: /make extract\.py exit 1 on docx-password\.docx, print nothing on stdout and say «password»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a compressed stream broken in the middle is a traceback, not a damaged file',
+  plant: rewrite('EOFError, OSError, zlib.error) as e:', 'EOFError, OSError) as e:'),
+  fix: /make extract\.py catch what docx-bad-deflate\.docx raises and name it on stderr/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a text of 67 kB says nothing of its size',
+  plant: rewrite('    if size > LONG_TEXT:', '    if False:'),
+  fix: /make extract\.py warn on stderr, beside the text, with «2403 lines»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a reader that closes the pipe early ends the extractor in a traceback and exit 1',
+  plant: rewrite('    except BrokenPipeError:', '    except ZeroDivisionError:'),
+  fix: /make extract\.py catch BrokenPipeError when stdout is closed early and exit 0/,
 });

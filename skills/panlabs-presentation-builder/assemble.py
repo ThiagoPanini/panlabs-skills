@@ -12,7 +12,9 @@ page counter, inlines every icon cited by name, draws every declared chart with 
 kit's CSS and the stage runtime into a single file saved beside the source. --fragment
 writes the same deck without doctype, html, head or body, for a host page that supplies
 its own shell. The deck's language goes on <html> and on the stage, where the stage
-runtime reads it to write the key list (the review of #271).
+runtime reads it to write the key list (the review of #271), and it goes to charts.py,
+which writes the numbers, the tooltip's context line and the accessible label of every
+chart in it (#324).
 
 It validates no vocabulary and refuses no markup. What it cannot do -- an icon name the
 skill does not carry, a chart declaration the drawer cannot draw, a <section> that is not
@@ -241,7 +243,7 @@ def declaration(body):
     return None
 
 
-def draw_figure(match, number):
+def draw_figure(match, number, lang=LANG):
     """Every <figure> whose class names chart, whatever else it carries: drawn from its
     JSON declaration, kept as it stands when it already holds an <svg>, and marked and
     warned when it holds neither -- a chart never leaves the slide silently."""
@@ -250,7 +252,7 @@ def draw_figure(match, number):
         return match.group(0)
     found = declaration(body)
     if found:
-        return draw_chart(opening, found[0], number, found[1], found[2])
+        return draw_chart(opening, found[0], number, found[1], found[2], lang)
     if '<svg' in body:
         return match.group(0)
     held = clip(body)
@@ -259,17 +261,17 @@ def draw_figure(match, number):
     return '%s%s</figure>' % (with_class(opening, 'assembly-warning'), 'gráfico sem declaração')
 
 
-def draw_chart(opening, raw, number, before='', after=''):
-    """A declared chart is drawn by charts.py into its own figure, with what stood beside the
-    declaration kept beside the drawing. One that cannot be drawn stays marked at the size it
-    declared, and the warning says what to change."""
+def draw_chart(opening, raw, number, before='', after='', lang=LANG):
+    """A declared chart is drawn by charts.py into its own figure, in the deck's language (#324),
+    with what stood beside the declaration kept beside the drawing. One that cannot be drawn
+    stays marked at the size it declared, and the warning says what to change."""
     try:
         spec = json.loads(raw, parse_float=Decimal)
     except json.JSONDecodeError as error:
         spec, reason = {}, 'its spec is not JSON: %s -- write the declaration as one JSON object' % error
     else:
         try:
-            svg = charts.draw(spec)
+            svg = charts.draw(spec, lang)
         except charts.SpecError as error:  # the drawer's message names what to change
             reason = str(error)
         except Exception as error:  # a drawer defect must not stop the deck: it stays visible
@@ -369,7 +371,7 @@ def flag_steps(inner, number):
                         % (number, ', '.join(str(step) for step in missing), max(given), max(given)))
 
 
-def build_slide(opening, inner, number, total, notes):
+def build_slide(opening, inner, number, total, notes, lang=LANG):
     if 'slide' not in classes(opening):
         had = classes(opening)
         warnings.append('slide %d: the <section> %s, so the stage will not show it and the spoken line of every later slide '
@@ -398,7 +400,7 @@ def build_slide(opening, inner, number, total, notes):
         left = attr(opening, 'data-head') or ''
         right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
         inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
-    inner = re.sub(r'(<figure\b%s>)(.*?)</figure\s*>' % ATTRS, lambda m: draw_figure(m, number), inner, flags=re.S | re.I)
+    inner = re.sub(r'(<figure\b%s>)(.*?)</figure\s*>' % ATTRS, lambda m: draw_figure(m, number, lang), inner, flags=re.S | re.I)
     for entrance in re.findall(r'\bdata-step-in="([^"]*)"', inner):
         if entrance in RENAMED_ENTRANCES:
             warnings.append('slide %d: data-step-in="%s" is now "%s" -- the block rises until it is renamed'
@@ -437,7 +439,7 @@ def assemble(source, fragment=False):
         raise SystemExit('no <section class="slide"> in the source: write one section per slide')
     warn_outside(outside)
     notes = []
-    slides = [build_slide(opening, inner, number, len(sections), notes) for number, (opening, inner) in enumerate(sections, 1)]
+    slides = [build_slide(opening, inner, number, len(sections), notes, lang) for number, (opening, inner) in enumerate(sections, 1)]
 
     kit_css = (KIT / 'kit.css').read_text(encoding='utf-8')
     stage_css = (KIT / 'stage.css').read_text(encoding='utf-8')

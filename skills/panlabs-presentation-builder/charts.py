@@ -11,10 +11,11 @@
 # reads, and advice() what a chart that draws fine deserves a word about, so the
 # assembler can warn about both.
 #
-#   draw(spec: dict) -> str          one <svg>...</svg>, sized as requested
+#   draw(spec: dict, lang) -> str    one <svg>...</svg>, sized as requested, in the deck's language
 #   unread(spec: dict) -> list       the spec's fields no form reads
 #   advice(spec: dict) -> list       one sentence for each thing the drawing hides (#323)
-#   python3 charts.py < spec.json    prints the SVG
+#   python3 charts.py [--lang en] < spec.json
+#                                    prints the SVG
 #   python3 charts.py --check < spec.json
 #                                    also audits the drawing (text outside the
 #                                    box, text touching text) on stderr, exit 1
@@ -23,8 +24,11 @@
 #   * Colours only through the page's custom properties, inside `style`.
 #   * No <style>, no id: two charts can live in the same document.
 #   * Inter is inherited from the page; mono is `font-family:var(--mono)`.
-#   * Numbers are written in Brazilian Portuguese (1.234,5); a declared suffix
-#     is glued to the number before the unit, so 125 with "k" is "125k" (#282).
+#   * Everything the drawer writes by itself is in the deck's language (#324): Portuguese
+#     for a lang that starts with pt -- numbers as 1.234,5, «do total», «Gráfico de barras»
+#     --, English for any other -- 1,234.5, «of total», «Bar chart» --, as the stage's key
+#     list is (see WORDS). A declared suffix is glued to the number before the unit, so
+#     125 with "k" is "125k" (#282), and so is a "k", "M" or "B" declared as the unit.
 #   * Every size floors at 12 px: TYPE on a small box (#282), and the shrinking that
 #     crowding forces -- many labels in a narrow box -- stops there too (the review of
 #     #271); a label that still does not fit is clipped or dropped.
@@ -54,14 +58,17 @@ FORM_SIZE = {"spark": (320, 80)}
 
 # The tooltip's context line (#281, the review of #271): the sums a declaration may pick in
 # "context", per form; the first one is the form's default.
-#   total      the mark's share of the sum of its own marks: "40% do total"
+#   total      the mark's share of the sum of its own marks: "40% do total" -- a sum that
+#              exists only when the marks are the parts of one whole, so a declaration
+#              asks for it: rates, prices and years are no parts, and a share of them
+#              would be a number the data never held (#324)
 #   mean       the gap to the mean of its own marks: "12 mil acima da média"
 #   change     the gap to the value before it: "+5 sobre 2024", "+2,8 desde antes"
 #   reference  the gap to the first declared reference: "58 kB abaixo de um deck inteiro"
 #   span       the width of an interval: "amplitude de 1,25 h"
 CONTEXTS = {
-    "bars": ("total", "mean", "reference"),
-    "columns": ("total", "mean", "reference"),
+    "bars": ("mean", "total", "reference"),
+    "columns": ("mean", "total", "reference"),
     "share": ("total", "mean"),
     "waterfall": ("total", "mean"),
     "diverging": ("total",),
@@ -316,7 +323,90 @@ def name_lines(form, labels, room, size, floor, weight=400):
     return lines, size
 
 
+# -- the deck's language (#324) -----------------------------------------------
+#
+# Every mark and word the drawer writes by itself comes from one of these two tables: the
+# decimal and thousands marks, the connector of a range, the tooltip's context line, the
+# form's name in the accessible label. The table is the deck's language, chosen as
+# kit/stage.js chooses its key list: Portuguese for a lang that starts with pt (pt, pt-BR,
+# pt-PT), English for any other. What the author wrote -- labels, `about`, `text`, notes --
+# stays as written. The assembler hands the deck's lang to draw(); a spec drawn on its
+# own is in the language of a deck that names none, pt-BR.
+LANG = "pt-BR"
+
+WORDS = {
+    "pt": {
+        "decimal": ",", "group": ".",
+        "to": "a",                            # «0,75 a 2,00 h»
+        "pp": "p.p.",                         # a gap between two percentages, in points
+        "lower_phrases": True,                # a column name set mid-sentence goes down
+        "of_total": "{p} do total", "total_zero": "o total é zero",
+        "above_mean": "acima da média", "below_mean": "abaixo da média", "at_mean": "na média",
+        "above_ref": "acima da referência", "below_ref": "abaixo da referência", "at_ref": "na referência",
+        "above_named": "acima de {name}", "below_named": "abaixo de {name}", "equal_named": "igual a {name}",
+        "series_start": "início da série",
+        "from_x": "{d} sobre {x}", "from_previous": "{d} sobre o ponto anterior",
+        "same_as_x": "igual a {x}", "same_as_previous": "igual ao ponto anterior",
+        "rest": "Restante", "rest_context": "o que falta para 100%",
+        "slope_to": "até {end}", "slope_to_second": "até a segunda ponta",
+        "slope_since": "desde {end}", "slope_since_first": "desde a primeira ponta",
+        "no_change": "sem variação",
+        "parts_sum": "soma das {n} parcelas", "and_start": " e do início", "start_point": "o ponto de partida",
+        "part_of": "{p} de {whole}",
+        "span": "amplitude de {w}", "no_span": "sem amplitude",
+        "forms": {
+            "bars": "Gráfico de barras", "columns": "Gráfico de colunas", "line": "Gráfico de linha",
+            "share": "Gráfico de participação", "slope": "Gráfico de inclinação", "waterfall": "Gráfico em cascata",
+            "diverging": "Gráfico divergente", "range": "Gráfico de faixas", "spark": "Minigráfico",
+            "area": "Gráfico de área",
+        },
+        "in_unit": ", em {unit}", "reference": "Referência:", "and": " e ",
+        "points": "{n} pontos, de {lo} a {hi}", "from_to": "de {a} para {b}",
+    },
+    "en": {
+        "decimal": ".", "group": ",",
+        "to": "to",
+        "pp": "pp",
+        "lower_phrases": False,
+        "of_total": "{p} of total", "total_zero": "the total is zero",
+        "above_mean": "above the mean", "below_mean": "below the mean", "at_mean": "at the mean",
+        "above_ref": "above the reference", "below_ref": "below the reference", "at_ref": "at the reference",
+        "above_named": "above {name}", "below_named": "below {name}", "equal_named": "equal to {name}",
+        "series_start": "start of the series",
+        "from_x": "{d} from {x}", "from_previous": "{d} from the previous point",
+        "same_as_x": "same as {x}", "same_as_previous": "same as the previous point",
+        "rest": "Rest", "rest_context": "what is left of 100%",
+        "slope_to": "to {end}", "slope_to_second": "to the second end",
+        "slope_since": "since {end}", "slope_since_first": "since the first end",
+        "no_change": "no change",
+        "parts_sum": "sum of the {n} parts", "and_start": " and the start", "start_point": "the starting point",
+        "part_of": "{p} of {whole}",
+        "span": "range of {w}", "no_span": "no range",
+        "forms": {
+            "bars": "Bar chart", "columns": "Column chart", "line": "Line chart",
+            "share": "Share chart", "slope": "Slope chart", "waterfall": "Waterfall chart",
+            "diverging": "Diverging chart", "range": "Range chart", "spark": "Sparkline",
+            "area": "Area chart",
+        },
+        "in_unit": ", in {unit}", "reference": "Reference:", "and": " and ",
+        "points": "{n} points, from {lo} to {hi}", "from_to": "from {a} to {b}",
+    },
+}
+
+
+def words_for(lang):
+    """The table of the deck's language: Portuguese for pt, English for any other (#324)."""
+    return WORDS["pt" if re.match(r"pt(?![a-z0-9])", str(lang or ""), re.I) else "en"]
+
+
 # -- numbers -----------------------------------------------------------------
+
+# The most decimals a value is written with when the declaration gives no "decimals": the
+# ones of the value written with most, up to this many (#324). Three cut 0.0004 down to
+# «0,000» under a bar of its own height.
+MAX_DECIMALS = 6
+# A unit that is a multiplier is glued to the number, as a declared "suffix" is: "46k".
+MULTIPLIERS = ("k", "M", "B")
 
 PREFIX_UNITS = {"R$": "R$ ", "US$": "US$ ", "$": "$", "€": "€", "£": "£"}
 
@@ -329,13 +419,13 @@ def _decimals_of(v):
     r = repr(float(v))
     if "e" in r or "." not in r:
         return 0
-    return min(3, len(r.split(".")[1]))
+    return min(MAX_DECIMALS, len(r.split(".")[1]))
 
 
-def format_number(v, decimals=0):
-    """1234.5 -> '1.234,5'; the minus is the real minus sign."""
+def format_number(v, decimals=0, words=WORDS["pt"]):
+    """1234.5 -> '1.234,5' in Portuguese and '1,234.5' in English; the minus is the real minus sign."""
     v = float(v)
-    s = f"{abs(v):,.{decimals}f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+    s = f"{abs(v):,.{decimals}f}".replace(",", "\x00").replace(".", words["decimal"]).replace("\x00", words["group"])
     is_zero = not any(ch in "123456789" for ch in s)
     return ("−" + s) if (v < 0 and not is_zero) else s
 
@@ -597,15 +687,20 @@ def _number(v, where):
 class Plan:
     """The common fields of a spec, and the choices every form shares."""
 
-    def __init__(self, spec, canvas):
+    def __init__(self, spec, canvas, lang=LANG):
         self.spec = spec
         self.canvas = canvas
+        self.words = words_for(lang)
         self.W, self.H = canvas.w, canvas.h
         # How far the box has grown from a small one (0, every size at its floor) to a full
         # one (1, every size at its base): what type_size() interpolates by.
         self.growth = _clamp((min(self.W / 640.0, self.H / 330.0) - 0.6) / 0.4, 0.0, 1.0)
         self.unit = str(spec.get("unit") or "")
         self.suffix = str(spec.get("suffix") or "")
+        if self.unit in MULTIPLIERS and not self.suffix:
+            # "unit": "k" is what "suffix": "k" means: a multiplier is glued to the number, «46k»,
+            # and never set apart from it as a unit is, «46 k» (#324).
+            self.unit, self.suffix = "", self.unit
         self.accent_on = spec.get("accent", True) is not False
         declared = spec.get("highlight")
         if declared is None or declared == "":
@@ -622,21 +717,51 @@ class Plan:
         return round((floor + (base - floor) * self.growth) * factor * 2) / 2.0
 
     def learn(self, values):
-        """Decimals are the most any value was written with, unless declared."""
+        """Decimals are the most any value was written with, unless declared (up to MAX_DECIMALS).
+        A value that even those would write as zero is refused: «0,000000» under a bar is no number."""
         for v in values:
-            self._seen = max(self._seen, _decimals_of(v))
+            self._seen = max(self._seen, min(_decimals_of(v), MAX_DECIMALS))
+            if self.decimals is None and float(v) != 0 and round(float(v), MAX_DECIMALS) == 0:
+                raise SpecError(f'{v} is too small to write with {MAX_DECIMALS} decimals, the most the drawer writes unless '
+                                f'"decimals" says more: give the chart a smaller unit, or declare "decimals"')
 
     def fmt(self, v, unit=True, decimals=None):
-        d = self.decimals if self.decimals is not None else min(self._seen, 3)
+        d = self.decimals if self.decimals is not None else self._seen
         if decimals is not None:
             d = decimals
-        s = format_number(v, int(d)) + self.suffix
+        s = format_number(v, int(d), self.words) + self.suffix
         return with_unit(s, self.unit) if unit else s
 
     def fmt_ref(self, v, unit=True):
         """A reference keeps its own decimals without lending them to the data."""
-        d = self.decimals if self.decimals is not None else min(max(self._seen, _decimals_of(v)), 3)
+        d = self.decimals if self.decimals is not None else min(max(self._seen, _decimals_of(v)), MAX_DECIMALS)
         return self.fmt(v, unit=unit, decimals=d)
+
+    def say(self, key, **parts):
+        """A phrase of the deck's language, with its blanks filled."""
+        return self.words[key].format(**parts)
+
+    def diff(self, x, places):
+        """How far apart two values are, in the chart's unit; between two percentages, in points."""
+        if self.unit == "%":
+            return f'{self.fmt(x, unit=False, decimals=places)} {self.words["pp"]}'
+        return self.fmt(x, decimals=places)
+
+    def between(self, a, b):
+        """«a a b»: a prefixed unit, a currency, stands before both numbers; any other, once, after the second."""
+        if self.unit in PREFIX_UNITS:
+            return f'{self.fmt(a)} {self.words["to"]} {self.fmt(b)}'
+        return f'{self.fmt(a, unit=False)} {self.words["to"]} {self.fmt(b)}'
+
+    def mid_sentence(self, name):
+        """A column name set after «até» or «desde». Portuguese writes a phrase in lower case there:
+        the capital that only opened it goes down («janeiro a outubro de 2026»). A single word, which
+        may be a place or a person, and a name with another capital in it, stay as written (#324)."""
+        name = str(name)
+        if (self.words["lower_phrases"] and len(name.split()) > 1 and name[0].isupper() and name[1:2].islower()
+                and not any(ch.isupper() for ch in name[1:])):
+            return name[0].lower() + name[1:]
+        return name
 
     def context(self, form, default=None):
         """The sum the tooltip's context line makes: the declared one, or the form's default."""
@@ -653,35 +778,37 @@ class Plan:
     def _places(self, v):
         """The decimals a gap of size v is written with: the data's, or one more when those
         round it to zero."""
-        d = int(self.decimals if self.decimals is not None else min(self._seen, 3))
-        return min(d + 1, 3) if v and round(v, d) == 0 else d
+        d = int(self.decimals if self.decimals is not None else self._seen)
+        return min(d + 1, MAX_DECIMALS) if v and round(v, d) == 0 else d
 
     def gap(self, d, above, below, level):
         """A gap as words: "12 mil acima da média", or `level` when it rounds to nothing."""
         places = self._places(abs(d))
         if round(abs(d), places) == 0:
             return level
-        return f"{self.fmt(abs(d), decimals=places)} {above if d > 0 else below}"
+        return f"{self.diff(abs(d), places)} {above if d > 0 else below}"
 
     def signed(self, d):
         """A change with its sign, "+5" or "−2,8"; empty when it rounds to nothing."""
         places = self._places(abs(d))
         if round(abs(d), places) == 0:
             return ""
-        return ("+" if d > 0 else "−") + self.fmt(abs(d), decimals=places)
+        return ("+" if d > 0 else "−") + self.diff(abs(d), places)
 
     def against(self, kind, v, pool):
         """The context line of the value v among pool, the values of the marks it is one of."""
+        w = self.words
         if kind == "total":
             whole = sum(pool)
-            return f"{_percent(v / whole * 100)} do total" if whole else "o total é zero"
+            return self.say("of_total", p=_percent(v / whole * 100, w)) if whole else w["total_zero"]
         if kind == "mean":
-            return self.gap(v - sum(pool) / len(pool), "acima da média", "abaixo da média", "na média")
+            return self.gap(v - sum(pool) / len(pool), w["above_mean"], w["below_mean"], w["at_mean"])
         if kind == "reference":
             rv, rl = _references(self.spec)[0]
             if rl:
-                return self.gap(v - float(rv), f"acima de {rl}", f"abaixo de {rl}", f"igual a {rl}")
-            return self.gap(v - float(rv), "acima da referência", "abaixo da referência", "na referência")
+                return self.gap(v - float(rv), self.say("above_named", name=rl), self.say("below_named", name=rl),
+                                self.say("equal_named", name=rl))
+            return self.gap(v - float(rv), w["above_ref"], w["below_ref"], w["at_ref"])
         raise SpecError(f'"context" {kind!r} does not apply here')
 
     def tones(self, labels, what="label"):
@@ -712,9 +839,9 @@ class Plan:
         return self.mark(tone, rest)
 
 
-def _percent(p):
+def _percent(p, words=WORDS["pt"]):
     """A share in percent: whole from 10 up, one decimal under it."""
-    return format_number(p, 0 if abs(p) >= 10 else 1) + "%"
+    return format_number(p, 0 if abs(p) >= 10 else 1, words) + "%"
 
 
 def _rows(spec, need=("value",)):
@@ -805,7 +932,7 @@ def _bars(plan):
     tones = plan.tones(labels)
     any_hl = any(t != "rest" for t in tones)
     vtxt = [plan.fmt(r["value"]) for r in rows]
-    kind = plan.context(spec.get("form"), default="mean" if min(vals) < 0 else None)
+    kind = plan.context(spec.get("form"))
     ctx = [plan.against(kind, v, vals) for v in vals]
 
     f_lab, f_val, f_cap = plan.type_size("label"), plan.type_size("value"), plan.type_size("cap")
@@ -987,7 +1114,7 @@ def _columns(plan):
     tones = plan.tones(labels)
     any_hl = any(t != "rest" for t in tones)
     vtxt = [plan.fmt(r["value"]) for r in rows]
-    kind = plan.context(spec.get("form"), default="mean" if min(vals) < 0 else None)
+    kind = plan.context(spec.get("form"))
     ctx = [plan.against(kind, v, vals) for v in vals]
     hero = n <= 3
 
@@ -1517,20 +1644,18 @@ def _along(plan, kind, vals, j, xs):
     if kind != "change":
         return plan.against(kind, vals[j], vals)
     if j == 0:
-        return "início da série"
+        return plan.words["series_start"]
     d = plan.signed(vals[j] - vals[j - 1])
     if d:
-        return f"{d} sobre {xs[j - 1]}" if xs else f"{d} sobre o ponto anterior"
-    return f"igual a {xs[j - 1]}" if xs else "igual ao ponto anterior"
+        return plan.say("from_x", d=d, x=xs[j - 1]) if xs else plan.say("from_previous", d=d)
+    return plan.say("same_as_x", x=xs[j - 1]) if xs else plan.words["same_as_previous"]
 
 
 # A share in "%" whose parts add up to 100 within this much is complete: data rounded to
 # whole or tenth percents sums to 99 or 101 (#323).
 SHARE_ROUNDING = 1.0
-# The part a share in "%" draws for what its data leaves of 100: no name on the slide, and
-# these two lines in its tooltip.
-REST_LABEL = "Restante"
-REST_CONTEXT = "o que falta para 100%"
+# The part a share in "%" draws for what its data leave of 100: no name on the slide, and
+# its name and its context line in the tooltip (WORDS: "rest" and "rest_context").
 # How high above its baseline the ink of a big number rises, in em: the digits stay under
 # 0.76, the «$» of "R$" and "US$" goes to 0.83 (#323).
 INK_RISE = 0.76
@@ -1567,14 +1692,14 @@ def _share(plan):
     tones = plan.tones(labels)
     in_pct = plan.unit == "%"
     big = [plan.fmt(r["value"]) for r in rows]
-    pct = ["" if in_pct else format_number(v / total * 100, 1) + "%" for v in vals]
+    pct = ["" if in_pct else format_number(v / total * 100, 1, plan.words) + "%" for v in vals]
     kind = plan.context("share", default="mean" if in_pct else None)
     rest = _share_rest(spec)
     ctx = [plan.against(kind, v, vals + [rest] if kind == "total" else vals) for v in vals]
     if rest:
         # The data leave part of the 100% unsaid: it is drawn, with no name, as what is left (#323).
         labels, vals, tones = labels + [""], vals + [rest], tones + ["rest"]
-        big, pct, ctx = big + [plan.fmt(rest)], pct + [""], ctx + [REST_CONTEXT]
+        big, pct, ctx = big + [plan.fmt(rest)], pct + [""], ctx + [plan.words["rest_context"]]
         total, n = 100.0, n + 1
 
     gap = 3.0
@@ -1655,7 +1780,7 @@ def _share(plan):
             k += 1
         else:
             fill = plan.mark(tones[i])
-        tip = (labels[i] or REST_LABEL, big[i], ctx[i])
+        tip = (labels[i] or plan.words["rest"], big[i], ctx[i])
         c.rect(xs[i], bar_top, max(widths[i], 1.0), bar_h, fill, tip=tip)
     for i in idx:
         tone = tones[i]
@@ -1692,10 +1817,10 @@ def _slope(plan):
     if kind == "change":
         # Each end says the change from where it stands: the first toward the second, the
         # second since the first.
-        onward = f"até {cols[1]}" if cols else "até a segunda ponta"
-        since = f"desde {cols[0]}" if cols else "desde a primeira ponta"
-        ctx_a = [f"{plan.signed(b[i] - a[i])} {onward}" if plan.signed(b[i] - a[i]) else "sem variação" for i in range(n)]
-        ctx_b = [f"{plan.signed(b[i] - a[i])} {since}" if plan.signed(b[i] - a[i]) else "sem variação" for i in range(n)]
+        onward = plan.say("slope_to", end=plan.mid_sentence(cols[1])) if cols else plan.words["slope_to_second"]
+        since = plan.say("slope_since", end=plan.mid_sentence(cols[0])) if cols else plan.words["slope_since_first"]
+        ctx_a = [f"{plan.signed(b[i] - a[i])} {onward}" if plan.signed(b[i] - a[i]) else plan.words["no_change"] for i in range(n)]
+        ctx_b = [f"{plan.signed(b[i] - a[i])} {since}" if plan.signed(b[i] - a[i]) else plan.words["no_change"] for i in range(n)]
     else:
         ctx_a, ctx_b = [plan.against(kind, v, a) for v in a], [plan.against(kind, v, b) for v in b]
 
@@ -1822,11 +1947,11 @@ def _waterfall(plan):
     ctx = []
     for s_ in slots:
         if s_["kind"] == "total":
-            ctx.append(f"soma das {len(parts)} parcelas" + (" e do início" if start else ""))
+            ctx.append(plan.say("parts_sum", n=len(parts)) + (plan.words["and_start"] if start else ""))
         elif kind == "total":
             ctx.append(plan.against("total", s_["value"], [cum]))
         elif s_["kind"] == "start":
-            ctx.append("o ponto de partida")
+            ctx.append(plan.words["start_point"])
         else:
             ctx.append(plan.against("mean", s_["value"], parts))
     any_hl = any(t != "rest" for t in tones)
@@ -1905,7 +2030,7 @@ def _diverging(plan):
     for r in rows:
         if "values" in r:
             lv, rv = float(r["values"][0]), float(r["values"][1])
-            texts.append(f"{plan.fmt(r['values'][1])} a {plan.fmt(r['values'][0])}")
+            texts.append(f"{plan.fmt(r['values'][1])} {plan.words['to']} {plan.fmt(r['values'][0])}")
         else:
             v = float(r["value"])
             lv, rv = (-v, 0.0) if v < 0 else (0.0, v)
@@ -1975,8 +2100,8 @@ def _diverging(plan):
         name_l = labels[i] + (" · " + sides[0] if sides else "")
         name_r = labels[i] + (" · " + sides[1] if sides else "")
         whole = (L[i] + R[i]) if not single else sum(abs(float(r["value"])) for r in rows if "values" not in r)
-        ctx_l = f"{_percent(L[i] / whole * 100)} de {plan.fmt(whole)}" if whole else "o total é zero"
-        ctx_r = f"{_percent(R[i] / whole * 100)} de {plan.fmt(whole)}" if whole else "o total é zero"
+        ctx_l = plan.say("part_of", p=_percent(L[i] / whole * 100, plan.words), whole=plan.fmt(whole)) if whole else plan.words["total_zero"]
+        ctx_r = plan.say("part_of", p=_percent(R[i] / whole * 100, plan.words), whole=plan.fmt(whole)) if whole else plan.words["total_zero"]
         if L[i] > 0:
             fill = plan.mark(tone, rest=DATA2) if single else DATA2
             raw = rows[i]["value"] if single else rows[i]["values"][0]
@@ -2046,7 +2171,7 @@ def _range(plan):
         a, b = spans[i]
         if float(a) == float(b):
             return plan.fmt(a)
-        return f"{plan.fmt(a, unit=False)} a {plan.fmt(b)}"
+        return plan.between(a, b)
     texts = [said(i) for i in range(n)]
 
     lo = min(float(a) for a, _b in spans)
@@ -2110,7 +2235,7 @@ def _range(plan):
                    anchor="middle", mono=True)
 
     plan.context("range")
-    ctx = [f"amplitude de {plan.fmt(float(b) - float(a))}" if float(a) != float(b) else "sem amplitude"
+    ctx = [plan.say("span", w=plan.fmt(float(b) - float(a))) if float(a) != float(b) else plan.words["no_span"]
            for a, b in spans]
     names = clip_all(labels, labcol - 0.8 * f_lab, f_lab)
     for i in range(n):
@@ -2216,15 +2341,15 @@ def _spark(plan):
 # -- the forms, the description, the entry points ------------------------------
 
 FORMS = {
-    "bars": (_bars, "Gráfico de barras"),
-    "columns": (_columns, "Gráfico de colunas"),
-    "line": (_line, "Gráfico de linha"),
-    "share": (_share, "Gráfico de participação"),
-    "slope": (_slope, "Gráfico de inclinação"),
-    "waterfall": (_waterfall, "Gráfico em cascata"),
-    "diverging": (_diverging, "Gráfico divergente"),
-    "range": (_range, "Gráfico de faixas"),
-    "spark": (_spark, "Minigráfico"),
+    "bars": _bars,
+    "columns": _columns,
+    "line": _line,
+    "share": _share,
+    "slope": _slope,
+    "waterfall": _waterfall,
+    "diverging": _diverging,
+    "range": _range,
+    "spark": _spark,
 }
 
 # Every field some form reads at the top of a spec. Nothing here is a coordinate, a
@@ -2289,10 +2414,11 @@ def advice(spec):
     return notes
 
 
-def describe(spec, name):
-    """The aria-label: the form, what is measured, and the data in words."""
-    unit = str(spec.get("unit") or "")
-    plan = Plan(spec, Canvas(1, 1))
+def describe(spec, lang=LANG):
+    """The aria-label: the form, what is measured, and the data in words, in the deck's language."""
+    plan = Plan(spec, Canvas(1, 1), lang)
+    w = plan.words
+    name = w["forms"][spec.get("form")]
     parts = []
     try:
         if spec.get("form") in ("line", "spark"):
@@ -2304,7 +2430,7 @@ def describe(spec, name):
                 if len(vs) <= 8:
                     body = ", ".join((f"{xs[j]} " if xs else "") + plan.fmt(v, unit=False) for j, v in enumerate(vs))
                 else:
-                    body = (f"{len(vs)} pontos, de {plan.fmt(min(vs), unit=False)} a {plan.fmt(max(vs), unit=False)}")
+                    body = plan.say("points", n=len(vs), lo=plan.fmt(min(vs), unit=False), hi=plan.fmt(max(vs), unit=False))
                 parts.append((s["name"] + ": " if s["name"] else "") + body)
         else:
             for r in _rows(spec, need=()):
@@ -2314,11 +2440,11 @@ def describe(spec, name):
                 if "text" in r:
                     body = str(r["text"])
                 elif "from" in r and "to" in r:
-                    body = f"{plan.fmt(r['from'], unit=False)} a {plan.fmt(r['to'], unit=False)}"
+                    body = f"{plan.fmt(r['from'], unit=False)} {w['to']} {plan.fmt(r['to'], unit=False)}"
                 elif "values" in r and spec.get("form") == "slope" and len(r["values"]) == 2:
-                    body = f"de {plan.fmt(r['values'][0], unit=False)} para {plan.fmt(r['values'][1], unit=False)}"
+                    body = plan.say("from_to", a=plan.fmt(r['values'][0], unit=False), b=plan.fmt(r['values'][1], unit=False))
                 elif "values" in r:
-                    body = " e ".join(plan.fmt(v, unit=False) for v in r["values"])
+                    body = w["and"].join(plan.fmt(v, unit=False) for v in r["values"])
                 elif "value" in r:
                     body = plan.fmt(r["value"], unit=False)
                 else:
@@ -2327,27 +2453,28 @@ def describe(spec, name):
     except SpecError:
         raise
     if spec.get("form") == "share" and _share_rest(spec):
-        parts.append(f"{REST_LABEL} {plan.fmt(_share_rest(spec), unit=False)}")
+        parts.append(f"{w['rest']} {plan.fmt(_share_rest(spec), unit=False)}")
     if spec.get("form") == "line" and spec.get("area"):
-        name = "Gráfico de área"
+        name = w["forms"]["area"]
     head = name
     about = str(spec.get("about") or "")
     if about:
         head += ", " + about[0].lower() + about[1:]
-    if unit:
-        head += f", em {unit}"
+    if plan.unit:
+        head += plan.say("in_unit", unit=plan.unit)
     text = head + ": " + "; ".join(parts)
     if spec.get("form") == "waterfall" and spec.get("total", "Total") not in (False, None, ""):
         rows = _rows(spec)
         end = sum(float(r["value"]) for r in rows) + float((spec.get("start") or {}).get("value", 0))
         text += f"; {spec.get('total', 'Total')} {plan.fmt(end, unit=False)}"
     for rv, rl in _references(spec):
-        text += f". Referência: {rl + ' ' if rl else ''}{plan.fmt_ref(rv, unit=False)}"
+        text += f". {w['reference']} {rl + ' ' if rl else ''}{plan.fmt_ref(rv, unit=False)}"
     return text
 
 
-def render(spec):
-    """Draw and return (svg, canvas); the canvas keeps the layout audit."""
+def render(spec, lang=LANG):
+    """Draw and return (svg, canvas); the canvas keeps the layout audit. Every text the drawer
+    writes is in `lang`, the deck's (#324)."""
     if not isinstance(spec, dict):
         raise SpecError("the spec must be a JSON object")
     form = spec.get("form")
@@ -2360,25 +2487,25 @@ def render(spec):
         raise SpecError('"width" and "height" must be numbers of pixels')
     if W < 80 or H < 24:
         raise SpecError("the box is too small to draw in")
-    fn, name = FORMS[form]
     canvas = Canvas(W, H)
-    fn(Plan(spec, canvas))
-    aria = describe(spec, name)
+    FORMS[form](Plan(spec, canvas, lang))
+    aria = describe(spec, lang)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" fill="none"'
            f' role="img" aria-label="{esc(aria)}" style="display:block">' + "".join(canvas.parts) + "</svg>")
     return svg, canvas
 
 
-def draw(spec):
-    """One <svg> element for the declared chart."""
-    return render(spec)[0]
+def draw(spec, lang=LANG):
+    """One <svg> element for the declared chart, written in the deck's language."""
+    return render(spec, lang)[0]
 
 
 def main(argv):
     check = "--check" in argv
+    lang = argv[argv.index("--lang") + 1] if "--lang" in argv and argv.index("--lang") + 1 < len(argv) else LANG
     try:
         spec = json.loads(sys.stdin.read(), parse_float=Decimal)
-        svg, canvas = render(spec)
+        svg, canvas = render(spec, lang)
     except (SpecError, json.JSONDecodeError) as err:
         sys.stderr.write(f"charts.py: {err}\n")
         return 2

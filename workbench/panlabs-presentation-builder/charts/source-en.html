@@ -1,0 +1,100 @@
+<title lang="en">Chart corpus in English</title>
+
+<section class="slide" data-head="en-bars-reference">
+<div class="body center">
+<figure class="chart" data-spec="en-bars-reference" data-expect-text="1,234.50 h|980.25 h|412.00 h|the target: 600.00 h" data-expect-tip="Payments|1,234.50 h|358.92 h above the mean||Mobile|412.00 h|463.58 h below the mean" data-expect-aria="Bar chart, hours waiting for review, in h: Payments 1,234.50; Search 980.25; Mobile 412.00. Reference: the target 600.00"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 404, "unit": "h", "about": "Hours waiting for review", "highlight": "Payments", "data": [["Payments", 1234.5], ["Search", 980.25], ["Mobile", 412]], "reference": {"value": 600, "label": "the target"}}
+</script></figure>
+</div>
+<aside class="notes">en-bars-reference: a deck in English writes 1,234.50 and the tooltip and the accessible label in English (C-083).</aside>
+</section>
+
+<section class="slide" data-head="en-bars-rates">
+<div class="body center">
+<figure class="chart" data-spec="en-bars-rates" data-expect-tip="Search|92%|35 pp above the mean||Signup|39%|18 pp below the mean"><script type="application/json">
+{"form": "bars", "width": 1152, "height": 404, "unit": "%", "about": "Shops that do each step", "data": [["Search", 92], ["Signup", 39], ["Payments", 40]]}
+</script></figure>
+</div>
+<aside class="notes">en-bars-rates: a gap between two percentages is in percentage points, and rates are no parts of a whole (C-084).</aside>
+</section>
+
+<section class="slide" data-head="en-columns-mean">
+<div class="body center">
+<figure class="chart" data-spec="en-columns-mean" data-expect-tip="2025|223.9|102.1 above the mean||2020|19.7|102.1 below the mean"><script type="application/json">
+{"form": "columns", "width": 780, "height": 404, "about": "Sales by year", "data": [["2020", 19.7], ["2025", 223.9]]}
+</script></figure>
+</div>
+<aside class="notes">en-columns-mean: years are no parts of a whole: the default line is the gap to the mean (C-084).</aside>
+</section>
+
+<section class="slide" data-head="en-columns-total">
+<div class="body center">
+<figure class="chart" data-spec="en-columns-total" data-expect-tip="Payments|600|60% of total||Mobile|100|10% of total"><script type="application/json">
+{"form": "columns", "width": 780, "height": 404, "context": "total", "about": "Tickets by channel", "data": [["Payments", 600], ["Search", 300], ["Mobile", 100]]}
+</script></figure>
+</div>
+<aside class="notes">en-columns-total: the share of the total, when the declaration asks for it.</aside>
+</section>
+
+<section class="slide" data-head="en-line-change">
+<div class="body center">
+<figure class="chart" data-spec="en-line-change" data-expect-tip="2023|18%|start of the series||2024|23%|+5 pp from 2023"><script type="application/json">
+{"form": "line", "width": 1152, "height": 400, "unit": "%", "context": "change", "about": "Adults who used the tool", "x": ["2023", "2024", "2025"], "values": [18, 23, 34], "highlight": "2025"}
+</script></figure>
+</div>
+<aside class="notes">en-line-change: the change line of a series, in percentage points.</aside>
+</section>
+
+<section class="slide" data-head="en-share-rest">
+<div class="body center">
+<figure class="chart" data-spec="en-share-rest" data-expect-tip="Yes|50%|10 pp above the mean||Rest|20%|what is left of 100%" data-expect-aria="Share chart, answers to the survey, in %: Yes 50; No 30; Rest 20"><script type="application/json">
+{"form": "share", "width": 1152, "height": 268, "unit": "%", "about": "Answers to the survey", "data": [["Yes", 50], ["No", 30]]}
+</script></figure>
+</div>
+<aside class="notes">en-share-rest: the part the data leave unsaid is called Rest, and its line says what it is.</aside>
+</section>
+
+<section class="slide" data-head="en-slope">
+<div class="body center">
+<figure class="chart" data-spec="en-slope" data-expect-tip="Margin · Jan 2025|10.2%|+4.5 pp to Jan 2026||Margin · Jan 2026|14.7%|+4.5 pp since Jan 2025"><script type="application/json">
+{"form": "slope", "width": 1152, "height": 396, "unit": "%", "about": "Shop margin", "columns": ["Jan 2025", "Jan 2026"], "data": [{"label": "Margin", "values": [10.2, 14.7]}]}
+</script></figure>
+</div>
+<aside class="notes">en-slope: the change of a slope, from and to its two ends, and the column names as they are written.</aside>
+</section>
+
+<section class="slide" data-head="en-waterfall">
+<div class="body center">
+<figure class="chart" data-spec="en-waterfall" data-expect-tip="Slides|53.2 kB|49% of total||Total|109.3 kB|sum of the 4 parts"><script type="application/json">
+{"form": "waterfall", "width": 1152, "height": 396, "unit": "kB", "about": "What a deck is made of", "data": [["Fonts", 34.1], ["Theme", 17.7], ["Stage", 4.3], ["Slides", 53.2]], "total": "Total", "highlight": "Slides"}
+</script></figure>
+</div>
+<aside class="notes">en-waterfall: the share of the total and the sum of the parts.</aside>
+</section>
+
+<section class="slide" data-head="en-diverging">
+<div class="body center">
+<figure class="chart" data-spec="en-diverging" data-expect-text="18 to 1" data-expect-tip="Coherence · against|1|5.3% of 19"><script type="application/json">
+{"form": "diverging", "width": 1152, "height": 404, "about": "Tests for and against, by principle", "sides": ["against", "for"], "data": [{"label": "Coherence", "values": [1, 18]}, {"label": "Modality", "values": [1, 18]}, {"label": "Signalling", "values": [2, 26]}]}
+</script></figure>
+</div>
+<aside class="notes">en-diverging: the row's two sides are joined by «to», and the part of the row reads «of».</aside>
+</section>
+
+<section class="slide" data-head="en-range">
+<div class="body center">
+<figure class="chart" data-spec="en-range" data-expect-text="0.75 to 2.00 h|1.00 to 8.00 h" data-expect-tip="From a template|0.75 to 2.00 h|range of 1.25 h" data-expect-aria="Range chart, hours to make a deck, in h: From a template 0.75 to 2.00; From scratch 1.00 to 8.00"><script type="application/json">
+{"form": "range", "width": 1152, "height": 400, "unit": "h", "about": "Hours to make a deck", "data": [{"label": "From a template", "from": 0.75, "to": 2}, {"label": "From scratch", "from": 1, "to": 8}]}
+</script></figure>
+</div>
+<aside class="notes">en-range: the range joins its two numbers with «to».</aside>
+</section>
+
+<section class="slide" data-head="en-range-currency">
+<div class="body center">
+<figure class="chart" data-spec="en-range-currency" data-expect-text="$30 to $90|$95 to $300"><script type="application/json">
+{"form": "range", "width": 1152, "height": 400, "unit": "$", "about": "Fare", "data": [{"label": "Recliner", "from": 30, "to": 90}, {"label": "Cabin", "from": 95, "to": 300}]}
+</script></figure>
+</div>
+<aside class="notes">en-range-currency: the currency stands before both numbers of the range (C-085).</aside>
+</section>

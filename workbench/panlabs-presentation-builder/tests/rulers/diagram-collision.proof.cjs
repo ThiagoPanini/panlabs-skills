@@ -2,6 +2,13 @@
 // on each other, a wire end that touches nothing, a wire across a box and a wire through
 // a line of text are each a failure that names the slide and what collided.
 //
+// The cases of #315 are the holes the review of #271 found in it, each one a diagram drawn
+// again on slide 6's 1152 × 360 host: a wire across a node that holds a .tag, a wire over the
+// name of a zone written inside it, a wire end hanging in the empty middle of a zone, a path
+// of two parts whose inner ends hang in the open, and a dashed ring that a label crosses. The
+// quiet cases are what the same ruler used to accuse and must not: a wire onto the slanted
+// edge of a decision, a node in the empty corner of its bounding box, a label clear of the ring.
+//
 // Every plant goes into the smoke deck's own diagram, slide 6: a host of 1152 × 360 with
 // four nodes, two labels, a zone around the node «Constrói» and four wires. The smoke deck
 // is the clean run, so that zone, with two wires crossing its edge, is already proof that a
@@ -31,6 +38,25 @@ function after(source, anchor, addition) {
 }
 const wire = (source, d, cls = 'to') => after(source, LAST_WIRE, `\n<path class="${cls}" d="${d}"></path>`);
 const box = (source, html) => after(source, LAST_BOX, `\n${html}`);
+
+// The dashed ring behind a hub, as example 21 draws it: a circle in an <svg> of its own,
+// not in .wires, 120 px around the middle of the host.
+const RING = '<svg aria-hidden="true" width="1152" height="360" viewBox="0 0 1152 360" fill="none" style="position:absolute;left:0;top:0">'
+  + '<circle cx="576" cy="180" r="120" stroke-width="1.5" stroke-dasharray="3 6" style="stroke:var(--rule-strong)"></circle></svg>';
+
+// Draws slide 6's host again from `inner`: the same 1152 × 360 host, with nothing of the
+// smoke deck's diagram left in it, for a defect that needs a clear floor (a zone with its
+// name in it, a path of two parts, a ring). The smoke's own diagram stays the clean run.
+function redraw(source, inner) {
+  const host = /(<div class="diagram" style="width:1152px;height:360px">)[\s\S]*?(<\/div>\n<\/div>\n<aside class="notes">)/;
+  let seen = 0;
+  const at = source.replace(/<section class="slide"[^>]*data-head="Diagrama"[^>]*>[\s\S]*?<\/section>/, (slide) => {
+    seen += 1;
+    return slide.replace(host, (_, open, close) => `${open}\n${inner}\n${close}`);
+  });
+  if (!seen || at === source) throw new Error(`slide 6 no longer holds a 1152 × 360 .diagram host: re-anchor redraw() in ${RULER}.proof.cjs`);
+  return at;
+}
 
 // A planted deck the ruler must list nothing on: what is near a collision stays with the
 // eye, never with the check.
@@ -79,6 +105,78 @@ const failures = [
     defect: 'slide 6 sets a label on the wire into «Constrói»',
     plant: (source) => box(source, '<div class="label" style="left:700px;top:80px">planted</div>'),
     expect: { slide: 6, measure: /^wire runs \d+ px through the text$/ },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 runs a wire through the middle of a node that holds a .tag: a node with a painted child is still a node, never a zone (#315)',
+    plant: (source) => redraw(source, [
+      '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 172 H912"></path></svg>',
+      '<div class="node" style="left:0;top:136px;width:240px;height:88px">Pedido lido</div>',
+      '<div class="node" style="left:456px;top:136px;width:240px;height:88px">Decide a forma<span class="tag" style="align-self:flex-start;margin-top:6px">novo</span></div>',
+      '<div class="node" style="left:912px;top:136px;width:240px;height:88px">Constrói</div>',
+    ].join('\n')),
+    expect: { slide: 6, measure: /^wire runs \d+ px inside the box$/ },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 runs a wire over the name of a zone, written inside the zone as KIT.md § Zona teaches (#315)',
+    plant: (source) => redraw(source, [
+      '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 23 H800 V30"></path></svg>',
+      '<div class="node" style="left:0;top:0;width:240px;height:60px">Pedido lido</div>',
+      '<div class="zone" style="left:500px;top:0;width:652px;height:360px"><span class="label-caps" style="position:absolute;left:20px;top:15px;line-height:16px">Zona de leitura</span></div>',
+      '<div class="node" style="left:700px;top:30px;width:200px;height:70px">Lê</div>',
+      '<div class="node" style="left:920px;top:260px;width:200px;height:70px">Escreve</div>',
+    ].join('\n')),
+    expect: { slide: 6, measure: /^wire runs \d+ px through the text$/ },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 ends a wire in the empty middle of a zone, 80 px from the nearest node (#315)',
+    plant: (source) => redraw(source, [
+      '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 180 H800"></path></svg>',
+      '<div class="node" style="left:0;top:136px;width:240px;height:88px">Pedido lido</div>',
+      '<div class="zone" style="left:500px;top:0;width:652px;height:360px"></div>',
+      '<div class="node" style="left:540px;top:30px;width:200px;height:70px">Lê</div>',
+      '<div class="node" style="left:920px;top:260px;width:200px;height:70px">Escreve</div>',
+    ].join('\n')),
+    expect: { slide: 6, measure: /^wire end touches nothing: the nearest box is \d+ px away$/ },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 draws one <path> of two parts, M…H420 M…H912, whose inner ends hang 280 px apart in the open (#315)',
+    plant: (source) => redraw(source, [
+      '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 180 H420 M700 180 H912"></path></svg>',
+      '<div class="node" style="left:0;top:136px;width:240px;height:88px">Pedido lido</div>',
+      '<div class="node" style="left:912px;top:136px;width:240px;height:88px">Constrói</div>',
+    ].join('\n')),
+    expect: { slide: 6, measure: /^wire (start|end) touches nothing: the nearest box is \d+ px away$/ },
+  }),
+  ...rulerCase({
+    ruler: RULER,
+    output: 'failures',
+    defect: 'slide 6 sets a label across the dashed ring of a hub, a circle in an <svg> that is not .wires (#315)',
+    plant: (source) => redraw(source, [RING, '<div class="node is-accent" style="left:516px;top:150px;width:120px;height:60px">Centro</div>',
+      '<div class="placed" style="left:640px;top:70px;width:200px"><span class="t-24" style="display:block">Modelos</span><span class="meta" style="display:block;margin-top:3px">21 peças</span></div>'].join('\n')),
+    expect: { slide: 6, measure: /^wire runs \d+ px through the text$/ },
+  }),
+  ...quietCase({
+    defect: 'slide 6 sets the same label outside the ring of the hub, 60 px to the right, as example 21 now does',
+    plant: (source) => redraw(source, [RING, '<div class="node is-accent" style="left:516px;top:150px;width:120px;height:60px">Centro</div>',
+      '<div class="placed" style="left:700px;top:70px;width:200px"><span class="t-24" style="display:block">Modelos</span><span class="meta" style="display:block;margin-top:3px">21 peças</span></div>'].join('\n')),
+  }),
+  ...quietCase({
+    defect: 'slide 6 draws an arrow onto the slanted edge of a decision, and a node in the empty corner of its bounding box',
+    plant: (source) => redraw(source, [
+      '<svg class="wires" aria-hidden="true"><path class="arrowhead" d="M240 140 H506"></path><path class="arrowhead" d="M716 180 H912"></path></svg>',
+      '<div class="node" style="left:0;top:96px;width:240px;height:88px">Pedido lido</div>',
+      '<div class="node decision" style="left:436px;top:100px;width:280px;height:160px">Há conflito?</div>',
+      '<div class="node" style="left:912px;top:136px;width:240px;height:88px">Constrói</div>',
+      '<div class="node" style="left:660px;top:60px;width:200px;height:60px">Anota</div>',
+    ].join('\n')),
   }),
   ...quietCase({
     defect: 'slide 6 gains a zone around two nodes, a wire end 16 px from a node, two labels and a text on a border',

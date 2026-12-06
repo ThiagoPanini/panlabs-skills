@@ -2,7 +2,7 @@
 
 São os slides do gabarito, o deck aprovado que apresenta esta skill, portados para o kit. Cada arquivo é uma `<section class="slide">` pronta para copiar e adaptar, e o número no nome é a posição do slide no deck. Olhe a folha de contato antes de abrir a fonte de um modelo: são nove slides por folha, na ordem, do 01 ao 09 na [folha 1](sheet-1.png), do 10 ao 18 na [folha 2](sheet-2.png), do 19 ao 27 na [folha 3](sheet-3.png), do 28 ao 36 na [folha 4](sheet-4.png), do 37 ao 45 na [folha 5](sheet-5.png) e o 46 na [folha 6](sheet-6.png).
 
-Copie o casco, o arranjo e as classes, e troque o conteúdo. O porte foi feito por máquina e deixou a geometria em `style` inline: ajuste-a ao seu conteúdo. Cor e fonte vêm dos tokens. Doze exemplos ainda carregam cor literal, quase toda a tinta em `rgba`, a maior parte nas ilustrações em arame (07, 09) e nas pranchas da vitrine (25, 39): isso não se copia.
+Copie o casco, o arranjo e as classes, e troque o conteúdo. O porte foi feito por máquina e deixou a geometria em `style` inline: ajuste-a ao seu conteúdo. Onde o [catálogo](../KIT.md) tem a classe da peça (`.zone`, `.decision`, `.fill`, `.row`, `.card`), a classe do catálogo vence a geometria inline do exemplo: só ela carrega a reação ao mouse, e o exemplo mostra o desenho, não a marcação. Cor e fonte vêm dos tokens. Doze exemplos ainda carregam cor literal, quase toda a tinta em `rgba`, a maior parte nas ilustrações em arame (07, 09) e nas pranchas da vitrine (25, 39): isso não se copia.
 
 ## Slides sem título
 

@@ -124,7 +124,7 @@ const FAMILY = {
   'off-accent-hue': () => ({
     slide: 6,
     defect: 'slide 6 paints its second card green',
-    html: slideOf({ title: 'Um fundo verde.', body: cards('<span class="p-17 mute">fundo fora do acento</span>').replace('<div class="card"><span class="t-34">Dois', '<div class="card" style="background:#2E9E4F"><span class="t-34">Dois') }),
+    html: slideOf({ title: 'Um fundo verde.', body: cards('<span class="p-17" style="color:var(--bg)">fundo fora do acento</span>').replace('<div class="card"><span class="t-34">Dois', '<div class="card" style="background:#2E9E4F"><span class="t-34">Dois') }),
     measure: /rgb\(46, 158, 79\)/,
   }),
   'long-note': () => {

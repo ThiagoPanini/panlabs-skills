@@ -32,7 +32,7 @@ const PLANTS = [
   {
     says: 'a line in the ground\'s own colour, #0A0A0A, inside a card',
     html: slideOf({ title: 'Texto na cor do fundo.', body: cards('<span class="p-17" style="color:#0A0A0A">texto sem leitura</span>') }),
-    measure: /^text #0A0A0A on #[0-9A-F]{6} is 1\.\d\d to 1, under the 3 to 1/,
+    measure: /^text #0A0A0A on #[0-9A-F]{6} is 1\.\d\d to 1, under the 2.5 to 1 floor/,
   },
   {
     says: 'a line in rgba(255,255,255,0.12), a white too faint to read, composed over the card',
@@ -57,6 +57,22 @@ const PLANTS = [
       body: cards('<svg width="240" height="48" viewBox="0 0 240 48"><text x="0" y="34" fill="#1A1A1A" font-size="28" font-family="Inter Variable">legenda sem leitura</text></svg>'),
     }),
     measure: /^text #1A1A1A on #[0-9A-F]{6} is 1\.\d\d to 1/,
+  },
+  {
+    says: 'an svg <text> in the accent over a circle filled with the accent: the ground is the shape under it, 1.00 to 1',
+    html: slideOf({
+      title: 'Um rótulo no próprio acento.',
+      body: cards('<svg width="240" height="120" viewBox="0 0 240 120"><circle cx="120" cy="60" r="56" style="fill:var(--accent)"></circle><text x="120" y="66" text-anchor="middle" font-size="20" font-weight="600" font-family="Inter Variable" style="fill:var(--accent)">no miolo</text></svg>'),
+    }),
+    measure: /^text #F77C55 on #F77C55 is 1\.00 to 1/,
+  },
+  {
+    says: 'an svg <text> in --bg over a circle filled with the accent, the label of an overlap that approved slide 5 draws',
+    html: slideOf({
+      title: 'Um rótulo sobre o acento.',
+      body: cards('<svg width="240" height="120" viewBox="0 0 240 120"><circle cx="120" cy="60" r="56" style="fill:var(--accent)"></circle><text x="120" y="66" text-anchor="middle" font-size="20" font-weight="600" font-family="Inter Variable" style="fill:var(--bg)">no miolo</text></svg>'),
+    }),
+    quiet: true,
   },
   {
     says: 'the kit\'s pieces on the orange ground: .tag, .card.is-accent, .node.is-accent, the muted and the second tone',

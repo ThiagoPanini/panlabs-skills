@@ -1,5 +1,5 @@
-// The driver of the hint family's proofs (#287): what the six rulers that only point --
-// small-text, underfilled-area, long-note, slide-words, gradient, off-accent-hue -- prove
+// The driver of the hint family's proofs (#287): what the seven rulers that only point --
+// small-text, underfilled-area, long-note, slide-words, gradient, off-accent-hue, off-kit-style -- prove
 // alike, written once beside proof_driver.cjs and imported by each of their proofs under
 // tests/rulers/. The four assertions of a ruler proof stay in proof_driver's rulerCase,
 // and so do its reporter, its quoted line and its slide plant: this imports them and adds
@@ -18,12 +18,18 @@
 //                         ruler the smoke deck itself earns: underfilled-area points at the
 //                         smoke's slide 4, a centred strip of numbers in a body three times
 //                         its height. The options of rulerCase, output aside
-//   familyCase(ruler)     THE SIX AT ONCE: the smoke deck with all six family plants, one
+//   plantsCase(opts)      MANY PLANTS ON ONE DECK (#316): { ruler, defect, plants: [{ says,
+//                         html, measure, place, quiet }] }, a plant per slide from slide 2 on,
+//                         the deck rendered once. measure is a RegExp -- or a list of them, all
+//                         of which must be told on the slide --, place an optional RegExp for
+//                         the entry's place, quiet: true a plant on the line's own side that
+//                         the ruler must leave alone. The check exits 0 with no failure
+//   familyCase(ruler)     THE FAMILY AT ONCE: the smoke deck with every family plant, one
 //                         per slide, checks with no failure and exits 0, and this ruler
 //                         points at its own slide there -- a hint never moves the exit
 //                         code, however many speak
 //   family(ruler)         rulerCase's options for the ruler's family plant, the one the
-//                         six at once carry
+//                         family at once carry
 //
 // and the pieces a plant is made of:
 //   withSlide(source, n, html)  the smoke source with its n-th slide replaced whole
@@ -39,9 +45,9 @@
 // plant replaces a whole slide of the smoke deck with a kit slide -- title, subtitle, a
 // body that fills, a note -- holding the one defect.
 //
-// THE APPROVED DECKS AND THE SIX AT ONCE ARE CHECKED ONCE PER SUITE RUN. Under run.sh,
+// THE APPROVED DECKS AND THE FAMILY AT ONCE ARE CHECKED ONCE PER SUITE RUN. Under run.sh,
 // OUTPUT_DIR is the run's own scratch folder: the first proof of the family to ask checks
-// them into OUTPUT_DIR/hint-family/ and the five after it read that verdict. Run by hand,
+// them into OUTPUT_DIR/hint-family/ and the ones after it read that verdict. Run by hand,
 // with no OUTPUT_DIR, a proof checks them itself in a scratch folder of its own.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -139,6 +145,12 @@ const FAMILY = {
       measure: new RegExp(`^${WORDS_MAX + 1} words, over ${WORDS_MAX}$`),
     };
   },
+  'off-kit-style': () => ({
+    slide: 9,
+    defect: 'slide 9 sets a line of its second card in italic',
+    html: slideOf({ title: 'Um itálico.', body: cards('<span class="p-17 mute" style="font-style:italic">fala em itálico</span>') }),
+    measure: /^font-style: italic/,
+  }),
 };
 
 function family(ruler) {
@@ -195,22 +207,54 @@ function hintCase(opts) {
   return rulerCase({ ...opts, output: 'hints', clean: false });
 }
 
+// A deck of plants, one per slide, and one render for all of them (#316): a ruler that reads
+// many properties proves each one on its own slide without a render apiece.
+function plantsCase({ ruler, defect, plants, first = 2 }) {
+  const { failures, check } = reporter();
+  let source = fs.readFileSync(SMOKE, 'utf8');
+  console.log(`   planting: ${defect}`);
+  plants.forEach((p, i) => { source = withSlide(source, first + i, p.html); });
+  const run = renderCheck(SKILL, fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), `${ruler}-plants-`)), source);
+  const failed = entriesOf(run.result, 'failures');
+  if (!check(run.result && run.code === 0 && !failed.length,
+    `built: the ${plants.length} plants are well-formed slides, and the check exits ${run.code} with no failure`,
+    !run.result ? `make check.cjs finish and write photos/check.json: ${gist(run.out)}`
+      : `make the plants in ${ruler}.proof.cjs well-formed kit slides: they trip a failure or the exit code (${said(failed)})`)) return failures;
+  const mine = entriesOf(run.result, 'hints').filter((e) => e.ruler === ruler);
+  plants.forEach((p, i) => {
+    const slide = first + i;
+    const here = mine.filter((e) => e.slide === slide);
+    if (p.quiet) {
+      check(!here.length, `quiet: ${ruler} says nothing on slide ${slide} -- ${p.says}`,
+        `make rulers/${ruler}.cjs leave this alone, it is inside the line: ${p.says} (it said: ${said(here)})`);
+      return;
+    }
+    const wanted = Array.isArray(p.measure) ? p.measure : [p.measure];
+    const missing = wanted.filter((re) => !here.some((e) => re.test(String(e.measure)) && (!p.place || p.place.test(String(e.place)))));
+    check(!missing.length, `accused: ${ruler} points at slide ${slide} -- ${p.says}`,
+      `make rulers/${ruler}.cjs name ${missing.map(String).join(' and ')}${p.place ? ` at a place matching ${p.place}` : ''} (it said: ${said(here) || 'nothing'})`);
+  });
+  check(run.out.includes(ruler) && run.out.includes('→'), `named: the report prints ${ruler} and its repair`,
+    `make rulers/${ruler}.cjs export the repair the check prints under its entries`);
+  return failures;
+}
+
 function familyCase(ruler) {
   const { failures, check } = reporter();
   let source = fs.readFileSync(SMOKE, 'utf8');
   const plants = Object.values(FAMILY).map((make) => make());
   for (const p of plants) source = withSlide(source, p.slide, p.html);
-  const run = checkedOnce('six-at-once', source);
+  const run = checkedOnce('family-at-once', source);
   const mine = FAMILY[ruler]();
   const hit = entriesOf(run.result, 'hints').find((e) => e.ruler === ruler && e.slide === mine.slide && mine.measure.test(String(e.measure)));
   const failed = entriesOf(run.result, 'failures');
   check(run.result && run.code === 0 && !failed.length && Boolean(hit),
-    `six at once: with the ${plants.length} family plants in one deck the check exits ${run.code} with no failure, and ${ruler} points at slide ${mine.slide}`,
-    !run.result ? `make check.cjs finish on the six plants at once: ${gist(run.out)}`
+    `family at once: with the ${plants.length} family plants in one deck the check exits ${run.code} with no failure, and ${ruler} points at slide ${mine.slide}`,
+    !run.result ? `make check.cjs finish on the family plants at once: ${gist(run.out)}`
       : failed.length ? `make the family plants in hint_driver.cjs well-formed slides: they trip a failure (${said(failed)})`
         : run.code !== 0 ? `make check.cjs exit 0 when only hints speak (it exited ${run.code})`
           : `make rulers/${ruler}.cjs point at its plant on slide ${mine.slide} beside the other five (it said: ${said(entriesOf(run.result, 'hints').filter((e) => e.ruler === ruler))})`);
   return failures;
 }
 
-module.exports = { approvedClean, quietCase, hintCase, familyCase, family, withSlide, withNote, slideOf, cards, filler, limit };
+module.exports = { approvedClean, quietCase, hintCase, plantsCase, familyCase, family, withSlide, withNote, slideOf, cards, filler, limit };

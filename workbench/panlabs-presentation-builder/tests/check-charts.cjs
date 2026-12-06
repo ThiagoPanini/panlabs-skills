@@ -15,7 +15,11 @@
 // went wrong -- the line that swapped sides, the V with no number at its lowest point,
 // the stacked bars with no room between rows, the share's numbers set 18 px apart, the twin
 // cut names, the range that wrote on both sides, the bar a reference line pushed its number
-// away from, the negative that went to the wrong edge. Any deck source can be measured: the
+// away from, the negative that went to the wrong edge. And #334 added the narrowest box the slope
+// still draws, x-slope-card (300 x 170 with «pessoas»; narrower, the drawer refuses it and
+// check-chart-input holds that), and the line and the spark with a missing point, the six x-*-gap
+// cases: the line breaks there and the tooltip of the place says «sem dado» (C-091). Any deck
+// source can be measured: the
 // smoke deck carries the same chart on the dark, the orange and the white ground, and a
 // figure that already holds an <svg> is measured as it stands.
 //
@@ -471,10 +475,17 @@ async function main() {
   const work = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), 'check-charts-'));
   fs.writeFileSync(path.join(work, 'source.html'), source);
 
+  // A time limit (#334): a declaration the drawer loops on (the slope that did not fit its box) must
+  // turn this ruler red, not hang the suite.
   const built = spawnSync('python3', [ASSEMBLE, path.join(work, 'source.html')],
-    { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, timeout: 120000, killSignal: 'SIGKILL' });
   const out = `${built.stdout || ''}${built.stderr || ''}`;
   const deck = path.join(work, 'deck.html');
+  if (built.error && built.error.code === 'ETIMEDOUT') {
+    red('the assembler did not return in 120 s: a declaration sent the drawer into a loop',
+      'make charts.py refuse the declaration it cannot fit (a SpecError that says what to change) instead of retrying for ever: run check-chart-input.cjs for the declaration that loops');
+    return finish();
+  }
   if (built.status !== 0 || !fs.existsSync(deck)) {
     red(`the assembler did not write deck.html (exit ${built.status}): ${out.trim().split('\n').slice(-2).join(' | ')}`,
       'make assemble.py finish on this source and write deck.html beside it');

@@ -760,3 +760,66 @@
 </div>
 <aside class="notes">x-diverging-notes-dropped, do #328: seis linhas com nota em 560 x 200: as linhas ficam juntas demais e as notas saem de baixo dos nomes, e o desenhador avisa (C-073).</aside>
 </section>
+
+<section class="slide" data-head="x-slope-card">
+<div class="body center">
+<figure class="chart" data-spec="x-slope-card" data-expect-said='the names "Norte", "Sul" are not written, only their values'><script type="application/json">
+{"form": "slope", "width": 300, "height": 170, "unit": "pessoas", "data": [["Norte", 1250, 4700], ["Sul", 4700, 2330]]}
+</script></figure>
+</div>
+<aside class="notes">x-slope-card, do #334: os valores com «pessoas» em 300 x 170, a caixa mais estreita em que o slope ainda desenha; a 280 o desenhador o recusa, e antes não voltava (C-088).</aside>
+</section>
+
+<section class="slide" data-head="x-line-gap">
+<div class="body center">
+<figure class="chart" data-spec="x-line-gap" data-expect-tip="2024|sem dado|a linha se interrompe aqui"><script type="application/json">
+{"form": "line", "width": 560, "height": 300, "unit": "%", "x": ["2022", "2023", "2024", "2025", "2026"], "values": [18, 24, null, 35, 41], "highlight": "2026"}
+</script></figure>
+</div>
+<aside class="notes">x-line-gap, do #334: a série sem o dado de 2024: a linha se interrompe, nenhum ponto é desenhado ali e a tooltip do lugar diz «sem dado» (C-091).</aside>
+</section>
+
+<section class="slide" data-head="x-line-gap-change">
+<div class="body center">
+<figure class="chart" data-spec="x-line-gap-change" data-expect-tip="2025|35%|+11 p.p. sobre 2023"><script type="application/json">
+{"form": "line", "width": 560, "height": 300, "unit": "%", "context": "change", "x": ["2022", "2023", "2024", "2025", "2026"], "values": [18, 24, null, 35, 41]}
+</script></figure>
+</div>
+<aside class="notes">x-line-gap-change, do #334: a mudança do ponto depois do buraco é contada sobre o último ponto que tem valor, 2023, e não sobre o que falta (C-091).</aside>
+</section>
+
+<section class="slide" data-head="x-line-gap-multi">
+<div class="body center">
+<figure class="chart" data-spec="x-line-gap-multi" data-expect-tip="A · 2024|sem dado|a linha se interrompe aqui"><script type="application/json">
+{"form": "line", "width": 760, "height": 340, "x": ["2022", "2023", "2024", "2025", "2026"], "highlight": "A", "series": [{"name": "A", "values": [10, 20, null, 40, 50]}, {"name": "B", "values": [30, 28, 26, 24, 22]}]}
+</script></figure>
+</div>
+<aside class="notes">x-line-gap-multi, do #334: duas séries, o buraco na que leva o acento; a outra segue inteira (C-091).</aside>
+</section>
+
+<section class="slide" data-head="x-line-gap-dense">
+<div class="body center">
+<figure class="chart" data-spec="x-line-gap-dense" data-expect-tip="3|sem dado|a linha se interrompe aqui"><script type="application/json">
+{"form": "line", "width": 760, "height": 300, "x": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], "values": [5, 7, null, 9, 11, null, null, 14, 13, 15, 18, 20]}
+</script></figure>
+</div>
+<aside class="notes">x-line-gap-dense, do #334: doze pontos, sem os valores escritos, e três buracos em dois lugares: três trechos de linha (C-091).</aside>
+</section>
+
+<section class="slide" data-head="x-line-gap-area">
+<div class="body center">
+<figure class="chart" data-spec="x-line-gap-area" data-expect-tip="c|sem dado|a linha se interrompe aqui"><script type="application/json">
+{"form": "line", "width": 560, "height": 300, "area": true, "x": ["a", "b", "c", "d", "e"], "values": [10, 12, null, 18, 22], "highlight": "e"}
+</script></figure>
+</div>
+<aside class="notes">x-line-gap-area, do #334: a área também se interrompe no buraco, um trecho preenchido de cada lado (C-091).</aside>
+</section>
+
+<section class="slide" data-head="x-spark-gap">
+<div class="body center">
+<figure class="chart" data-spec="x-spark-gap" data-expect-tip="3|sem dado|a linha se interrompe aqui"><script type="application/json">
+{"form": "spark", "values": [3, 5, null, 4, 9]}
+</script></figure>
+</div>
+<aside class="notes">x-spark-gap, do #334: o minigráfico com o terceiro ponto sem dado (C-091).</aside>
+</section>

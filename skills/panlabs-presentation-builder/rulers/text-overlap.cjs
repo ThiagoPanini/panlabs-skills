@@ -3,7 +3,12 @@
 // entregues» -- so overlap stops being a device of composition.
 //
 // Measured on the ink, not the element: every text node's line rects, each trimmed to
-// about cap height around its middle, since a line box is taller than its glyphs. Two runs
+// about cap height around its middle, since a line box is taller than its glyphs. The text
+// a stylesheet writes (#314) is text too, and no text node: a ::before or ::after with a
+// string for its content is read by standing a span of its own computed style in its place
+// for a moment (a Range reaches no pseudo-element), and its rects are runs like any other.
+// A generated run is its own owner: it collides with the text of its own host, which is the
+// number set over the line beneath it, and meets no line it sits beside. Two runs
 // collide when they overlap by more than MIN_WIDTH px across and by more than MIN_DEPTH of
 // the smaller line's ink height down. A run never collides with one of its own element,
 // nor with one whose element holds or is held by its own (a <strong> inside its <p>).
@@ -22,9 +27,16 @@ module.exports = {
   inSlide: function (slide) {
     const bound = slide.getBoundingClientRect();
     const scale = bound.width / slide.offsetWidth || 1;
-    const label = (el) => el.tagName.toLowerCase()
-      + (el.classList && el.classList.length ? `.${[...el.classList].join('.')}` : '')
-      + ` "${(el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32)}"`;
+    const label = (owner) => {
+      const el = owner.host || owner;
+      const said = owner.host ? owner.text : el.innerText || el.textContent || '';
+      return el.tagName.toLowerCase()
+        + (el.classList && el.classList.length ? `.${[...el.classList].join('.')}` : '')
+        + `${owner.name || ''} "${said.trim().replace(/\s+/g, ' ').slice(0, 32)}"`;
+    };
+    // A run never collides with the text of an element that holds or is held by its own;
+    // a generated one belongs to no element but its pseudo-element.
+    const related = (a, b) => !a.host && !b.host && (a.contains(b) || b.contains(a));
     const shown = (el) => {
       for (let at = el; at && at !== slide.parentElement; at = at.parentElement) {
         const style = getComputedStyle(at);
@@ -34,16 +46,8 @@ module.exports = {
     };
     const owners = [];
     const runs = [];
-    const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const el = node.parentElement;
-      if (!node.textContent.trim() || !el || el.closest('script,style,.notes') || !shown(el)) continue;
-      let k = owners.indexOf(el);
-      if (k < 0) k = owners.push(el) - 1;
-      const size = parseFloat(getComputedStyle(el).fontSize) * scale;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const r of range.getClientRects()) {
+    const push = (k, size, rects) => {
+      for (const r of rects) {
         if (r.width < 2 || r.height < 2) continue;
         const trim = Math.max(0, (r.height - size * 0.74) / 2);
         runs.push({
@@ -52,13 +56,54 @@ module.exports = {
           top: (r.top + trim - bound.top) / scale, bottom: (r.bottom - trim - bound.top) / scale,
         });
       }
+    };
+    const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!node.textContent.trim() || !el || el.closest('script,style,.notes') || !shown(el)) continue;
+      let k = owners.indexOf(el);
+      if (k < 0) k = owners.push(el) - 1;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      push(k, parseFloat(getComputedStyle(el).fontSize) * scale, range.getClientRects());
+    }
+    // The generated text: the host is told to drop its own pseudo-element while the probe,
+    // a span with the pseudo's computed style, takes its place at the head or the tail.
+    const quiet = document.createElement('style');
+    quiet.textContent = '[data-probe="before"]::before,[data-probe="after"]::after{content:none!important}';
+    document.head.appendChild(quiet);
+    try {
+      for (const el of [slide, ...slide.querySelectorAll('*')]) {
+        if (el instanceof SVGElement || el.closest('script,style,.notes')) continue;
+        for (const which of ['before', 'after']) {
+          const cs = getComputedStyle(el, `::${which}`);
+          const text = [...String(cs.content || '').matchAll(/"((?:[^"\\]|\\.)*)"|attr\(([^)]+)\)/g)]
+            .map((m) => (m[2] === undefined ? m[1].replace(/\\(.)/g, '$1') : el.getAttribute(m[2].trim()) || '')).join('');
+          if (!text.trim() || cs.display === 'none') continue;
+          const size = parseFloat(cs.fontSize) * scale;
+          const probe = document.createElement('span');
+          for (const prop of cs) if (prop !== 'content' && !/^(animation|transition)/.test(prop)) probe.style.setProperty(prop, cs.getPropertyValue(prop));
+          probe.textContent = text;
+          el.setAttribute('data-probe', which);
+          el.insertBefore(probe, which === 'before' ? el.firstChild : null);
+          if (shown(probe)) {
+            const range = document.createRange();
+            range.selectNodeContents(probe);
+            push(owners.push({ host: el, name: `::${which}`, text }) - 1, size, range.getClientRects());
+          }
+          probe.remove();
+          el.removeAttribute('data-probe');
+        }
+      }
+    } finally {
+      quiet.remove();
     }
     const pairs = [];
     for (let a = 0; a < runs.length; a += 1) {
       for (let b = a + 1; b < runs.length; b += 1) {
         const p = runs[a];
         const q = runs[b];
-        if (p.k === q.k || owners[p.k].contains(owners[q.k]) || owners[q.k].contains(owners[p.k])) continue;
+        if (p.k === q.k || related(owners[p.k], owners[q.k])) continue;
         const width = Math.min(p.right, q.right) - Math.max(p.left, q.left);
         const depth = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
         if (width <= 0 || depth <= 0) continue;

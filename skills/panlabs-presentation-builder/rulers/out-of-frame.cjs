@@ -29,6 +29,13 @@
 // <tspan> with text of its own is one more line, measured alone. A shape is read through
 // getBoundingClientRect, which comes turned and scaled already.
 //
+// GENERATED TEXT (#314). A ::before or ::after with a string for its content is no text
+// node and no element: querySelectorAll does not list it and a Range does not reach it,
+// so a label the stylesheet writes could leave the frame, or fall out of its card, and
+// nothing said so but the slide's own scroll. A span of the pseudo-element's computed
+// style stands in its place for a moment and is read as one more line: held to the frame
+// (an escape that names the pseudo-element) and to the box that paints around it.
+//
 // SIDEWAYS, a spill is read on the layout, scrollWidth against clientWidth, and only the
 // innermost box that spills speaks, since each box around it carries the same overflow. A
 // spill that stays in the slide's own margin is left to text-margin (a hint, #327): a box
@@ -108,15 +115,10 @@ module.exports = {
       return m ? parseFloat(m[1].split(',')[3]) : 1;
     };
     const fills = (s) => alpha(s.backgroundColor) > 0 || s.backgroundImage !== 'none';
-    const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!node.textContent.trim() || !parent || parent.closest('svg')) continue;
-      range.selectNodeContents(node);
-      const lines = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
-      if (!lines.length) continue;
-      const lineHeight = parseFloat(getComputedStyle(parent).lineHeight); // NaN for "normal"
+    // One line of text, or several, set in `parent` whose line height is `lineHeight`: does
+    // it fall out of the box that paints around it? The body is the same for a text node and
+    // for the text a stylesheet writes.
+    const falls = (parent, lines, lineHeight) => {
       const trim = (q) => (lineHeight && q.height > lineHeight ? (q.height - lineHeight) / 2 : 0);
       const top = Math.min(...lines.map((q) => q.top + trim(q)));
       const bottom = Math.max(...lines.map((q) => q.bottom - trim(q)));
@@ -128,13 +130,64 @@ module.exports = {
         if (fills(s)) { wall = at; break; }
         if (s.position === 'absolute' || s.position === 'fixed') break;
       }
-      if (!wall) continue;
+      if (!wall) return;
       const w = wall.getBoundingClientRect();
       const over = Math.max(bottom - w.bottom, w.top - top);
-      if (over <= SPILL) continue;
+      if (over <= SPILL) return;
       const before = spilled.get(wall);
       if (before) before.over = Math.max(before.over, round(over));
       else spilled.set(wall, { place: label(wall), over: round(over), box: [w.width, w.height, w.left - frame.left, w.top - frame.top].map(Math.round), frame: 0 });
+    };
+    const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!node.textContent.trim() || !parent || parent.closest('svg')) continue;
+      range.selectNodeContents(node);
+      const lines = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
+      if (!lines.length) continue;
+      falls(parent, lines, parseFloat(getComputedStyle(parent).lineHeight)); // NaN for "normal"
+    }
+    // The text a stylesheet writes (#314): a ::before or an ::after with a string for its
+    // content is no text node, so a Range reaches nothing of it. A span of the pseudo's own
+    // computed style stands in its place for a moment, and what it paints is held to the
+    // frame and to the box around it like any other line.
+    const hide = document.createElement('style');
+    hide.textContent = '[data-probe="before"]::before,[data-probe="after"]::after{content:none!important}';
+    document.head.appendChild(hide);
+    try {
+      for (const el of [slide, ...slide.querySelectorAll('*')]) {
+        if (el instanceof SVGElement || el.closest('script,style') || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        for (const which of ['before', 'after']) {
+          const cs = getComputedStyle(el, `::${which}`);
+          const text = [...String(cs.content || '').matchAll(/"((?:[^"\\]|\\.)*)"|attr\(([^)]+)\)/g)]
+            .map((m) => (m[2] === undefined ? m[1].replace(/\\(.)/g, '$1') : el.getAttribute(m[2].trim()) || '')).join('');
+          if (!text.trim() || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+          const lineHeight = parseFloat(cs.lineHeight);
+          const probe = document.createElement('span');
+          for (const prop of cs) if (prop !== 'content' && !/^(animation|transition)/.test(prop)) probe.style.setProperty(prop, cs.getPropertyValue(prop));
+          probe.textContent = text;
+          el.setAttribute('data-probe', which);
+          el.insertBefore(probe, which === 'before' ? el.firstChild : null);
+          range.selectNodeContents(probe);
+          const lines = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
+          if (lines.length) {
+            const trim = (q) => (lineHeight && q.height > lineHeight ? (q.height - lineHeight) / 2 : 0);
+            const ink = {
+              left: Math.min(...lines.map((q) => q.left)), right: Math.max(...lines.map((q) => q.right)),
+              top: Math.min(...lines.map((q) => q.top + trim(q))), bottom: Math.max(...lines.map((q) => q.bottom - trim(q))),
+            };
+            const out = Math.max(frame.left - ink.left, frame.top - ink.top, ink.right - frame.right, ink.bottom - frame.bottom);
+            const name = `${el.tagName.toLowerCase()}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}::${which} "${text.trim().slice(0, 32)}${text.trim().length > 32 ? '…' : ''}"`;
+            if (out > 0) found.escapes.push({ place: name, over: round(out), box: [ink.left - frame.left, ink.top - frame.top, ink.right - ink.left, ink.bottom - ink.top].map(Math.round) });
+            falls(el, lines, lineHeight);
+          }
+          probe.remove();
+          el.removeAttribute('data-probe');
+        }
+      }
+    } finally {
+      hide.remove();
     }
     found.spills.push(...spilled.values());
 

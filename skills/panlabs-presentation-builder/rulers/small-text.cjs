@@ -2,10 +2,13 @@
 // slide and the element, and the self-review judges whether the line can grow or go.
 //
 // Every visible text run on the slide is read at its size in the slide's own px: an HTML
-// run at its font size times the scale of every transform between it and the slide, a run
-// of an svg -- a chart's labels, a drawing's -- at its font size times the svg's scale on
-// screen, over the stage's scale. One entry per slide: the smallest run, and how many
-// more sit under the floor with it.
+// run at its font size times the scale of every transform and every zoom between it and the
+// slide, a run of an svg -- a chart's labels, a drawing's -- at its font size times the
+// svg's scale on screen, over the stage's scale, and an HTML run in a foreignObject at its
+// own transforms and zoom times the scale of the foreignObject on screen (#314: the viewBox
+// of the svg that holds it is part of it). The text a stylesheet writes with a ::before or
+// an ::after is no text node, and is read too, at the computed size of the pseudo-element.
+// One entry per slide: the smallest run, and how many more sit under the floor with it.
 const MIN_PX = 12;
 
 module.exports = {
@@ -24,16 +27,26 @@ module.exports = {
       const [a, b, c, d] = m[1] ? [v[0], v[1], v[4], v[5]] : v;
       return Math.sqrt(Math.abs(a * d - b * c)) || 1;
     };
-    // The scale every CSS transform from el up to the slide applies to what el paints.
-    const htmlScale = (el) => {
-      let k = 1;
-      for (let at = el; at && at !== slide; at = at.parentElement) {
+    // The scale every CSS transform and zoom from el up to `stop` (the slide, or the
+    // foreignObject that holds el) applies to what el paints.
+    const htmlScale = (el, stop = slide) => {
+      let k = (el.currentCSSZoom || 1) / (stop.currentCSSZoom || 1);
+      for (let at = el; at && at !== stop; at = at.parentElement) {
         const s = getComputedStyle(at);
         k *= scaleOf(s.transform);
         const own = (s.scale || 'none').split(/\s+/).map(Number).filter((x) => !Number.isNaN(x));
         if (own.length) k *= Math.sqrt(Math.abs(own[0] * (own.length > 1 ? own[1] : own[0])));
       }
       return k;
+    };
+    const screenScale = (el) => {
+      const m = el.getScreenCTM();
+      return m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) / stageScale : 1;
+    };
+    const scaleFor = (el) => {
+      if (el instanceof SVGElement) return screenScale(el);
+      const frame = el.closest('foreignObject');
+      return frame ? htmlScale(el, frame) * screenScale(frame) : htmlScale(el);
     };
     const runs = new Map();
     const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
@@ -43,16 +56,23 @@ module.exports = {
       if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       if (runs.has(el)) continue;
       const size = parseFloat(getComputedStyle(el).fontSize);
-      let k;
-      if (el instanceof SVGElement) {
-        const m = el.getScreenCTM();
-        k = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) / stageScale : 1;
-      } else {
-        k = htmlScale(el);
-      }
-      runs.set(el, { px: Math.round(size * k * 100) / 100, place: `${label(el)} "${node.textContent.trim().slice(0, 32)}"` });
+      runs.set(el, { px: Math.round(size * scaleFor(el) * 100) / 100, place: `${label(el)} "${node.textContent.trim().slice(0, 32)}"` });
     }
-    return [...runs.values()];
+    // The generated text: a string for the content of ::before or ::after, at its own size.
+    const generated = [];
+    for (const el of [slide, ...slide.querySelectorAll('*')]) {
+      if (el instanceof SVGElement || el.closest('script, style')) continue;
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      for (const which of ['::before', '::after']) {
+        const cs = getComputedStyle(el, which);
+        const text = [...String(cs.content || '').matchAll(/"((?:[^"\\]|\\.)*)"|attr\(([^)]+)\)/g)]
+          .map((m) => (m[2] === undefined ? m[1].replace(/\\(.)/g, '$1') : el.getAttribute(m[2].trim()) || '')).join('');
+        if (!text.trim() || cs.display === 'none') continue;
+        const px = parseFloat(cs.fontSize) * scaleOf(cs.transform) * scaleFor(el);
+        generated.push({ px: Math.round(px * 100) / 100, place: `${label(el)}${which} "${text.trim().slice(0, 32)}"` });
+      }
+    }
+    return [...runs.values(), ...generated];
   },
 
   judge({ slides }) {

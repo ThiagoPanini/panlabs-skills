@@ -99,7 +99,13 @@
 #                        the tooltip's context line and the accessible label come out in English,
 #                        each spelling pinned by data-expect-text, -tip and -aria. It stands on
 #                        layer 2: the browser client and the assembled single file are what it
-#                        measures through.
+#                        measures through. Last in the layer, check-chart-input (#334) proves it
+#                        measures (thirteen copies of the drawer, each with one fix put back --
+#                        a loop that cannot leave, a "decimals" read as it came, a NaN taken as
+#                        a number, a field ignored in silence, a null refused -- must go red and
+#                        name the repair) and then judges, with no browser, what the drawer says
+#                        to a declaration it cannot draw as written: a line and exit 2, never a
+#                        traceback, a loop or a drawing with "nan" in it.
 #
 #   6  THE REFERENCE     check-reference proves it measures (a token's colour swapped on
 #                        one slide of a copy must go red naming that slide, the share of
@@ -351,6 +357,8 @@ step "decks/smoke · the chart on three grounds" node "$HERE/check-charts.cjs" "
 step "decks/kit-examples · its declared charts" node "$HERE/check-charts.cjs" "$OUTPUT_DIR/kit-examples/source.html"
 step "decks/context-economy · its declared charts" node "$HERE/check-charts.cjs" "$WORKBENCH/decks/context-economy/source.html"
 step "charts/ · the English corpus" node "$HERE/check-charts.cjs" "$WORKBENCH/charts/source-en.html"
+step "check-chart-input proves it measures" node "$HERE/check-chart-input.proof.cjs"
+step "charts/ · what the drawer says to a declaration it cannot draw" node "$HERE/check-chart-input.cjs"
 end_layer 5
 
 echo

@@ -16,13 +16,14 @@
 #   draw(spec: dict, lang) -> (str, list)
 #                                    one <svg>...</svg>, sized as requested, in the deck's
 #                                    language, and a sentence for each thing it left out
-#   unread(spec: dict) -> list       the spec's fields no form reads
+#   unread(spec: dict) -> list       the spec's fields, and the keys of its rows, that its form does not read
+#   unread_notes(spec: dict) -> list one sentence for what unread() finds, the one the assembler warns with
 #   advice(spec: dict) -> list       one sentence for each thing the drawing hides (#323)
 #   python3 charts.py [--lang en] < spec.json
 #                                    prints the SVG
 #   python3 charts.py --check < spec.json
-#                                    also audits the drawing (text outside the
-#                                    box, text touching text, and what it left out) on stderr, exit 1
+#                                    also audits the drawing (text outside the box, text touching
+#                                    text, what it left out, a field it ignores) on stderr, exit 1
 #
 # Rules this file keeps:
 #   * Colours only through the page's custom properties, inside `style`.
@@ -75,7 +76,7 @@ FORM_SIZE = {"spark": (320, 80)}
 #   span       the width of an interval: "amplitude de 1,25 h"
 CONTEXTS = {
     "bars": ("mean", "total", "reference"),
-    "columns": ("mean", "total", "reference"),
+    "columns": ("mean", "total"),
     "share": ("total", "mean"),
     "waterfall": ("total", "mean"),
     "diverging": ("total",),
@@ -391,6 +392,7 @@ WORDS = {
         "above_ref": "acima da referência", "below_ref": "abaixo da referência", "at_ref": "na referência",
         "above_named": "acima de {name}", "below_named": "abaixo de {name}", "equal_named": "igual a {name}",
         "series_start": "início da série",
+        "no_data": "sem dado", "no_data_context": "a linha se interrompe aqui",
         "from_x": "{d} sobre {x}", "from_previous": "{d} sobre o ponto anterior",
         "same_as_x": "igual a {x}", "same_as_previous": "igual ao ponto anterior",
         "rest": "Restante", "rest_context": "o que falta para 100%",
@@ -419,6 +421,7 @@ WORDS = {
         "above_ref": "above the reference", "below_ref": "below the reference", "at_ref": "at the reference",
         "above_named": "above {name}", "below_named": "below {name}", "equal_named": "equal to {name}",
         "series_start": "start of the series",
+        "no_data": "no data", "no_data_context": "the line is broken here",
         "from_x": "{d} from {x}", "from_previous": "{d} from the previous point",
         "same_as_x": "same as {x}", "same_as_previous": "same as the previous point",
         "rest": "Rest", "rest_context": "what is left of 100%",
@@ -451,6 +454,8 @@ def words_for(lang):
 # ones of the value written with most, up to this many (#324). Three cut 0.0004 down to
 # «0,000» under a bar of its own height.
 MAX_DECIMALS = 6
+# The most places a declared "decimals" may ask for: a double holds some 15 digits, so more is no precision (#334).
+MAX_DECLARED_DECIMALS = 10
 # A unit that is a multiplier is glued to the number, as a declared "suffix" is: "46k".
 MULTIPLIERS = ("k", "M", "B")
 
@@ -741,10 +746,72 @@ def _same(a, b):
     return str(a).strip().casefold() == str(b).strip().casefold()
 
 
-def _number(v, where):
+def _said(v):
+    """A value as the JSON the session wrote it -- null, true, "abc" -- and not as Python spells it
+    (None, True, 'abc'): an error message quotes what the author typed (#334)."""
+    def plain(x):
+        return float(x) if isinstance(x, Decimal) else str(x)
+    try:
+        text = json.dumps(v, ensure_ascii=False, default=plain)
+    except (TypeError, ValueError):
+        text = str(v)
+    return text if len(text) <= 40 else text[:37] + "..."
+
+
+def _finite(v):
+    """A number a coordinate can be made of: not NaN, not Infinity, and not one no float holds (1e999)."""
+    try:
+        return math.isfinite(float(v))
+    except OverflowError:
+        return False
+
+
+def _number(v, where, form=None):
+    """A value that must be a finite number. `form` is the chart it stands in, which only line and
+    spark may leave a gap in: a null there is a missing point, anywhere else it is refused (#334)."""
+    if v is None:
+        if form:
+            raise SpecError(f"{where}: null is not valid in {form}: only line and spark leave a gap for a missing value "
+                            f"-- drop the row")
+        raise SpecError(f"{where}: null is not a number -- write the value, or leave it out")
     if isinstance(v, bool) or not isinstance(v, (int, float, Decimal)):
-        raise SpecError(f"{where}: expected a number, got {v!r}")
+        raise SpecError(f"{where}: expected a number, got {_said(v)}")
+    if not _finite(v):
+        raise SpecError(f"{where}: {_said(v)} is not a finite number -- write a number, or leave the row out "
+                        f"(NaN and Infinity cannot be drawn)")
     return v
+
+
+def _decimals(declared):
+    """The "decimals" a declaration asks for: None, or a whole number from 0 to MAX_DECLARED_DECIMALS."""
+    if declared is None:
+        return None
+    try:
+        whole = isinstance(declared, (int, float, Decimal)) and not isinstance(declared, bool) and declared == int(declared)
+    except (ValueError, OverflowError):
+        whole = False
+    if not whole or not 0 <= declared <= MAX_DECLARED_DECIMALS:
+        raise SpecError(f'"decimals" is a whole number from 0 to {MAX_DECLARED_DECIMALS}, the places a number is written '
+                        f"with; got {_said(declared)}")
+    return int(declared)
+
+
+def _names(spec, key):
+    """A list of names the spec gives under `key` ("x", "sides", "columns"): [] when absent."""
+    raw = spec.get(key)
+    if not raw:
+        return []
+    if not isinstance(raw, list):
+        raise SpecError(f'"{key}" must be a list of names; got {_said(raw)}')
+    return [str(x) for x in raw]
+
+
+def _x_labels(spec, n):
+    """`x`: the label of each of the n points of a line or a spark, or none."""
+    xs = _names(spec, "x")
+    if xs and len(xs) != n:
+        raise SpecError(f'"x" has {len(xs)} labels for {n} values')
+    return xs
 
 
 class Plan:
@@ -772,7 +839,7 @@ class Plan:
             self.highlights = [str(h) for h in declared]
         else:
             self.highlights = [str(declared)]
-        self.decimals = spec.get("decimals")
+        self.decimals = _decimals(spec.get("decimals"))
         self._seen = 0
 
     def type_size(self, name, factor=1.0):
@@ -833,7 +900,7 @@ class Plan:
         if pick is None:
             pick = default or allowed[0]
         elif pick not in allowed:
-            raise SpecError(f'"context" of a {form} is ' + " or ".join(f'"{a}"' for a in allowed) + f"; got {pick!r}")
+            raise SpecError(f'"context" of a {form} is ' + " or ".join(f'"{a}"' for a in allowed) + f"; got {_said(pick)}")
         if pick == "reference" and not _references(self.spec):
             raise SpecError('"context": "reference" needs a "reference" to measure against')
         return pick
@@ -872,7 +939,7 @@ class Plan:
                 return self.gap(v - float(rv), self.say("above_named", name=rl), self.say("below_named", name=rl),
                                 self.say("equal_named", name=rl))
             return self.gap(v - float(rv), w["above_ref"], w["below_ref"], w["at_ref"])
-        raise SpecError(f'"context" {kind!r} does not apply here')
+        raise SpecError(f'"context" {_said(kind)} does not apply here')
 
     def tones(self, labels, what="label"):
         """'first' for the highlight, 'other' for further highlights, else 'rest'."""
@@ -933,12 +1000,12 @@ def _rows(spec, need=("value",)):
             if key not in row:
                 raise SpecError(f'{where} ("{row["label"]}"): missing "{key}"')
         if "value" in row:
-            _number(row["value"], where)
+            _number(row["value"], where, spec.get("form"))
         if "values" in row:
             if not isinstance(row["values"], (list, tuple)):
                 raise SpecError(f'{where}: "values" must be a list')
             for v in row["values"]:
-                _number(v, where)
+                _number(v, where, spec.get("form"))
         rows.append(row)
     return rows
 
@@ -948,9 +1015,11 @@ def _references(spec):
     refs = []
     one = spec.get("reference")
     many = spec.get("references") or []
-    for i, r in enumerate(([one] if one else []) + list(many)):
+    if not isinstance(many, list):
+        raise SpecError('"references" must be a list of {"value": number, "label": "what it is"}; got ' + _said(many))
+    for i, r in enumerate(([one] if one else []) + many):
         if not isinstance(r, dict) or "value" not in r:
-            raise SpecError('a reference is written {"value": number, "label": "what it is"}')
+            raise SpecError('"reference" is written {"value": number, "label": "what it is"}; got ' + _said(r))
         refs.append((_number(r["value"], "reference"), str(r.get("label") or "")))
     return refs
 
@@ -1240,9 +1309,13 @@ def _series(spec):
         for i, s in enumerate(raw):
             if not isinstance(s, dict) or "values" not in s:
                 raise SpecError(f'series[{i}]: write a series as {{"name": ..., "values": [...]}}')
+            if not isinstance(s["values"], list):
+                raise SpecError(f'series[{i}]: "values" must be a list of numbers; got {_said(s["values"])}')
             out.append({"name": str(s.get("name") or ""), "values": list(s["values"]),
                         "reference": bool(s.get("reference"))})
     elif "values" in spec:
+        if not isinstance(spec["values"], list):
+            raise SpecError(f'"values" must be a list of numbers; got {_said(spec["values"])}')
         out = [{"name": str(spec.get("name") or ""), "values": list(spec["values"]), "reference": False}]
     else:
         raise SpecError('a line needs "values" (one series) or "series" (several)')
@@ -1251,10 +1324,67 @@ def _series(spec):
         if len(s["values"]) != n:
             raise SpecError("every series must have the same number of values")
         for v in s["values"]:
-            _number(v, "values")
+            if v is not None:        # a null is a missing point: line and spark leave a gap (#334)
+                _number(v, "values")
     if n < 2:
         raise SpecError("a line needs at least two values")
+    for s in out:
+        if sum(v is not None for v in s["values"]) < 2:
+            raise SpecError(f'"values"{" of " + chr(34) + s["name"] + chr(34) if s["name"] else ""} has fewer than two numbers: '
+                            f"a line needs two points to join, and a null is no point")
     return out
+
+
+def _filled(values):
+    """The series as floats, each missing point given the value the line would have there: between
+    its neighbours, or the nearest number at an end. The layout reads these, so it keeps working
+    on numbers; what is drawn skips the missing points (#334)."""
+    out = [None if v is None else float(v) for v in values]
+    real = [j for j, v in enumerate(out) if v is not None]
+    for j, v in enumerate(out):
+        if v is None:
+            before, after = [k for k in real if k < j], [k for k in real if k > j]
+            if before and after:
+                a, b = before[-1], after[0]
+                out[j] = out[a] + (out[b] - out[a]) * (j - a) / (b - a)
+            else:
+                out[j] = out[before[-1] if before else after[0]]
+    return out
+
+
+def _runs(n, missing):
+    """The stretches of consecutive points that have a value, as index lists: [[0, 1], [3, 4, 5]]."""
+    runs, run = [], []
+    for j in range(n):
+        if j in missing:
+            if run:
+                runs.append(run)
+            run = []
+        else:
+            run.append(j)
+    if run:
+        runs.append(run)
+    return runs
+
+
+def _groups(spec):
+    """`groups` of a line: [{"label": ..., "count": whole number}], or none."""
+    raw = spec.get("groups") or []
+    if not isinstance(raw, list) or not all(isinstance(g, dict) for g in raw):
+        raise SpecError('"groups" must be a list of {"label": "...", "count": number of points}; got ' + _said(raw))
+    for i, g in enumerate(raw):
+        count = g.get("count", 0)
+        if not isinstance(count, (int, Decimal)) or isinstance(count, bool) or count != int(count) or count < 0:
+            raise SpecError(f'groups[{i}]: "count" must be a whole number of points; got {_said(count)}')
+    return raw
+
+
+def _axes(spec):
+    """`axes` of a line: {"x": name, "y": name}, as text, or none."""
+    raw = spec.get("axes") or {}
+    if not isinstance(raw, dict):
+        raise SpecError('"axes" must be {"x": "name", "y": "name"}; got ' + _said(raw))
+    return {k: str(raw[k]) for k in ("x", "y") if raw.get(k)}
 
 
 def _line(plan):
@@ -1262,17 +1392,17 @@ def _line(plan):
     series = _series(spec)
     m, n = len(series), len(series[0]["values"])
     multi = m > 1
-    xs = [str(x) for x in (spec.get("x") or [])]
-    if xs and len(xs) != n:
-        raise SpecError(f'"x" has {len(xs)} labels for {n} values')
+    xs = _x_labels(spec, n)
     refs = _references(spec)
-    groups = spec.get("groups") or []
+    groups = _groups(spec)
     if groups and sum(int(g.get("count", 0)) for g in groups) != n:
         raise SpecError(f'the "count" of the groups must add up to the {n} values')
-    axes = spec.get("axes") or {}
+    axes = _axes(spec)
     area = bool(spec.get("area"))
-    plan.learn([v for s in series for v in s["values"]])
-    vals = [[float(v) for v in s["values"]] for s in series]
+    plan.learn([v for s in series for v in s["values"] if v is not None])
+    vals = [_filled(s["values"]) for s in series]
+    gaps = [{j for j, v in enumerate(s["values"]) if v is None} for s in series]
+    runs = [_runs(n, g) for g in gaps]
     names = [s["name"] for s in series]
 
     # What is highlighted: a series when there are several, a point when one.
@@ -1295,11 +1425,14 @@ def _line(plan):
             ptones = plan.tones(xs, "x label")
             hp = ptones.index("first")
 
+    if hp is not None and hp in gaps[hs if hs is not None else 0]:
+        raise SpecError(f'the highlighted point "{xs[hp]}" is a missing point (null): highlight one that has a value')
+
     f_tick, f_pt, f_lab, f_cap = plan.type_size("tick"), plan.type_size("strong"), plan.type_size("label"), plan.type_size("note")
     f_hero = plan.type_size("hero", 80 / 72.0)
     accent = ACCENT if plan.accent_on else INK
 
-    ptxt = [plan.fmt(v) for v in series[0]["values"]]
+    ptxt = ["" if v is None else plan.fmt(v) for v in series[0]["values"]]
     pw = [text_width(t, f_pt, 500) for t in ptxt]
     labeled = (not multi) and n <= 8 and max(pw) + 14 <= (W * 0.86) / (n - 1)
 
@@ -1336,9 +1469,10 @@ def _line(plan):
 
     def segments(X, Y):
         segs = []
-        for vs in vals:
-            for j in range(n - 1):
-                segs.append((X[j], Y(vs[j]), X[j + 1], Y(vs[j + 1])))
+        for vs, run in zip(vals, runs):
+            for part in run:
+                for j in part[:-1]:
+                    segs.append((X[j], Y(vs[j]), X[j + 1], Y(vs[j + 1])))
         return segs
 
     def clear(box, segs, pad):
@@ -1476,7 +1610,7 @@ def _line(plan):
                 by = y + off + 0.72 * f_pt if below else y - off
                 box = c.box(X[j], by, pw[j], f_pt, "middle")
                 return by if (box[3] <= base - 2 and c.free(box, 4) and clear(box, segs, 3)) else None
-            others = [j for j in range(n) if j != hp]
+            others = [j for j in range(n) if j != hp and j not in gaps[0]]
             rungs = (22 * k, 28 * k, 34 * k)
             for below in (False, True):
                 for off in rungs:
@@ -1515,8 +1649,9 @@ def _line(plan):
     # -- frame
     if area:
         k = hs if hs is not None else 0
-        d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[k][j]))}" for j in range(n))
-        c.path(d + f"V{num(Y(max(lo, 0.0)) if lo < 0 else base)}H{num(X[0])}Z", fill=SURFACE_UP)
+        for part in runs[k]:
+            d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[k][j]))}" for j in part)
+            c.path(d + f"V{num(Y(max(lo, 0.0)) if lo < 0 else base)}H{num(X[part[0]])}Z", fill=SURFACE_UP)
     if axes.get("y"):
         c.path(f"M{num(crisp(X[0]))} {num(min(top - 6, 2 * f_cap))}V{num(crisp(base))}H{num(W - inset_r + 6)}",
                stroke=RULE_STRONG)
@@ -1538,14 +1673,21 @@ def _line(plan):
     # -- the lines
     order = [i for i in range(m) if i != hs] + ([hs] if hs is not None else [])
     for i in order:
-        d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[i][j]))}" for j in range(n))
+        # One stroke for each stretch that has values: a missing point breaks the line (#334).
+        d = "".join("M" + "L".join(f"{num(X[j])} {num(Y(vals[i][j]))}" for j in part) for part in runs[i] if len(part) > 1)
+        alone = [part[0] for part in runs[i] if len(part) == 1]      # a point with no neighbour is a dot, not a stroke
         if multi:
             is_hl = tones[i] != "rest"
             stroke = accent if tones[i] == "first" else (INK if tones[i] == "other" else DATA2)
-            c.path(d, stroke=stroke, width=3 if is_hl else 2, cap=True,
-                   dash="5 6" if series[i]["reference"] else None)
+            width = 3 if is_hl else 2
+            if d:
+                c.path(d, stroke=stroke, width=width, cap=True, dash="5 6" if series[i]["reference"] else None)
         else:
-            c.path(d, stroke=INK, width=3 if n <= 20 else 2.5, cap=True)
+            stroke, width = INK, 3 if n <= 20 else 2.5
+            if d:
+                c.path(d, stroke=stroke, width=width, cap=True)
+        for j in alone:
+            c.dot(X[j], Y(vals[i][j]), width, stroke)
 
     ty = base + round(f_tick * 1.87)
     if axes.get("x"):
@@ -1558,14 +1700,18 @@ def _line(plan):
     def tip_of(i, j):
         where = xs[j] if xs else str(j + 1)
         label = f"{names[i]} · {where}" if (multi and names[i]) else where
-        return (label, plan.fmt(series[i]["values"][j]), _along(plan, kind, vals[i], j, xs))
+        if j in gaps[i]:
+            return (label, plan.words["no_data"], plan.words["no_data_context"])
+        return (label, plan.fmt(series[i]["values"][j]), _along(plan, kind, vals[i], j, xs, gaps[i]))
 
     # -- points and what is written at them
     if labeled:
         k = f_pt / 24.0
         for j in range(n):
             y = Y(vals[0][j])
-            if j == hp:
+            if j in gaps[0]:
+                c.hit(X[j], y, _clamp(pitch / 2.0, 3.0, 12.0), tip_of(0, j))
+            elif j == hp:
                 c.dot(X[j], y, 9 * k, accent, tip=tip_of(0, j))
                 c.blocks.append((X[j] - 9 * k, y - 9 * k, X[j] + 9 * k, y + 9 * k))
             else:
@@ -1574,6 +1720,8 @@ def _line(plan):
             anchor, hx, hy = hero_at
             c.text(hx, hy, hero_txt, f_hero, accent, weight=600, anchor=anchor, spacing=hero_sp)
         for j in range(n):
+            if j in gaps[0]:
+                continue
             if j in written:
                 c.text(X[j], written[j], ptxt[j], f_pt, MUTE, weight=500, anchor="middle")
             elif j != hp:
@@ -1704,16 +1852,20 @@ def _line(plan):
 
 # -- share -------------------------------------------------------------------
 
-def _along(plan, kind, vals, j, xs):
-    """The context line of point j of a series: against the series' own values."""
+def _along(plan, kind, vals, j, xs, missing=()):
+    """The context line of point j of a series: against the series' own values, the points that
+    have one, and the change against the last of them before it (#334)."""
+    real = [k for k in range(len(vals)) if k not in missing]
     if kind != "change":
-        return plan.against(kind, vals[j], vals)
-    if j == 0:
+        return plan.against(kind, vals[j], [vals[k] for k in real])
+    before = [k for k in real if k < j]
+    if not before:
         return plan.words["series_start"]
-    d = plan.signed(vals[j] - vals[j - 1])
+    p = before[-1]
+    d = plan.signed(vals[j] - vals[p])
     if d:
-        return plan.say("from_x", d=d, x=xs[j - 1]) if xs else plan.say("from_previous", d=d)
-    return plan.say("same_as_x", x=xs[j - 1]) if xs else plan.words["same_as_previous"]
+        return plan.say("from_x", d=d, x=xs[p]) if xs else plan.say("from_previous", d=d)
+    return plan.say("same_as_x", x=xs[p]) if xs else plan.words["same_as_previous"]
 
 
 # A share in "%" whose parts add up to 100 within this much is complete: data rounded to
@@ -1878,7 +2030,7 @@ def _slope(plan):
     for r in rows:
         if len(r["values"]) != 2:
             raise SpecError(f'slope: "{r["label"]}" needs exactly two values (before, after); use "line" for more')
-    cols = [str(x) for x in (spec.get("columns") or [])]
+    cols = _names(spec, "columns")
     if cols and len(cols) != 2:
         raise SpecError('"columns" names the two moments: ["before", "after"]')
     refs = _references(spec)[:1]
@@ -1918,12 +2070,17 @@ def _slope(plan):
             right.append(f"{vb} {short}".strip())
         gl = max(text_width(t, f, 500) for t in left) + 22
         gr = max(text_width(t, f, 500) for t in right) + 22
-        if gl + gr <= W - min_span or (f <= 11 and not named):
+        if gl + gr <= W - min_span:
             break
         if f > 12:
             f = max(12.0, f - 1)
-        else:
+        elif named:
             named = False        # only the values fit; the names stay in the tooltips
+        else:
+            # The size is at its 12 px floor and the names are gone: nothing is left to give up, and
+            # trying again would never end (#334). Say what to change instead.
+            raise SpecError("slope: the box is too narrow for these values at 12 px -- give the chart a wider box, "
+                            "a shorter unit or fewer digits")
     step = 1.5 * f if n * 1.5 * f <= (bottom - top + 0.6 * f) else 1.15 * f
     span = min(W - gl - gr, 1.5 * (bottom - head))
     span = max(span, min(W - gl - gr, 80.0))
@@ -2092,9 +2249,10 @@ def _diverging(plan):
     n = len(rows)
     labels = [r["label"] for r in rows]
     notes = [str(r.get("note") or "") for r in rows]
-    sides = [str(x) for x in (spec.get("sides") or [])]
+    sides = _names(spec, "sides")
     if sides and len(sides) != 2:
         raise SpecError('"sides" names the two directions: ["left", "right"]')
+    plan.context("diverging")
     tones = plan.tones(labels)
     L, R, texts = [], [], []
     for r in rows:
@@ -2221,7 +2379,7 @@ def _range(plan):
         if "values" in r and len(r["values"]) == 2:
             r["from"], r["to"] = r["values"]
         if "from" in r and "to" in r:
-            lo_v, hi_v = _number(r["from"], r["label"]), _number(r["to"], r["label"])
+            lo_v, hi_v = _number(r["from"], r["label"], "range"), _number(r["to"], r["label"], "range")
             if float(lo_v) > float(hi_v):
                 lo_v, hi_v = hi_v, lo_v
             spans.append((lo_v, hi_v))
@@ -2377,17 +2535,21 @@ def _spark(plan):
     c, spec, W, H = plan.canvas, plan.spec, plan.W, plan.H
     series = _series(spec)
     raw = series[0]["values"]
-    vals = [float(v) for v in raw]
+    vals = _filled(raw)
     n = len(vals)
-    plan.learn(raw)
-    xs = [str(x) for x in (spec.get("x") or [])]
+    gap = {j for j, v in enumerate(raw) if v is None}
+    real = [j for j in range(n) if j not in gap]
+    plan.learn([v for v in raw if v is not None])
+    xs = _x_labels(spec, n)
     pick = (plan.highlights[0] if plan.highlights else "last").strip().casefold()
-    words = {"last": n - 1, "first": 0, "max": vals.index(max(vals)), "min": vals.index(min(vals))}
+    words = {"last": real[-1], "first": real[0], "max": max(real, key=lambda j: vals[j]), "min": min(real, key=lambda j: vals[j])}
     hits = [j for j, x in enumerate(xs) if _same(x, pick)]
     if pick in words:
         at = words[pick]
     elif hits:
         at = hits[0]
+        if at in gap:
+            raise SpecError(f'spark: "highlight" "{xs[at]}" is a missing point (null): highlight one that has a value')
     elif pick in SPARK_RENAMED:
         raise SpecError(f'spark: "highlight": "{pick}" is now "{SPARK_RENAMED[pick]}" -- write the English name')
     else:
@@ -2409,11 +2571,20 @@ def _spark(plan):
             return H / 2.0
         return pad + (hi - v) / (hi - lo) * (H - 2 * pad)
     X = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
-    d = "M" + "L".join(f"{num(X[j])} {num(Y(vals[j]))}" for j in range(n))
-    c.path(d, stroke=INK, width=_clamp(H * 0.03, 1.5, 2.5), cap=True)
+    stroke = _clamp(H * 0.03, 1.5, 2.5)
+    parts = _runs(n, gap)
+    joined = "".join("M" + "L".join(f"{num(X[j])} {num(Y(vals[j]))}" for j in part) for part in parts if len(part) > 1)
+    if joined:
+        c.path(joined, stroke=INK, width=stroke, cap=True)
+    for part in parts:
+        if len(part) == 1 and part[0] != at:      # a point with no neighbour is a dot, not a stroke
+            c.dot(X[part[0]], Y(vals[part[0]]), stroke, INK)
     r_hit = _clamp((X[1] - X[0]) / 2.0, 2.0, 10.0)
     for j in range(n):
-        tip = (xs[j] if xs else str(j + 1), plan.fmt(raw[j]), _along(plan, kind, vals, j, xs))
+        if j in gap:
+            tip = (xs[j] if xs else str(j + 1), plan.words["no_data"], plan.words["no_data_context"])
+        else:
+            tip = (xs[j] if xs else str(j + 1), plan.fmt(raw[j]), _along(plan, kind, vals, j, xs, gap))
         if j == at:
             c.dot(X[j], Y(vals[j]), r, accent, tip=tip)
         else:
@@ -2440,19 +2611,75 @@ FORMS = {
     "spark": _spark,
 }
 
-# Every field some form reads at the top of a spec. Nothing here is a coordinate, a
-# font size or a colour: those belong to this file and to the slide's tokens.
-FIELDS = frozenset((
-    "form", "width", "height", "highlight", "accent", "unit", "decimals", "about", "data",
-    "reference", "references", "values", "series", "x", "ticks", "area", "highlight_point",
-    "highlight_label", "groups", "axes", "from_zero", "columns", "total", "start", "sides",
-    "suffix", "context", "max",
-))
+# The fields each form reads at the top of a spec, and the keys of a row of its `data` (#334).
+# Nothing here is a coordinate, a font size or a colour: those belong to this file and to the
+# slide's tokens. A field the form does not read is ignored, so unread() says it: read by
+# another form, or by none.
+_COMMON = frozenset(("form", "width", "height", "highlight", "accent", "unit", "suffix", "decimals", "about", "context"))
+FORM_FIELDS = {
+    "bars": _COMMON | {"data", "reference", "references", "max"},
+    "columns": _COMMON | {"data", "max"},
+    "line": _COMMON | {"values", "series", "name", "x", "area", "highlight_point", "highlight_label", "groups", "axes",
+                       "from_zero", "ticks", "reference", "references"},
+    "share": _COMMON | {"data"},
+    "slope": _COMMON | {"data", "columns", "reference", "references", "from_zero"},
+    "waterfall": _COMMON | {"data", "start", "total"},
+    "diverging": _COMMON | {"data", "sides"},
+    "range": _COMMON | {"data", "from_zero"},
+    "spark": _COMMON | {"values", "series", "name", "x"},
+}
+# "text" replaces a row's value in the accessible label of every form, so every form reads it.
+ROW_FIELDS = {
+    "bars": frozenset(("label", "value", "text")),
+    "columns": frozenset(("label", "value", "text")),
+    "share": frozenset(("label", "value", "text")),
+    "waterfall": frozenset(("label", "value", "text")),
+    "slope": frozenset(("label", "values", "text")),
+    "diverging": frozenset(("label", "value", "values", "note", "text")),
+    "range": frozenset(("label", "value", "from", "to", "note", "text")),
+}
 
 
 def unread(spec):
-    """The fields of a spec that no form reads, sorted: each one is ignored."""
-    return sorted(k for k in spec if k not in FIELDS) if isinstance(spec, dict) else []
+    """The fields of a spec that its form does not read, sorted -- each one is ignored -- and the
+    keys of a row of `data` it does not read, as `data[0].color` (the first row that has it)."""
+    form = spec.get("form") if isinstance(spec, dict) else None
+    if not isinstance(form, str) or form not in FORM_FIELDS:
+        return []
+    out = sorted(k for k in spec if k not in FORM_FIELDS[form])
+    rows = spec.get("data")
+    if isinstance(rows, list) and form in ROW_FIELDS:
+        first = {}
+        for i, row in enumerate(rows):
+            if isinstance(row, dict):
+                for key in row:
+                    if key not in ROW_FIELDS[form]:
+                        first.setdefault(key, i)
+        out += [f"data[{i}].{key}" for key, i in sorted(first.items())]
+    return out
+
+
+def unread_notes(spec):
+    """One sentence for what unread() finds, to follow «chart drawn, but »: a field that no form
+    reads is dropped, and one that another form reads says which, so the author may change the form."""
+    form = spec["form"]
+    nobody, elsewhere = [], []
+    for name in unread(spec):
+        if name.startswith("data["):
+            readers = [f for f in FORMS if name.split(".", 1)[1] in ROW_FIELDS.get(f, ())]
+        else:
+            readers = [f for f in FORMS if name in FORM_FIELDS[f]]
+        if readers:
+            elsewhere.append(f'{name} (only {", ".join(readers)} {"does" if len(readers) == 1 else "do"})')
+        else:
+            nobody.append(name)
+    notes = []
+    if nobody:
+        notes.append(f"no form reads {', '.join(nobody)} -- drop it: a declaration is data, form and highlight, and colour, "
+                     f"coordinates and type size come from the kit")
+    if elsewhere:
+        notes.append(f"a {form} chart does not read {', '.join(elsewhere)} -- drop it, or declare the chart in the form that reads it")
+    return notes
 
 
 # The months a category label may name, in Portuguese, for `advice`.
@@ -2485,7 +2712,7 @@ def advice(spec):
         if spec.get("form") == "columns":
             labels = [str(r["label"]) for r in _rows(spec)]
         elif spec.get("form") == "line":
-            labels = [str(x) for x in (spec.get("x") or [])]
+            labels = _names(spec, "x")
         else:
             labels = []
     except SpecError:
@@ -2511,14 +2738,16 @@ def describe(spec, lang=LANG):
     try:
         if spec.get("form") in ("line", "spark"):
             series = _series(spec)
-            xs = [str(x) for x in (spec.get("x") or [])]
-            plan.learn([v for s in series for v in s["values"]])
+            xs = _x_labels(spec, len(series[0]["values"]))
+            plan.learn([v for s in series for v in s["values"] if v is not None])
             for s in series:
                 vs = s["values"]
                 if len(vs) <= 8:
-                    body = ", ".join((f"{xs[j]} " if xs else "") + plan.fmt(v, unit=False) for j, v in enumerate(vs))
+                    body = ", ".join((f"{xs[j]} " if xs else "") + (w["no_data"] if v is None else plan.fmt(v, unit=False))
+                                     for j, v in enumerate(vs))
                 else:
-                    body = plan.say("points", n=len(vs), lo=plan.fmt(min(vs), unit=False), hi=plan.fmt(max(vs), unit=False))
+                    have = [v for v in vs if v is not None]
+                    body = plan.say("points", n=len(vs), lo=plan.fmt(min(have), unit=False), hi=plan.fmt(max(have), unit=False))
                 parts.append((s["name"] + ": " if s["name"] else "") + body)
         else:
             for r in _rows(spec, need=()):
@@ -2555,8 +2784,9 @@ def describe(spec, lang=LANG):
         rows = _rows(spec)
         end = sum(float(r["value"]) for r in rows) + float((spec.get("start") or {}).get("value", 0))
         text += f"; {spec.get('total', 'Total')} {plan.fmt(end, unit=False)}"
-    for rv, rl in _references(spec):
-        text += f". {w['reference']} {rl + ' ' if rl else ''}{plan.fmt_ref(rv, unit=False)}"
+    if "reference" in FORM_FIELDS[spec["form"]]:       # the label names the lines the chart draws, and no others (#334)
+        for rv, rl in _references(spec):
+            text += f". {w['reference']} {rl + ' ' if rl else ''}{plan.fmt_ref(rv, unit=False)}"
     return text
 
 
@@ -2566,12 +2796,14 @@ def render(spec, lang=LANG):
     if not isinstance(spec, dict):
         raise SpecError("the spec must be a JSON object")
     form = spec.get("form")
+    if not isinstance(form, str):
+        raise SpecError(f'"form" must be the name of a form, one of: {", ".join(FORMS)}; got {_said(form)}')
     if form not in FORMS:
         raise SpecError(f'unknown form {form!r}; the forms are: {", ".join(FORMS)}')
     dw, dh = FORM_SIZE.get(form, DEFAULT_SIZE)
     try:
         W, H = int(spec.get("width") or dw), int(spec.get("height") or dh)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise SpecError('"width" and "height" must be numbers of pixels')
     if W < 80 or H < 24:
         raise SpecError("the box is too small to draw in")
@@ -2600,9 +2832,15 @@ def main(argv):
     except (SpecError, json.JSONDecodeError) as err:
         sys.stderr.write(f"charts.py: {err}\n")
         return 2
+    except Exception as err:  # a defect no check foresaw: one line and exit 2, never a traceback (#334)
+        sys.stderr.write(f"charts.py: the drawer broke ({type(err).__name__}: {' '.join(str(err).split())}) "
+                         f"-- declare the chart another way, or report it\n")
+        return 2
     sys.stdout.write(svg + "\n")
     if check:
-        problems = canvas.audit() + canvas.said()
+        # What the assembler would warn about, and what the audit finds: a drawing with anything to
+        # say exits 1, so a field ignored or a number left out is not quiet here either (#334).
+        problems = canvas.audit() + canvas.said() + [f"chart drawn, but {n}" for n in unread_notes(spec) + advice(spec)]
         for p in problems:
             sys.stderr.write(f"charts.py: {p}\n")
         return 1 if problems else 0

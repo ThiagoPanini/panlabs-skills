@@ -279,11 +279,7 @@ def draw_chart(opening, raw, number, before='', after='', lang=LANG):
         except Exception as error:  # a drawer defect must not stop the deck: it stays visible
             reason = 'the drawer broke (%s: %s) -- declare the chart another way, or report it' % (type(error).__name__, error)
         else:
-            ignored = charts.unread(spec)
-            if ignored:
-                warnings.append('slide %d: chart drawn, but no form reads %s -- drop it: a declaration is data, form and '
-                                'highlight, and colour, coordinates and type size come from the kit' % (number, ', '.join(ignored)))
-            for note in charts.advice(spec) + left_out:
+            for note in charts.unread_notes(spec) + charts.advice(spec) + left_out:
                 warnings.append('slide %d: chart drawn, but %s' % (number, note))
             extra = clip(FIGCAPTION.sub('', before + after))
             if extra:

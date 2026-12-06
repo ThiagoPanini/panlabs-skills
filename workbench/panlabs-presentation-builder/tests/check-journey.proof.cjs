@@ -23,6 +23,10 @@
 // § 2 without the rule of the question that is cut, and NARRATIVE.md § 7 with a gap between the deck
 // without parts and the deck with them. Each plant is written to a scratch copy of SKILL.md; the tracked
 // file is never touched, and the commands of every case run from the real skill folder.
+// The look family (#331) plants the self-review looking at every slide at full size again: the composition
+// report unnamed, the photo for every slide, the new look of a pass left to the slide that changed, the loop
+// that never ends at a clean check, the defect only the eye saw with no place in the note, the critique round
+// without the sheet, and the examples read by their sheets first.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -356,6 +360,41 @@ const PLANTS = [
     real: path.join(SKILL, 'NARRATIVE.md'),
     args: besideSkill,
     fix: /NARRATIVE\.md § 7 leaves 13 and 14 slides with no rule: the deck without parts ends at 12 and the one with parts starts at 15 -- close the gap/,
+  },
+  {
+    defect: 'step 6 never names the composition report, so the look has nothing in text to read beside the sheet',
+    plant: editInStep(6, (line) => line.replace(/relatório de composição/gi, 'resumo')),
+    fix: /look: step 6 never names the composition report -- say in "Checar o render" that check\.cjs prints it before the verdict/,
+  },
+  {
+    defect: 'step 6 opens every slide at full size on every pass, as the self-review did before #331',
+    plant: editInStep(6, (line) => (/NN\.png/.test(line) ? line.replace(/apont\w*/gi, 'quis') : line)),
+    fix: /look: step 6 opens every slide at full size -- make the sheet the look, and the photo `NN\.png` only for the slide a ruler pointed/,
+  },
+  {
+    defect: 'step 6 leaves the new look of a pass to the slide that changed, so the repair that breaks the neighbour passes',
+    plant: editInStep(6, (line) => line.replace(/folha inteira/gi, 'folha')),
+    fix: /look: step 6 leaves the new look of a pass to the slide that changed -- say in "Corrigir e repetir" that the look of each pass is the whole sheet/,
+  },
+  {
+    defect: 'step 6 never ends the loop at a clean first check, so a clean deck still pays three passes of the eye',
+    plant: editInStep(6, (line) => line.replace(/sem reprovação nem indício/gi, 'sem nada')),
+    fix: /look: step 6 never ends the loop at a clean first check -- say in "Corrigir e repetir" that a first check with no failure and no hint/,
+  },
+  {
+    defect: 'the defect only the eye saw has no place in the delivery note of step 7',
+    plant: editInStep(7, (line) => line.replace(/, e o defeito que só o olho viu[^.]*/gi, '')),
+    fix: /look: the defect only the eye saw, left at the ceiling, has no place -- say in "Corrigir e repetir" that it goes to the delivery note/,
+  },
+  {
+    defect: 'step 8 looks again at the changed slides without the sheet, so the repair that breaks the neighbour passes',
+    plant: editInStep(8, (line) => line.replace(/olhe a folha inteira de novo e, em tamanho real,/gi, 'olhe')),
+    fix: /look: step 8 does not say what the round looks at -- say in the item that runs the loop of step 6 that it looks at the whole sheet/,
+  },
+  {
+    defect: 'step 5 sends the session to the sheets of the examples before their source, six sheets read for one model',
+    plant: editInStep(5, (line) => line.replace(/Escolha o modelo pelo índice, em texto, e abra a fonte dele; só se faltar a aparência, abra a única folha que traz o número escolhido, nunca todas\./, 'Olhe a folha do modelo antes de abrir a fonte dele.')),
+    fix: /look: step 5 sends the session to the sheets of the examples before their source -- say it picks the model by the index in text/,
   },
 ];
 

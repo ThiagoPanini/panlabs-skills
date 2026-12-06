@@ -34,6 +34,7 @@ Este catálogo diz o que cada classe faz e não repete marcação. O slide pront
 - Cor: `.mute`, `.tone-2`, `.accent`. Numa afirmação em dois tons, a segunda frase leva `.tone-2`, e a primeira palavra dela pode cair sozinha no fim da linha da primeira frase («Em» ao fim da linha preta, o resto na seguinte): ligue-a à palavra seguinte com `&nbsp;`, ou ponha a segunda frase em bloco próprio. `.nowrap` impede a quebra de linha.
 - Paper Mono só em rótulo e metadado, de 12 a 15 px, menos o código (`.code`, 21): `.label` (13), `.label-caps` (13, caixa alta), `.meta` (14), `.kicker` (15, caixa alta), `.tag` (etiqueta no acento). `.mono` é só a face, para um rótulo de tamanho próprio, como o de uma ligação de diagrama.
 - **Marca de caixa mista** (iOS, GitHub, eBay, macOS): `.label-caps`, `.kicker` e `.tag` põem tudo em caixa alta pelo CSS, e a marca sai deformada: «Shipped by iOS and Android» vira «SHIPPED BY IOS AND ANDROID». Escreva o nome dela num `.label`, que não muda a caixa, ou fora do rótulo de caixa alta.
+- **Número com sinal** em `.t-num` ou `.t-num-xl`: escreva o menos de verdade, `−` (U+2212), que a fonte tem e que deixa 4 px de ar até o algarismo, mais do que os 2 a 3 px que há entre dois algarismos a 64 px; o travessão curto `–` fica a 1 px do algarismo e parece colado. O espaçamento negativo do papel aperta todos os pares por igual, e o sinal certo não precisa de espaço extra.
 
 ## Peças
 

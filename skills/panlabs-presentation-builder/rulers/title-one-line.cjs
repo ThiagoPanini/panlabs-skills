@@ -1,36 +1,61 @@
-// Ruler: a title or a subtitle on more than one line (#285). Each one is a single line,
-// so a title taller than one line of its size, or either one wider than the content
-// area, is a FAILURE.
+// Ruler: a title or a subtitle on more than one line, or past the box it was given (#285,
+// #314). Each one is a single line in its own box, so one that breaks onto a second line,
+// or runs past the box the composition gave it, or past the content area, is a FAILURE.
 //
-// The kit sets both nowrap, so a long one does not break: it runs past its box. The
-// height catches a line broken by hand (a <br>, a block inside); the width -- the
-// content's, not the box's -- catches the one that runs long.
+// The kit sets both nowrap, so a long one does not break: it runs past its box. The lines
+// are counted from the line boxes the browser painted (a Range over the contents), so a
+// line broken by hand (a <br>, a block inside) or a title with the wrap released counts
+// whatever its size -- a title shrunk to 26 px is judged on its lines, not on a height.
+// The width is judged against the element's own box, scrollWidth over clientWidth: the
+// box is the room the composition gave it, a column of 540 px as much as the content's
+// 1152, and the content area stays as the ceiling for a box that is itself wider.
+//
+// The title is the slide's .title, or its first h2 when the slide has none -- the h2 that
+// forgot its class (step-title reads it as the title, too); an h1 is a cover, a part or a
+// close, set on several lines by design, and is left alone.
 const LIMITS = {
-  // The tallest a one-line title (44 px at 1.1) and subtitle (22 px at 1.3) may be.
-  titleHeight: 60,
-  subtitleHeight: 36,
-  // The widest either may run: the content area is 1152 px, plus one of rounding.
+  // The widest either may run whatever its box: the content area is 1152 px, plus one of rounding.
   width: 1153,
+  // How far a title may overrun its own box before it is a failure: the browser rounds.
+  overrun: 1,
 };
 
 module.exports = {
   output: 'failure',
-  repair: 'cut the title or the subtitle until it fits one line, and move what was cut to the slide body or to the presenter note',
+  repair: 'cut the title or the subtitle until it fits one line in its own box, and move what was cut to the slide body or to the presenter note -- the title keeps the kit\'s size, so do not shrink the letter to make it fit',
 
-  // In the page: the height of each title and subtitle, and the width of what it holds.
+  // In the page: the lines each title and subtitle sets, and how wide it runs against its box.
   inSlide: function (slide) {
+    const stageScale = slide.getBoundingClientRect().width / slide.offsetWidth || 1;
     const found = [];
-    for (const role of ['title', 'subtitle']) {
-      for (const el of slide.querySelectorAll(`.${role}`)) {
-        const box = el.getBoundingClientRect();
-        if (box.width === 0 && box.height === 0) continue;
-        found.push({
-          role,
-          height: Math.round(box.height * 10) / 10,
-          width: Math.max(el.scrollWidth, Math.round(box.width)),
-          text: el.textContent.trim().replace(/\s+/g, ' '),
-        });
+    const titles = [...slide.querySelectorAll('.title')];
+    const targets = titles.map((el) => ({ role: 'title', el }));
+    if (!titles.length) {
+      const bare = slide.querySelector('h2');
+      if (bare) targets.push({ role: 'title', el: bare });
+    }
+    for (const el of slide.querySelectorAll('.subtitle')) targets.push({ role: 'subtitle', el });
+    for (const { role, el } of targets) {
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      // The lines: the painted rects of the contents, a new line each time the top moves
+      // down by more than half the letter.
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const half = (parseFloat(getComputedStyle(el).fontSize) * stageScale) / 2;
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top);
+      let lines = rects.length ? 1 : 0;
+      for (let i = 1, top = rects.length ? rects[0].top : 0; i < rects.length; i++) {
+        if (rects[i].top - top > half) { lines++; top = rects[i].top; }
       }
+      found.push({
+        role,
+        lines,
+        height: Math.round(box.height * 10) / 10,
+        width: Math.max(el.scrollWidth, Math.round(box.width)),
+        own: Math.round(el.clientWidth),
+        text: el.textContent.trim().replace(/\s+/g, ' '),
+      });
     }
     return found;
   },
@@ -38,11 +63,15 @@ module.exports = {
   judge({ slides }) {
     const entries = [];
     for (const { n, measured } of slides) {
-      for (const { role, height, width, text } of measured || []) {
+      for (const { role, lines, height, width, own, text } of measured || []) {
         const place = `the ${role} "${text.slice(0, 40)}${text.length > 40 ? '…' : ''}"`;
-        const tallest = role === 'title' ? LIMITS.titleHeight : LIMITS.subtitleHeight;
-        if (height > tallest) entries.push({ slide: n, place, measure: `${role} is ${Math.round(height)} px tall, more than one line (limit ${tallest})` });
-        if (width > LIMITS.width) entries.push({ slide: n, place, measure: `${role} is ${width} px wide, past the content width (limit ${LIMITS.width})` });
+        if (lines > 1) {
+          entries.push({ slide: n, place, measure: `${role} is on ${lines} lines, more than one (${Math.round(height)} px tall)` });
+        } else if (width > own + LIMITS.overrun) {
+          entries.push({ slide: n, place, measure: `${role} is ${width} px wide, past its own box of ${own} px by ${width - own} px` });
+        } else if (width > LIMITS.width) {
+          entries.push({ slide: n, place, measure: `${role} is ${width} px wide, past the content width (limit ${LIMITS.width})` });
+        }
       }
     }
     return entries;

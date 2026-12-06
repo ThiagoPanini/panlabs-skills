@@ -1,11 +1,18 @@
-// The proof of the title-one-line ruler (#285): the title and the subtitle each fit one
-// line, so either one that breaks onto a second line or runs past the content width is a
-// failure that names the slide and which of the two.
+// The proof of the title-one-line ruler (#285, #314): the title and the subtitle each fit one
+// line, in their own box, so either one that breaks onto a second line or runs past the
+// box the composition gave it is a failure that names the slide and which of the two.
 //
-// Three plants: slide 2's title broken onto a second line, slide 3's title run past the
-// content width (the kit sets both nowrap, so a long one never breaks, it overflows), and
-// a subtitle on slide 4 that runs past it too.
+// Plants: slide 2's title broken onto a second line by hand, slide 3's title run past the
+// content width (the kit sets both nowrap, so a long one never breaks, it overflows), a
+// subtitle on slide 4 that runs past it too -- and the three the deep review found (#314):
+// a title (or a subtitle) in a column of 540 px, far under the 1153 px of the content area
+// and still running into the panel beside it; a title shrunk to 26 px with the wrap
+// released, two lines of 57 px that the old height limit of 60 let through; and the same
+// two lines under an h2 that forgot its class. The quiet plants are the ones on the line's
+// own side: a short title in that same column, which fits it, and the 26 px title cut to
+// one line. The clean the ruler is calibrated on is the 58 approved slides.
 const { rulerCase, conclude, plantInSlide } = require('../proof_driver.cjs');
+const { approvedClean, quietCase, withSlide, slideOf } = require('../hint_driver.cjs');
 
 // Rewrites the n-th <section class="slide"> of a deck source with `edit`.
 function editSlide(source, n, edit) {
@@ -20,27 +27,89 @@ function editSlide(source, n, edit) {
 
 const LONG = 'Um título que não cabe numa linha só, porque fala de tudo o que o slide mostra e mais';
 
+// A title (or a subtitle) in a column of 540 px, a panel beside it: the composition gave it
+// 540 px, and what the old ruler asked was whether it passed 1153.
+const column = (head, tail = '') => '<section class="slide" data-head="Coluna">\n'
+  + `<div class="body row" style="margin-top:26px"><div style="width:540px;flex:none">${head}${tail}</div><div class="panel fill"></div></div>\n`
+  + '<aside class="notes">Fala de teste.</aside>\n</section>';
+
+const NARROW = 'Título dentro de uma coluna estreita.';
+const SHORT = 'Numa coluna.';
+
 const failures = [
   ...rulerCase({
     ruler: 'title-one-line',
     output: 'failures',
     defect: "slide 2's title breaks onto a second line",
     plant: (source) => editSlide(source, 2, (slide) => slide.replace(/(<h2 class="title">)([^<]*)(<\/h2>)/, '$1Grade<br>de cards.$3')),
-    expect: { slide: 2, measure: /title is \d+ px tall/ },
+    expect: { slide: 2, measure: /^title is on 2 lines, more than one \(\d+ px tall\)$/ },
   }),
   ...rulerCase({
     ruler: 'title-one-line',
     output: 'failures',
     defect: "slide 3's title runs past the content width",
     plant: (source) => editSlide(source, 3, (slide) => slide.replace(/(<h2 class="title">)([^<]*)(<\/h2>)/, `$1${LONG}$3`)),
-    expect: { slide: 3, measure: /title is \d+ px wide/ },
+    expect: { slide: 3, measure: /title is \d+ px wide, past its own box of \d+ px/ },
   }),
   ...rulerCase({
     ruler: 'title-one-line',
     output: 'failures',
     defect: 'a subtitle on slide 4 runs past the content width',
     plant: (source) => plantInSlide(source, 4, `<p class="subtitle">${LONG}, e ainda tudo o que ele deixa de fora por falta de espaço no quadro</p>`),
-    expect: { slide: 4, measure: /subtitle is \d+ px wide/ },
+    expect: { slide: 4, measure: /subtitle is \d+ px wide, past its own box of \d+ px/ },
   }),
+  ...rulerCase({
+    ruler: 'title-one-line',
+    output: 'failures',
+    defect: 'slide 2 sets its title in a column of 540 px, 685 px of title: it runs 100 px onto the panel and 468 px under the old limit',
+    plant: (source) => withSlide(source, 2, column(`<h2 class="title">${NARROW}</h2>`, '<p class="p-22 mute" style="margin-top:24px">O texto da coluna da esquerda.</p>')),
+    expect: { slide: 2, measure: /^title is \d+ px wide, past its own box of 540 px by \d+ px$/ },
+  }),
+  ...rulerCase({
+    ruler: 'title-one-line',
+    output: 'failures',
+    defect: 'slide 3 sets its subtitle in a column of 540 px, and it runs onto the panel',
+    plant: (source) => withSlide(source, 3, column('<h2 class="title">Um título.</h2>', '<p class="subtitle">Um subtítulo que passa dos quinhentos e quarenta px da coluna dele e cai no painel.</p>')),
+    expect: { slide: 3, measure: /^subtitle is \d+ px wide, past its own box of 540 px by \d+ px$/ },
+  }),
+  ...rulerCase({
+    ruler: 'title-one-line',
+    output: 'failures',
+    defect: 'slide 1 shrinks its title to 26 px and releases the wrap: two lines of 57 px, under the old limit of 60',
+    plant: (source) => withSlide(source, 1, slideOf({
+      title: LONG,
+      subtitle: null,
+      body: '<div class="body grid cols-3"><div class="card"><span class="t-34">Um</span><span class="p-17 mute">primeiro card</span></div><div class="card"><span class="t-34">Dois</span><span class="p-17 mute">segundo card</span></div><div class="card"><span class="t-34">Três</span><span class="p-17 mute">terceiro card</span></div></div>',
+    }).replace('<h2 class="title">', '<h2 class="title" style="font-size:26px;white-space:normal;width:560px">')),
+    expect: { slide: 1, measure: /^title is on 2 lines, more than one \(\d+ px tall\)$/ },
+  }),
+  ...rulerCase({
+    ruler: 'title-one-line',
+    output: 'failures',
+    defect: 'slide 2 puts its title in an h2 that forgot its class, and the title wraps onto two lines',
+    plant: (source) => withSlide(source, 2, slideOf({
+      title: LONG,
+      subtitle: null,
+      body: '<div class="body grid cols-3"><div class="card"><span class="t-34">Um</span><span class="p-17 mute">primeiro card</span></div><div class="card"><span class="t-34">Dois</span><span class="p-17 mute">segundo card</span></div><div class="card"><span class="t-34">Três</span><span class="p-17 mute">terceiro card</span></div></div>',
+    }).replace('<h2 class="title">', '<h2 style="width:560px">')),
+    expect: { slide: 2, measure: /^title is on 2 lines, more than one \(\d+ px tall\)$/ },
+  }),
+  ...quietCase({
+    ruler: 'title-one-line',
+    defect: 'a short title in the column of 540 px, which fits it: the box is the room the composition gave it',
+    plant: (source) => withSlide(source, 2, column(`<h2 class="title">${SHORT}</h2>`, '<p class="p-22 mute" style="margin-top:24px">O texto da coluna da esquerda.</p>')),
+    slide: 2,
+  }),
+  ...quietCase({
+    ruler: 'title-one-line',
+    defect: 'a title at 26 px that fits one line in a box of its own: the size is not what the ruler judges, the lines are',
+    plant: (source) => withSlide(source, 1, slideOf({
+      title: 'Um título curto em letra menor.',
+      subtitle: null,
+      body: '<div class="body grid cols-3"><div class="card"><span class="t-34">Um</span><span class="p-17 mute">primeiro card</span></div><div class="card"><span class="t-34">Dois</span><span class="p-17 mute">segundo card</span></div><div class="card"><span class="t-34">Três</span><span class="p-17 mute">terceiro card</span></div></div>',
+    }).replace('<h2 class="title">', '<h2 class="title" style="font-size:26px">')),
+    slide: 1,
+  }),
+  ...approvedClean('title-one-line'),
 ];
 conclude('title-one-line', failures);

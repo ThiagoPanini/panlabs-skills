@@ -163,6 +163,9 @@ class Slides(html.parser.HTMLParser):
             if tag == 'section':
                 self.slides.append({'title': [], 'subtitle': [], 'notes': [], 'body': [], 'shown': []})
                 self.open.append((tag, None, False, False))
+                self.tail = ''
+                self.pending = []
+                self.after_statement = None
             return
         if tag in VOID:
             self.void(tag)

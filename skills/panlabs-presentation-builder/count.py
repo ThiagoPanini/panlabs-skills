@@ -36,7 +36,8 @@ what the source says is what the browser paints: a tag that cuts a word with no 
 does not paint -- hidden, display:none, visibility:hidden, noscript, an svg's title and desc --
 is not counted; two elements side by side with no space between them are two words (a stack of
 boxes), and so is an element the kit paints as a box inside the line (the .tag, the code's .ln,
-read from kit/kit.css). Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
+read from kit/kit.css) or as a block (the small of a .node or a .card, the code's .hl, read from the
+same file): the words around it do not glue to it. Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
 as one run or as two boxes -- the source cannot tell, and the render check's count is the true one.
 
 THE RESULT HAS THE SHAPE OF check.cjs's: deck, count, verdict { failures, hints }, rulers
@@ -80,7 +81,8 @@ WORD = re.compile(r'[^\W_](?:[^\W_]|[.,:×%-])*')
 # and the word is one; where it touches another element (`<span class="t-26">…</span><span
 # class="p-20">…`, the kit's stacks) the browser paints two boxes, and they are two words; and an
 # element the kit paints as a box inside the line (inline-block: the .tag, the code's .ln, read
-# from kit/kit.css) is a box wherever it sits. An svg's tspan only ever runs on.
+# from kit/kit.css) is a box wherever it sits, and one it paints as a block (the small of a .node,
+# the code's .hl) is not an inline element at all. An svg's tspan only ever runs on.
 EDGE = '\0'
 JOIN = '\1'
 INLINE = {'a', 'abbr', 'b', 'cite', 'code', 'em', 'i', 'kbd', 'mark', 'q', 's', 'small',
@@ -110,6 +112,34 @@ def kit_boxes():
 
 
 BOXES = kit_boxes()
+
+BLOCK_DISPLAY = re.compile(r'display\s*:\s*(?:block|flex|grid|table|list-item|flow-root)\b', re.I)
+
+
+def kit_blocks():
+    """What the kit paints as a block although its tag runs on inside a line (the `small` of a .node
+    or a .card, the code's .hl, the .arrow), read from its stylesheet as (tag, classes, classes an
+    ancestor must carry) -- the tag empty when the rule names only a class; none when the skill has
+    no kit beside it."""
+    try:
+        css = re.sub(r'/\*.*?\*/', '', KIT_CSS.read_text(encoding='utf-8'), flags=re.S)
+    except OSError:
+        return []
+    blocks = []
+    for selectors, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+        if not BLOCK_DISPLAY.search(body):
+            continue
+        for selector in selectors.split(','):
+            if ':' in selector or '[' in selector:
+                continue
+            parts = re.split(r'[\s>+~]+', selector.strip())
+            tag = re.match(r'[a-z][a-z0-9]*', parts[-1])
+            blocks.append((tag.group(0) if tag else '', frozenset(re.findall(r'\.([\w-]+)', parts[-1])),
+                           frozenset(re.findall(r'\.([\w-]+)', ' '.join(parts[:-1])))))
+    return blocks
+
+
+BLOCKS = kit_blocks()
 STATEMENT = 't-statement'
 
 QUOTED = re.compile(r'«[^»\n]*»|“[^”\n]*”|"[^"\n]*"')
@@ -153,16 +183,24 @@ class Slides(html.parser.HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.slides = []
-        self.open = []          # (tag, part, is a .t-statement, is a box) of every element open inside the current slide
+        self.open = []          # (tag, part, is a .t-statement, is a box, its classes, runs on inside the line) of every element open inside the current slide
         self.tail = ''          # the last character the slide's text ended on, '' at a block edge
         self.pending = []       # the lists an inline end edge was just written to, until text follows
         self.after_statement = None   # the depth a .t-statement block just closed at, nothing between
+
+    def runs_on(self, tag, classes):
+        """Whether the element runs on inside its line: an inline tag the kit does not paint as a block."""
+        if tag not in INLINE:
+            return False
+        here = set(classes)
+        above = set().union(*[o[4] for o in self.open])
+        return not any((not t or t == tag) and c <= here and a <= above for t, c, a in BLOCKS)
 
     def handle_starttag(self, tag, attrs):
         if not self.open:
             if tag == 'section':
                 self.slides.append({'title': [], 'subtitle': [], 'notes': [], 'body': [], 'shown': []})
-                self.open.append((tag, None, False, False))
+                self.open.append((tag, None, False, False, frozenset(), False))
                 self.tail = ''
                 self.pending = []
                 self.after_statement = None
@@ -183,15 +221,16 @@ class Slides(html.parser.HTMLParser):
         elif 'subtitle' in classes:
             part = 'subtitle'
         joined = STATEMENT in classes and self.after_statement == len(self.open)
-        box = tag in INLINE and (bool(BOXES.intersection(classes)) or bool(INLINE_BOX.search(attrs.get('style') or '')))
+        inline = self.runs_on(tag, classes)
+        box = inline and (bool(BOXES.intersection(classes)) or bool(INLINE_BOX.search(attrs.get('style') or '')))
         self.after_statement = None
         self.flush_edge()
-        self.open.append((tag, part, STATEMENT in classes, box))
+        self.open.append((tag, part, STATEMENT in classes, box, frozenset(classes), inline))
         if joined:
             self.text(JOIN)
         if tag in RUNS_ON:
             return
-        if tag in INLINE:
+        if inline:
             # Touching text, the element runs on into it; touching another element, it is a box.
             if box or not self.tail or self.tail.isspace() or self.tail == EDGE:
                 self.text(EDGE)
@@ -207,17 +246,18 @@ class Slides(html.parser.HTMLParser):
             self.flush_edge()
             self.after_statement = None
             if tag not in RUNS_ON:
-                self.text(EDGE if tag in INLINE else '\n')
+                classes = (dict(attrs).get('class') or '').split()
+                self.text(EDGE if self.runs_on(tag, classes) else '\n')
 
     def handle_endtag(self, tag):
         for i in range(len(self.open) - 1, -1, -1):
             if self.open[i][0] == tag:
-                statement, box = self.open[i][2], self.open[i][3]
+                statement, box, inline = self.open[i][2], self.open[i][3], self.open[i][5]
                 del self.open[i:]
                 self.flush_edge()
                 self.after_statement = len(self.open) if statement else None
                 if self.open and tag not in RUNS_ON:
-                    if tag in INLINE:
+                    if inline:
                         written = self.text(EDGE)
                         self.pending = [] if box else written
                     else:

@@ -15,7 +15,7 @@
 // title and the subtitle two thoughts, two sibling statements two, the English forms unknown, a
 // «mas» followed by a verb taken for the formula -- and the word read as the browser paints it:
 // a tag that cuts a word, a <wbr>, the text that is not painted (hidden, display:none, noscript,
-// an svg's title and desc) and a box of the kit's (.tag) glued to its neighbour.
+// an svg's title and desc), a box of the kit's (.tag) glued to its neighbour and a tag the kit paints as a block.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -129,8 +129,13 @@ const PLANTS = [
   },
   {
     defect: 'a box of the kit\'s, glued to the word beside it, is one word with it',
-    plant: rewrite("        box = tag in INLINE and (", "        box = False and ("),
+    plant: rewrite("        box = inline and (", "        box = False and ("),
     fix: /make count\.py point slide-words at slide 25/,
+  },
+  {
+    defect: 'a tag the kit paints as a block (the small of a .node) runs on into the text before it',
+    plant: rewrite("        return not any((not t or t == tag) and c <= here and a <= above for t, c, a in BLOCKS)", "        return True"),
+    fix: /make count\.py point slide-words at slide 26/,
   },
   {
     defect: 'the title and subtitle repairs promise one line, which the render holds at about 55 and 105 characters',

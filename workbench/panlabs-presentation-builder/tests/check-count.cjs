@@ -28,8 +28,8 @@
 //     two rows are not the formula;
 //   - THE WORD AS THE BROWSER PAINTS IT (#333): a tag that cuts a word (35<span>k</span>), a <wbr>,
 //     hidden, display:none, visibility:hidden, noscript and an svg's title and desc leave the slide
-//     at the line, quiet; boxes glued in the source (twelve .tag, a .tag beside text) are as many
-//     words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
+//     at the line, quiet; boxes glued in the source (twelve .tag, a .tag beside text, the small of a
+//     .node, which the kit paints as a block) are as many words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
 //     each other on a painted deck (rulers/slide-words.proof.cjs); the title and subtitle repairs
 //     call 44 and 95 a density, and leave the line to the render check;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
@@ -184,6 +184,10 @@ const PLANTED = `<title>A contagem plantada</title>
 <div class="body"><p>${words(WORDS_MAX - 1)} <span class="tag">1</span>.slide</p></div>
 <aside class="notes">Uma caixa do kit (inline-block) não corre junto do texto que a toca: «1» e «.slide» são duas palavras, e o slide, uma acima do limite.</aside>
 </section>
+<section class="slide" data-head="26 · Bloco do kit na linha">
+<div class="body"><div class="node">${words(WORDS_MAX - 1)} fim<small>já</small></div></div>
+<aside class="notes">O kit pinta o small de um .node como bloco: «fim» e «já» não se colam, e o slide fica uma acima do limite.</aside>
+</section>
 `;
 
 // What the planted source must yield, written by hand from the slides above.
@@ -193,6 +197,7 @@ const EXPECTED = [
   { slide: 5, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 24, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 25, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 26, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 6, ruler: 'ready-contrast', place: 'não é o problema. É a fila.', where: 'title' },
   { slide: 7, ruler: 'ready-contrast', place: 'É mais do que um relatório, é um mapa da sessão.', where: 'subtitle' },
   { slide: 8, ruler: 'ready-contrast', place: 'Não só mede o gasto, mas também a janela.', where: 'body' },

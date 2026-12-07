@@ -33,7 +33,7 @@ const PLANTS = [
   { says: 'hidden, display:none, visibility:hidden and noscript text are not words', quiet: true,
     html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 1)}</p><p hidden>${filler(5)}</p><p style="display:none">${filler(5)}</p><p style="visibility:hidden">${filler(5)}</p><noscript>${filler(5)}</noscript>`) },
   { says: 'an svg\'s title and desc are not words, and two tspan of one text are one', quiet: true,
-    html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 5)}</p><svg width="400" height="60" viewBox="0 0 400 60"><title>${filler(5)}</title><desc>${filler(5)}</desc><text x="0" y="30" font-size="20" fill="#8F8F8F">rótulo visível</text><text x="200" y="30" font-size="20" fill="#8F8F8F"><tspan>35</tspan><tspan fill="#FFFFFF">k</tspan></text><text x="300" y="30" font-size="20" fill="#8F8F8F">a b</text></svg>`) },
+    html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 6)}</p><svg width="400" height="60" viewBox="0 0 400 60"><title>${filler(5)}</title><desc>${filler(5)}</desc><text x="0" y="30" font-size="20" fill="#8F8F8F">rótulo visível</text><text x="200" y="30" font-size="20" fill="#8F8F8F"><tspan>35</tspan><tspan fill="#FFFFFF">k</tspan></text><text x="300" y="30" font-size="20" fill="#8F8F8F">a b</text></svg>`) },
   { says: 'ten «micro<wbr>serviço» are ten words, not twenty', quiet: true,
     html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 11)}${' micro<wbr>serviço'.repeat(10)}</p>`) },
 ];

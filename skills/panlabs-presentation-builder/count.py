@@ -24,8 +24,10 @@ WHAT IT COUNTS, every finding a HINT -- a pointer for the self-review, never a f
                    formula; two cards, two paragraphs or two rows are not stitched together. A
                    contrast that says something of the subject is not the formula (the
                    kit-examples deck's slide 08: «O slide é a parte fácil. Difícil é ter uma
-                   história que ele prove.», «Não é rápida, mas mede tudo»), and a quoted formula
-                   is a mention, not a use.
+                   história que ele prove.», «Não é rápida, mas mede tudo», «Mais que 40 equipes
+                   usam, é o padrão», «If the build is not green, the deploy stops»), and a quoted
+                   formula is a mention, not a use. In English an article opens the Y only after
+                   «but».
 The title and subtitle limits are a DENSITY: the longest the owner approved, not the line the
 render holds (it holds about 55 and 105 characters, by the text); whether a line broke is the
 render check's title-one-line, by the painted width.
@@ -36,8 +38,10 @@ what the source says is what the browser paints: a tag that cuts a word with no 
 does not paint -- hidden, display:none, visibility:hidden, noscript, an svg's title and desc --
 is not counted; two elements side by side with no space between them are two words (a stack of
 boxes), and so is an element the kit paints as a box inside the line (the .tag, the code's .ln,
-read from kit/kit.css) or as a block (the small of a .node or a .card, the code's .hl, read from the
-same file): the words around it do not glue to it. Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
+read from kit/kit.css) or as a block (the small of a .node or a .card, the code's .hl, a child of a
+.rows -- a child, not a descendant: the b inside a cell is still inline -- read from the same file), or
+as a line of its own by its style attribute (<span style="display:block">, a line inside one thought,
+as a <br> is): the words around it do not glue to it. Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
 as one run or as two boxes -- the source cannot tell, and the render check's count is the true one.
 
 THE RESULT HAS THE SHAPE OF check.cjs's: deck, count, verdict { failures, hints }, rulers
@@ -118,9 +122,11 @@ BLOCK_DISPLAY = re.compile(r'display\s*:\s*(?:block|flex|grid|table|list-item|fl
 
 def kit_blocks():
     """What the kit paints as a block although its tag runs on inside a line (the `small` of a .node
-    or a .card, the code's .hl, the .arrow), read from its stylesheet as (tag, classes, classes an
-    ancestor must carry) -- the tag empty when the rule names only a class; none when the skill has
-    no kit beside it."""
+    or a .card, the code's .hl, the .arrow, a child of a .rows), read from its stylesheet as (tag,
+    classes, classes some ancestor must carry, classes the parent must carry) -- the tag empty when
+    the rule names only a class, the parent's classes empty unless the rule says `>`: `.rows > *` is
+    a child of a .rows, never a descendant. A sibling combinator names no ancestor, so such a rule is
+    left out; none when the skill has no kit beside it."""
     try:
         css = re.sub(r'/\*.*?\*/', '', KIT_CSS.read_text(encoding='utf-8'), flags=re.S)
     except OSError:
@@ -132,10 +138,14 @@ def kit_blocks():
         for selector in selectors.split(','):
             if ':' in selector or '[' in selector:
                 continue
-            parts = re.split(r'[\s>+~]+', selector.strip())
+            tokens = re.findall(r'[>+~]|[^\s>+~]+', selector.strip())
+            if any(t in '+~' for t in tokens):
+                continue
+            parts = [t for t in tokens if t != '>']
             tag = re.match(r'[a-z][a-z0-9]*', parts[-1])
+            parent = frozenset(re.findall(r'\.([\w-]+)', parts[-2])) if len(tokens) > 1 and tokens[-2] == '>' else frozenset()
             blocks.append((tag.group(0) if tag else '', frozenset(re.findall(r'\.([\w-]+)', parts[-1])),
-                           frozenset(re.findall(r'\.([\w-]+)', ' '.join(parts[:-1])))))
+                           frozenset(re.findall(r'\.([\w-]+)', ' '.join(parts[:-1]))), parent))
     return blocks
 
 
@@ -160,17 +170,19 @@ READY_CONTRAST = [
                r'(?:(?:mas\s+)?\1\b|(?:mas|e)\s+sim\b|mas\s+' + NOUN_PHRASE + r'\b)', re.I),
     # «Não se trata de X, mas de Y»
     re.compile(r'\bnão\s+se\s+trata\s+(?:de|do|da|dos|das)\s' + CLAUSE + r'[,;:.—–]\s*(?:mas|e\s+sim)\b', re.I),
-    # «É mais do que um X, é um Y», «Mais do que um X, é um Y»
-    re.compile(r'\b(é|são)\s+mais\s+(?:do\s+)?que\s' + CLAUSE + r'[,;:.—–]\s*\1\b', re.I),
-    re.compile(SENTENCE_START + r'mais\s+(?:do\s+)?que\s' + CLAUSE + r'[,;:.—–]\s*(?:é|são)\b', re.I | re.M),
+    # «É mais do que um X, é um Y», «Mais do que um X, é um Y»; «mais que 40» is a quantity, not the formula
+    re.compile(r'\b(é|são)\s+mais\s+(?:do\s+)?que\s(?!\d)' + CLAUSE + r'[,;:.—–]\s*\1\b', re.I),
+    re.compile(SENTENCE_START + r'mais\s+(?:do\s+)?que\s(?!\d)' + CLAUSE + r'[,;:.—–]\s*(?:é|são)\b', re.I | re.M),
     # «Não só X, mas também Y», «não apenas X, mas Y», «Não só X, como também Y»
     re.compile(r'\bnão\s+(?:só|apenas|somente)\s[^\n.!?;:—–]{1,80}?\b(?:mas|como\s+também)\b', re.I),
-    # «It's not X, it's Y», «This isn't just X, it's Y», «It's not X. It's Y», «It's not X, but Y»
+    # «It's not X, it's Y», «This isn't just X, it's Y», «It's not X. It's Y», «It's not X, but Y». An article
+    # opens the Y only after «but», as «mas um» does in Portuguese: «If the build is not green, the deploy
+    # stops» is a condition, and «and» does not link the two halves.
     re.compile(r"\b\w+" + EN_NOT + r'\s' + CLAUSE + r'[,;:.—–]\s*'
-               r"(?:(?:but|and)\s+)?(?:" + EN_YES + r"|(?:but\s+)?(?:about|an?|the|rather|instead|actually)\b)", re.I),
+               r"(?:(?:but\s+)?" + EN_YES + r"|but\s+(?:about|an?|the|rather|instead|actually)\b|(?:rather|instead)\b)", re.I),
     # «Passkeys are more than X, they are Y», «More than X, it's Y»
-    re.compile(r"\b\w+" + EN_BE + r'\s+more\s+than\s' + CLAUSE + r'[,;:.—–]\s*' + EN_YES, re.I),
-    re.compile(SENTENCE_START + r'more\s+than\s' + CLAUSE + r'[,;:.—–]\s*' + EN_YES, re.I | re.M),
+    re.compile(r"\b\w+" + EN_BE + r'\s+more\s+than\s(?!\d)' + CLAUSE + r'[,;:.—–]\s*' + EN_YES, re.I),
+    re.compile(SENTENCE_START + r'more\s+than\s(?!\d)' + CLAUSE + r'[,;:.—–]\s*' + EN_YES, re.I | re.M),
     # «Not only X, but also Y», «Not just X, but Y»
     re.compile(r'\bnot\s+(?:only|just|merely|simply)\s[^\n.!?;:—–]{1,80}?\bbut\b', re.I),
 ]
@@ -183,7 +195,7 @@ class Slides(html.parser.HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.slides = []
-        self.open = []          # (tag, part, is a .t-statement, is a box, its classes, runs on inside the line) of every element open inside the current slide
+        self.open = []          # (tag, part, is a .t-statement, is a box, its classes, runs on inside the line, is a line of its own inside the thought) of every element open inside the current slide
         self.tail = ''          # the last character the slide's text ended on, '' at a block edge
         self.pending = []       # the lists an inline end edge was just written to, until text follows
         self.after_statement = None   # the depth a .t-statement block just closed at, nothing between
@@ -194,13 +206,14 @@ class Slides(html.parser.HTMLParser):
             return False
         here = set(classes)
         above = set().union(*[o[4] for o in self.open])
-        return not any((not t or t == tag) and c <= here and a <= above for t, c, a in BLOCKS)
+        parent = self.open[-1][4]
+        return not any((not t or t == tag) and c <= here and a <= above and p <= parent for t, c, a, p in BLOCKS)
 
     def handle_starttag(self, tag, attrs):
         if not self.open:
             if tag == 'section':
                 self.slides.append({'title': [], 'subtitle': [], 'notes': [], 'body': [], 'shown': []})
-                self.open.append((tag, None, False, False, frozenset(), False))
+                self.open.append((tag, None, False, False, frozenset(), False, False))
                 self.tail = ''
                 self.pending = []
                 self.after_statement = None
@@ -221,16 +234,22 @@ class Slides(html.parser.HTMLParser):
         elif 'subtitle' in classes:
             part = 'subtitle'
         joined = STATEMENT in classes and self.after_statement == len(self.open)
-        inline = self.runs_on(tag, classes)
+        # A style attribute that paints an inline tag as a block gives it a line of its own, but inside one
+        # thought, as a <br> does (the two-tone statement of the kit's example 08): its words never glue to
+        # the text beside it, and the formula it parts is still the formula.
+        lined = tag in INLINE and bool(BLOCK_DISPLAY.search(attrs.get('style') or ''))
+        inline = not lined and self.runs_on(tag, classes)
         box = inline and (bool(BOXES.intersection(classes)) or bool(INLINE_BOX.search(attrs.get('style') or '')))
         self.after_statement = None
         self.flush_edge()
-        self.open.append((tag, part, STATEMENT in classes, box, frozenset(classes), inline))
+        self.open.append((tag, part, STATEMENT in classes, box, frozenset(classes), inline, lined))
         if joined:
             self.text(JOIN)
         if tag in RUNS_ON:
             return
-        if inline:
+        if lined:
+            self.text(' ')
+        elif inline:
             # Touching text, the element runs on into it; touching another element, it is a box.
             if box or not self.tail or self.tail.isspace() or self.tail == EDGE:
                 self.text(EDGE)
@@ -252,12 +271,14 @@ class Slides(html.parser.HTMLParser):
     def handle_endtag(self, tag):
         for i in range(len(self.open) - 1, -1, -1):
             if self.open[i][0] == tag:
-                statement, box, inline = self.open[i][2], self.open[i][3], self.open[i][5]
+                statement, box, inline, lined = self.open[i][2], self.open[i][3], self.open[i][5], self.open[i][6]
                 del self.open[i:]
                 self.flush_edge()
                 self.after_statement = len(self.open) if statement else None
                 if self.open and tag not in RUNS_ON:
-                    if inline:
+                    if lined:
+                        self.text(' ')
+                    elif inline:
                         written = self.text(EDGE)
                         self.pending = [] if box else written
                     else:

@@ -32,6 +32,13 @@
 //     .node, which the kit paints as a block) are as many words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
 //     each other on a painted deck (rulers/slide-words.proof.cjs); the title and subtitle repairs
 //     call 44 and 95 a density, and leave the line to the render check;
+//   - THE REVIEW OF #333: the kit's `.rows > *` is a child, so the <b> inside a cell of a .rows runs on
+//     with its text (the formula is pointed at, «Prazo: <b>30</b>d» stays two words); a span with
+//     display:block in its style attribute is a line of its own, never glued to the text beside it
+//     (the slide one over), yet one thought, as a <br> is (the two-tone statement keeps its formula);
+//     in English an article opens the Y only after «but» («If the build is not green, the deploy
+//     stops», «This is not optional, and the auditors will check it» are quiet), and «mais que 40»
+//     and «more than 40» are a quantity;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
 //     verdict, rulers, document and slides, every entry naming ruler, slide, place and
 //     measure, and failures always empty;
@@ -188,6 +195,31 @@ const PLANTED = `<title>A contagem plantada</title>
 <div class="body"><div class="node">${words(WORDS_MAX - 1)} fim<small>já</small></div></div>
 <aside class="notes">O kit pinta o small de um .node como bloco: «fim» e «já» não se colam, e o slide fica uma acima do limite.</aside>
 </section>
+<section class="slide" data-head="27 · Ênfase numa célula de .rows">
+<div class="body"><div class="rows"><div><span class="p-22">Não é <b>ferramenta</b>, é processo.</span></div></div></div>
+<aside class="notes">A regra do kit é .rows > *: só o filho direto é bloco, e o b dentro da célula corre com o texto, como no card.</aside>
+</section>
+<section class="slide" data-head="28 · Palavra com ênfase numa célula de .rows">
+<div class="body"><p>${words(WORDS_MAX - 2)}</p><div class="rows"><div><span class="p-22">Prazo: <b>30</b>d</span></div></div></div>
+<aside class="notes">«30» e «d» não se partem: «Prazo:» e «30d», duas palavras, e o slide no limite, calado.</aside>
+</section>
+<section class="slide" data-head="29 · Bloco por estilo inline">
+<div class="body"><p>${words(WORDS_MAX - 5)}</p><div class="card"><span class="t-20" style="display:block">Custo</span>R$ 4 mil por mês</div></div>
+<aside class="notes">Um span com display:block pinta uma linha própria: «Custo» e «R» não se colam, são seis palavras, e o slide, uma acima do limite.</aside>
+</section>
+<section class="slide" data-head="30 · Inglês e português que não são a fórmula">
+<div class="body"><p>If the build is not green, the deploy stops.</p><p>When the cache is not warm, a request takes 2 s.</p><p>This is not new, the first version shipped in 2019.</p><p>This is not optional, and the auditors will check it.</p><p>More than 40 teams use it, it's the default now.</p><p>Mais que 40 equipes usam, é o padrão.</p><p>Se o build não é verde, o deploy para.</p></div>
+<aside class="notes">A condicional, o aposto e a contagem não são o contraste pronto: sem «but» o artigo não abre o Y, e «and» não o liga.</aside>
+</section>
+<section class="slide" data-head="31 · Em inglês, com but">
+<h2 class="title">It's not a deck, but an argument.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">O «but» com artigo é a fórmula em inglês.</aside>
+</section>
+<section class="slide" data-head="32 · Afirmação em dois tons, com a segunda em bloco">
+<div class="body bare center"><p class="t-statement">Não é o modelo. <span class="tone-2" style="display:block">É o contexto.</span></p></div>
+<aside class="notes">Uma quebra de linha por estilo parte a afirmação em duas linhas, como um br, e a fórmula segue sendo a fórmula.</aside>
+</section>
 `;
 
 // What the planted source must yield, written by hand from the slides above.
@@ -216,6 +248,12 @@ const EXPECTED = [
   { slide: 19, ruler: 'ready-contrast', place: 'Passkeys are more than a feature, they are a platform.', where: 'body' },
   { slide: 19, ruler: 'ready-contrast', place: 'Not only safer, but also faster.', where: 'body' },
   { slide: 19, ruler: 'ready-contrast', place: "It's not a password problem. It's a phishing problem.", where: 'notes' },
+  // The ready contrast with an emphasis in the cell of a .rows (the kit's rule is .rows > *: a child, not a descendant),
+  // a block painted by a style attribute, and the English «but» with an article.
+  { slide: 27, ruler: 'ready-contrast', place: 'Não é ferramenta, é processo.', where: 'body' },
+  { slide: 29, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 31, ruler: 'ready-contrast', place: "It's not a deck, but an argument.", where: 'title' },
+  { slide: 32, ruler: 'ready-contrast', place: 'Não é o modelo. É o contexto.', where: 'body' },
 ];
 
 const failures = [];

@@ -18,7 +18,9 @@
 //     and 110, not the words of a note or of a chart declaration, not a quoted formula, not
 //     a plain negation, not two cards read as one sentence, not the kit-examples deck's slide 08
 //     contrast. The slide one word over reaches 111 only if the two spans of a stack count
-//     as two words, as the browser paints them;
+//     as two words, as the browser paints them. The words line is the render ruler's
+//     WORDS_MAX (rulers/slide-words.json, drawn once for both): the two slides sit at it
+//     and one over it, so a count.py that draws a line of its own goes red here;
 //   - THE FORMULA AS THE READER SEES IT (#333): broken by a <br>, split between the title and the
 //     subtitle, said in two sibling statements, with «e sim», «mas um», «não se trata de», «como
 //     também» or «mais do que», and in English («It's not X, it's Y», «More than X, they are Y»,
@@ -29,9 +31,7 @@
 //     at the line, quiet; boxes glued in the source (twelve .tag, a .tag beside text) are as many
 //     words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
 //     each other on a painted deck (rulers/slide-words.proof.cjs); the title and subtitle repairs
-//     call 44 and 95 a density, and leave the line to the render check; The words line is the render ruler's
-//     WORDS_MAX (rulers/slide-words.json, drawn once for both): the two slides sit at it
-//     and one over it, so a count.py that draws a line of its own goes red here;
+//     call 44 and 95 a density, and leave the line to the render check;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
 //     verdict, rulers, document and slides, every entry naming ruler, slide, place and
 //     measure, and failures always empty;

@@ -76,8 +76,9 @@ WORD = re.compile(r'[^\W_](?:[^\W_]|[.,:×%-])*')
 # formula is never stitched together from two cards. Where an inline element touches text with
 # no space (`35<span>k</span>`, `<span class="ln">1</span>.slide`) the browser paints one run,
 # and the word is one; where it touches another element (`<span class="t-26">…</span><span
-# class="p-20">…`, the kit's stacks and its tags) the browser paints two boxes, and they are two
-# words. An svg's tspan only ever runs on.
+# class="p-20">…`, the kit's stacks) the browser paints two boxes, and they are two words; and an
+# element the kit paints as a box inside the line (inline-block: the .tag, the code's .ln, read
+# from kit/kit.css) is a box wherever it sits. An svg's tspan only ever runs on.
 EDGE = '\0'
 JOIN = '\1'
 INLINE = {'a', 'abbr', 'b', 'cite', 'code', 'em', 'i', 'kbd', 'mark', 'q', 's', 'small',
@@ -87,6 +88,26 @@ VOID = {'area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'par
         'source', 'track', 'wbr'}
 UNREAD = {'script', 'style', 'template', 'noscript'}
 NOT_PAINTED = re.compile(r'display\s*:\s*none|visibility\s*:\s*hidden', re.I)
+INLINE_BOX = re.compile(r'display\s*:\s*inline-(?:block|flex|grid|table)', re.I)
+KIT_CSS = Path(__file__).resolve().parent / 'kit' / 'kit.css'
+
+
+def kit_boxes():
+    """The classes the kit paints as a box inside a line, read from its stylesheet; none when
+    the skill has no kit beside it."""
+    try:
+        css = re.sub(r'/\*.*?\*/', '', KIT_CSS.read_text(encoding='utf-8'), flags=re.S)
+    except OSError:
+        return set()
+    boxes = set()
+    for selectors, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+        if INLINE_BOX.search(body):
+            for selector in selectors.split(','):
+                boxes.update(re.findall(r'\.([\w-]+)', re.split(r'[\s>+~]+', selector.strip())[-1]))
+    return boxes
+
+
+BOXES = kit_boxes()
 STATEMENT = 't-statement'
 
 QUOTED = re.compile(r'«[^»\n]*»|“[^”\n]*”|"[^"\n]*"')
@@ -130,7 +151,7 @@ class Slides(html.parser.HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.slides = []
-        self.open = []          # (tag, part, is a .t-statement) of every element open inside the current slide
+        self.open = []          # (tag, part, is a .t-statement, is a box) of every element open inside the current slide
         self.tail = ''          # the last character the slide's text ended on, '' at a block edge
         self.pending = []       # the lists an inline end edge was just written to, until text follows
         self.after_statement = None   # the depth a .t-statement block just closed at, nothing between
@@ -139,7 +160,7 @@ class Slides(html.parser.HTMLParser):
         if not self.open:
             if tag == 'section':
                 self.slides.append({'title': [], 'subtitle': [], 'notes': [], 'body': [], 'shown': []})
-                self.open.append((tag, None, False))
+                self.open.append((tag, None, False, False))
             return
         if tag in VOID:
             self.void(tag)
@@ -157,16 +178,17 @@ class Slides(html.parser.HTMLParser):
         elif 'subtitle' in classes:
             part = 'subtitle'
         joined = STATEMENT in classes and self.after_statement == len(self.open)
+        box = tag in INLINE and (bool(BOXES.intersection(classes)) or bool(INLINE_BOX.search(attrs.get('style') or '')))
         self.after_statement = None
         self.flush_edge()
-        self.open.append((tag, part, STATEMENT in classes))
+        self.open.append((tag, part, STATEMENT in classes, box))
         if joined:
             self.text(JOIN)
         if tag in RUNS_ON:
             return
         if tag in INLINE:
             # Touching text, the element runs on into it; touching another element, it is a box.
-            if not self.tail or self.tail.isspace() or self.tail == EDGE:
+            if box or not self.tail or self.tail.isspace() or self.tail == EDGE:
                 self.text(EDGE)
         else:
             self.text('\n')
@@ -185,13 +207,14 @@ class Slides(html.parser.HTMLParser):
     def handle_endtag(self, tag):
         for i in range(len(self.open) - 1, -1, -1):
             if self.open[i][0] == tag:
-                statement = self.open[i][2]
+                statement, box = self.open[i][2], self.open[i][3]
                 del self.open[i:]
                 self.flush_edge()
                 self.after_statement = len(self.open) if statement else None
                 if self.open and tag not in RUNS_ON:
                     if tag in INLINE:
-                        self.pending = self.text(EDGE)
+                        written = self.text(EDGE)
+                        self.pending = [] if box else written
                     else:
                         self.text('\n')
                 return

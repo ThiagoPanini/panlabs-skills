@@ -150,7 +150,7 @@ const PLANTED = `<title>A contagem plantada</title>
 <aside class="notes">It's not a password problem. It's a phishing problem.</aside>
 </section>
 <section class="slide" data-head="20 · Palavra colada por tag">
-<div class="body"><p>${words(WORDS_MAX - 11)} <span class="ln">1</span>.slide${' 35<span class="mute">k</span>'.repeat(10)}</p></div>
+<div class="body"><p>${words(WORDS_MAX - 11)} <span class="num">1</span>.slide${' 35<span class="mute">k</span>'.repeat(10)}</p></div>
 <aside class="notes">Uma palavra que uma tag inline corta é uma palavra só, como o navegador pinta: no limite, calada.</aside>
 </section>
 <section class="slide" data-head="21 · Texto que não se pinta">
@@ -169,6 +169,10 @@ const PLANTED = `<title>A contagem plantada</title>
 <div class="body"><p>${words(WORDS_MAX - 11)}</p><div>${'<span class="tag">a</span>'.repeat(12)}</div></div>
 <aside class="notes">Doze etiquetas coladas na fonte são doze caixas pintadas, e doze palavras: uma acima do limite.</aside>
 </section>
+<section class="slide" data-head="25 · Caixa colada ao texto">
+<div class="body"><p>${words(WORDS_MAX - 1)} <span class="tag">1</span>.slide</p></div>
+<aside class="notes">Uma caixa do kit (inline-block) não corre junto do texto que a toca: «1» e «.slide» são duas palavras, e o slide, uma acima do limite.</aside>
+</section>
 `;
 
 // What the planted source must yield, written by hand from the slides above.
@@ -177,6 +181,7 @@ const EXPECTED = [
   { slide: 3, ruler: 'subtitle-length', place: 'Antes de editar, a sessão explora na própria janela: lê arquivos, roda comandos e decide o que ler a seguir.', measure: /\b108 characters\b/ },
   { slide: 5, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 24, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 25, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 6, ruler: 'ready-contrast', place: 'não é o problema. É a fila.', where: 'title' },
   { slide: 7, ruler: 'ready-contrast', place: 'É mais do que um relatório, é um mapa da sessão.', where: 'subtitle' },
   { slide: 8, ruler: 'ready-contrast', place: 'Não só mede o gasto, mas também a janela.', where: 'body' },

@@ -73,7 +73,9 @@
 //             that otherwise it goes to one line of the delivery note, and keeps the hint of a kit rule
 //             (gradient, off-accent-hue) as the exception that is fixed with no pass of its own; step 7's item of
 //             the hint that was left takes one line per slide, with the reason only when the hint was judged
-//             and kept on purpose. Each is found by its key word, never by its wording.
+//             and kept on purpose; and (review of #332) the reading of facts, narrative and jargon opens a pass
+//             as the failure and the look do, and the ready contrast and the long note the machine points at are
+//             defects once the reading confirms them. Each is found by its key word, never by its wording.
 //
 //   node check-journey.cjs [<SKILL.md>]
 //
@@ -457,6 +459,19 @@ function judgeHints(bodies) {
   if (!/exceção/i.test(kit) || !/passe/i.test(kit)) {
     out.push('hints: the hint of a kit rule (gradient, off-accent-hue) waits for the delivery note like the others -- say in "Corrigir e repetir" ' +
       'that it is the exception to "indício não abre passe": it is fixed even when no failure and no look opened a pass');
+  }
+  // The reading opens a pass like the failure and the look do (review of #332): «Só a reprovação e o olhar abrem um
+  // passe» left the reading of facts, narrative and jargon with no pass to correct what it finds, and sent a clean
+  // first check straight to the delivery with a ready contrast or a long note as a line of the delivery note.
+  const subject = ((bullets.find((line) => /abrem um passe/i.test(line)) || '').match(/^-\s*([^:]*abrem um passe)/i) || [])[1] || '';
+  if (!/leitura/i.test(subject)) {
+    out.push('hints: step 6 leaves the reading with no pass -- say in "Corrigir e repetir" that the failure, the look and the reading open a pass: ' +
+      'what the reading of facts, narrative and jargon finds is a defect to fix, and a first check with no failure sends the deck to the reading, not straight to the delivery');
+  }
+  const machine = bullets.find((line) => /contraste pronto|ready-contrast/i.test(line)) || '';
+  if (!/leitura/i.test(machine) || !/defeito/i.test(machine)) {
+    out.push('hints: the ready contrast and the long note that the machine points at are hints only to the machine -- say in "Corrigir e repetir" that ' +
+      'the reading of jargon and narrative confirms them, and that what it confirms is a defect that opens a pass, not only a line of the delivery note');
   }
   const left = lines(7).find((line) => /^\d+\.\s.*indício que sobrou/i.test(line)) || '';
   if (!/(^|[^\p{L}])linha([^\p{L}]|$)/iu.test(left) || !/só quando/i.test(left)) {

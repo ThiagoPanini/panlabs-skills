@@ -35,7 +35,7 @@ conclude('small-text', [
     defect: 'slide 3 sets a line of 17 px under zoom 0.6: painted at 10.2 px, where the ruler read 17',
     plant: (source) => withSlide(source, 3, slideOf({
       title: 'Texto com zoom.',
-      body: cards('<span class="p-17 mute" style="zoom:0.6">texto com zoom de sessenta por cento, a dez px</span>'),
+      body: cards('<span class="mute" style="font-size:17px;zoom:0.6">texto com zoom de sessenta por cento, a dez px</span>'),
     })),
     expect: { slide: 3, measure: /^10\.2 px, under 12\b/ },
   }),
@@ -64,7 +64,7 @@ conclude('small-text', [
     defect: 'slide 3 sets the three above at sizes painted over the floor: zoom 0.8 of 17 (13.6), a foreignObject of 28 shown at half (14), a ::before of 14',
     plant: (source) => withSlide(source, 3, slideOf({
       title: 'Três leituras acima do piso.',
-      body: cards('<style>.planted-before::before{content:"rótulo gerado no CSS, a catorze px";font-size:14px;color:#8F8F8F}</style><span class="p-17 mute" style="zoom:0.8">com zoom, a treze px</span><svg width="200" height="60" viewBox="0 0 400 120"><foreignObject x="0" y="0" width="400" height="120"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:28px;color:#8F8F8F">no svg, a catorze px</div></foreignObject></svg><span class="planted-before p-17"></span>'),
+      body: cards('<style>.planted-before::before{content:"rótulo gerado no CSS, a catorze px";font-size:14px;color:#8F8F8F}</style><span class="mute" style="font-size:17px;zoom:0.8">com zoom, a treze px</span><svg width="200" height="60" viewBox="0 0 400 120"><foreignObject x="0" y="0" width="400" height="120"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:28px;color:#8F8F8F">no svg, a catorze px</div></foreignObject></svg><span class="planted-before p-17"></span>'),
     })),
     slide: 3,
   }),

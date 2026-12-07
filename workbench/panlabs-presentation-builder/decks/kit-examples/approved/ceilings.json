@@ -1,4 +1,1 @@
-{
-  "15": { "percent": 0.01, "why": "6 pixels on the rounded corners of the boxes; no shift brings them to zero, so nothing moved -- the corners are drawn a shade apart from the approved frame's" },
-  "41": { "percent": 0.02, "why": "the port redrew the frame's arrows as one .wires drawing, and their heads differ by a one-pixel ring; no shift brings the slide to zero, and nothing else moved" }
-}
+{}

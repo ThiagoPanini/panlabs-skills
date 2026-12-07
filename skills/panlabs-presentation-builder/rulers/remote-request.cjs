@@ -1,26 +1,40 @@
-// Ruler: a resource fetched from outside the file (#275). A deck is one file that
-// opens offline, so any request whose scheme is not file:, data:, blob: or about: is a
-// FAILURE. The check blocks those requests before they leave, so measuring a deck never
-// reaches the network.
+// Ruler: a resource fetched from outside the file (#275, #337). A deck is one file that
+// opens offline and travels alone, so a slide that points at anything but a data: URI, a
+// blob:, about: or the deck itself is a FAILURE: over the network (https:, ftp:) and from
+// the disk beside the deck (a file: path, a local image) alike. The second looks fine
+// where it was made -- the image paints, the check used to pass -- and breaks the moment
+// the deck is copied or sent alone. The check blocks what would leave the machine before
+// it leaves, so measuring a deck never reaches the network.
+//
+// Judged twice, so neither door is left open: every request the page made, and every URL
+// a slide names in a src, poster, href, srcset or CSS url() whether the browser asked for
+// it or not (a <video preload="none"> never asks).
 //
 // The place is whatever asked: the element whose src, poster, href or CSS url() names
 // the URL, or the @font-face whose family a line on the slide is set in. A request no
 // slide claims is placed on the slide on screen when it was made, or on the deck as a
-// whole when it was made while loading.
-const ALLOWED = /^(file|data|blob|about):/i;
+// whole when it was made while loading. The deck pointing at itself (a <use href="#id">)
+// asks for nothing: check.cjs leaves the deck's own page out of the requests, and inSlide
+// leaves it out of what a slide names.
+const ALLOWED = /^(data|blob|about):/i;
 
 module.exports = {
   output: 'failure',
-  repair: 'embed what the deck fetches as a data: URI, or drop it -- the deck travels as one file and fetches nothing',
+  repair: 'embed what the slide points at as a data: URI, or drop it -- the deck travels as one file and fetches nothing, and a path beside it (a local image) counts as fetching',
 
-  // In the page: every URL this slide's elements and faces point at, outside data:.
+  // In the page: every URL this slide's elements and faces point at, outside data: and
+  // outside the deck itself.
   inSlide: function (slide) {
     const found = [];
+    const self = location.href.split(/[?#]/)[0];
     const label = (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '')
       + (el.classList && el.classList.length ? `.${[...el.classList].join('.')}` : '');
     const add = (raw, place, base) => {
       if (!raw || /^data:/i.test(raw)) return;
-      try { found.push({ url: new URL(raw, base || document.baseURI).href, place }); } catch (e) { /* not a URL */ }
+      try {
+        const url = new URL(raw, base || document.baseURI).href;
+        if (url.split(/[?#]/)[0] !== self) found.push({ url, place });
+      } catch (e) { /* not a URL */ }
     };
     const urlsIn = (value) => [...String(value || '').matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)].map((m) => m[2]);
     const props = ['background-image', 'mask-image', '-webkit-mask-image', 'list-style-image', 'border-image-source', 'content', 'cursor'];
@@ -54,17 +68,22 @@ module.exports = {
   judge({ slides, requests }) {
     const entries = [];
     const said = new Set();
+    const bare = (url) => url.split('#')[0];
     const say = (slide, place, url) => {
-      const key = `${slide}|${place}|${url}`;
+      const key = `${slide}|${place}|${bare(url)}`;
       if (!said.has(key)) { said.add(key); entries.push({ slide, place, measure: url }); }
     };
-    const bare = (url) => url.split('#')[0];
+    // Every request but the deck's own page reaches here (check.cjs leaves that one out),
+    // so a file: request is a path beside the deck, and judged like any other.
     for (const { url, slide } of requests) {
       if (ALLOWED.test(url)) continue;
       const claims = slides.flatMap((s) => (s.measured || []).filter((m) => bare(m.url) === bare(url)).map((m) => ({ n: s.n, place: m.place })));
       if (claims.length) claims.forEach((c) => say(c.n, c.place, url));
       else say(slide, slide ? 'the slide on screen' : 'the deck while loading', url);
     }
+    // What a slide names and the browser never asked for: a <video preload="none"> or an
+    // <img loading="lazy"> far below the fold.
+    for (const s of slides) for (const m of s.measured || []) if (!ALLOWED.test(m.url)) say(s.n, m.place, m.url);
     return entries;
   },
 };

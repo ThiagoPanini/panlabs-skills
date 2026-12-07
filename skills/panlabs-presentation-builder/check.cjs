@@ -59,7 +59,7 @@
 // deck never touches the network.
 const fs = require('fs');
 const path = require('path');
-const { fileURLToPath } = require('url');
+const { fileURLToPath, pathToFileURL } = require('url');
 const { launch, findChrome } = require('./cdp.cjs');
 const compose = require('./compose.cjs');
 
@@ -192,7 +192,7 @@ function where(url, line, col) {
 
 async function check(deckPath, outDir) {
   const deck = path.resolve(deckPath);
-  const page = `file://${deck}`;
+  const page = pathToFileURL(deck).href;
   const rulers = loadRulers();
   fs.mkdirSync(outDir, { recursive: true });
   for (const old of fs.readdirSync(outDir)) {

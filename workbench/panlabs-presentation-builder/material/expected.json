@@ -305,6 +305,22 @@
       "chart"
     ]
   },
+  "pptx-chartex.pptx": {
+    "first": "[slide 1 of 2]",
+    "last": "Ponte da receita 2026",
+    "contains": [
+      "[slide 1 of 2]\nPonte da receita 2026\n\n[slide 2 of 2]\nPonte da receita 2026"
+    ],
+    "once": [
+      "[slide 1 of 2]"
+    ],
+    "absent": [
+      "This chart isn't available"
+    ],
+    "warns": [
+      "slides 1, 2 hold a chart"
+    ]
+  },
   "xlsx-big.xlsx": {
     "first": "## Pedidos",
     "last": "2400 | Cartografia | 8 | 1 | 7",

@@ -24,6 +24,10 @@
 //                   unknown field are said, by the assembler and by --check                    (C-092, C-093)
 //   null            line and spark draw a gap and the tooltip says «sem dado»; any other form
 //                   refuses a null and says to drop the row                                    (C-091)
+//   left-out        a name of a line and the notes of a range that the drawer gives up are said, by
+//                   the assembler and by --check, and a note is never written under 12 px   (#328, the review of #271)
+//   percent         the share of the total in a tooltip never says 100% of a part that is not the
+//                   whole, and says it with the decimals the share writes on the slide      (#324, the review of #271)
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -40,6 +44,10 @@ const PYTHONISH = /Traceback|the drawer broke|\bNone\b|\bTrue\b|\bFalse\b|\bnan\
 const J = JSON.stringify;
 const bars = (rows, extra = {}) => J({ form: 'bars', width: 560, height: 300, data: rows, ...extra });
 // A line the way Python writes one it computed: the text is kept, so NaN and Infinity can be in it.
+// Three lines whose ends run together, so each name is written inside the plot, where there is room for two of them.
+const lineNames = () => J({ form: 'line', series: [{ name: 'Margem bruta', values: [49, 64, 64, 85] }, { name: 'Clientes ativos', values: [29, 32, 47, 39] }, { name: 'Custo fixo', values: [46, 28, 52, 38] }], x: ['2010', '2011', '2012', '2013'], highlight: 'Margem bruta' });
+// A range whose rows each carry a note, in the default box: at 7 and 8 rows the notes shrink, at 10 they do not fit.
+const rangeNotes = (n) => J({ form: 'range', data: Array.from({ length: n }, (_, i) => ({ label: `Faixa ${i + 1}`, from: 10 + i, to: 40 + 3 * i, note: 'fonte: estudo' })) });
 const rawLine = (values) => `{"form": "line", "width": 560, "height": 300, "x": ["a", "b", "c"], "values": ${values}}`;
 
 const CASES = [
@@ -116,6 +124,12 @@ const CASES = [
         /chart not drawn \(form: columns\): "context" of a columns is "mean" or "total"; got "reference"/, /^"context" of a columns is "mean" or "total"; got "reference"/, 2],
       [J({ form: 'diverging', width: 560, height: 300, context: 'mean', data: [['A', 1, 2], ['B', 3, 4]] }),
         /chart not drawn \(form: diverging\): "context" of a diverging is "total"; got "mean"/, /^"context" of a diverging is "total"; got "mean"/, 2],
+      // highlight_point marks a point of the highlighted series, so it needs several series; highlight_label
+      // writes the text beside the one point of a single series (the review of #271).
+      [J({ form: 'line', width: 560, height: 300, x: ['a', 'b', 'c'], values: [1, 2, 3], highlight_point: 'b' }),
+        /chart drawn, but a line chart with one series does not read highlight_point/, /a line chart with one series does not read highlight_point/, 1],
+      [J({ form: 'line', width: 560, height: 300, x: ['a', 'b', 'c'], series: [{ name: 'A', values: [1, 2, 3] }, { name: 'B', values: [3, 2, 1] }], highlight: 'A', highlight_label: 'o texto' }),
+        /chart drawn, but a line chart with several series does not read highlight_label/, /a line chart with several series does not read highlight_label/, 1],
     ],
   },
   {
@@ -148,6 +162,35 @@ const CASES = [
         args: ['--lang', 'en'],
         says: [/data-tip="no data"/],
       },
+    ],
+  },
+  {
+    name: 'left-out',
+    defect: 'a name of a line or the notes of a range that the drawer gives up are said, not dropped in silence, and a note is never written under 12 px',
+    fix: 'make charts.py call Canvas.leave_out where a line finds no room inside the plot for the name of a series ("series") and where a range gives up its notes ("note"), and keep the note of a range at 12 px or more, as every size of the drawer is',
+    // [declaration, the warning the assembler writes once, the line --check prints, --check's exit code]
+    ignored: [
+      [lineNames(), /chart drawn, but the name "Clientes ativos" is not written: .* -- give the chart a wider or taller box, or draw fewer lines/,
+        /^the name "Clientes ativos" is not written/, 1],
+      [rangeNotes(10), /chart drawn, but the notes of "Faixa 1", "Faixa 2".* are not written under their names: the rows stand too close/,
+        /^the notes of "Faixa 1", "Faixa 2".* are not written under their names/, 1],
+    ],
+    draws: [
+      { spec: rangeNotes(8), says: [/<text[^>]*font-size="(?:1[2-9]|[2-9]\d)(?:\.\d+)?"[^>]*>fonte: estudo<\/text>/] },
+      { spec: rangeNotes(7), says: [/<text[^>]*font-size="(?:1[2-9]|[2-9]\d)(?:\.\d+)?"[^>]*>fonte: estudo<\/text>/] },
+    ],
+  },
+  {
+    name: 'percent',
+    defect: 'the tooltip of a part says «100% do total» of a part that is 99.5%, and 33% of a share the slide writes 33,3%',
+    fix: 'make _percent keep a decimal where the whole number would read 100% for a part that is not the whole, and make the share ask for the one decimal its own labels write',
+    draws: [
+      { spec: J({ form: 'share', width: 560, height: 300, data: [['Aprovados', 199], ['Reprovados', 1]] }),
+        says: [/data-tip-label="Aprovados"[^>]*data-tip-context="99,5% do total"/, /data-tip-label="Reprovados"[^>]*data-tip-context="0,5% do total"/] },
+      { spec: J({ form: 'share', width: 560, height: 300, data: [['A', 1], ['B', 1], ['C', 1]] }),
+        says: [/data-tip-label="A"[^>]*data-tip-context="33,3% do total"/] },
+      { spec: bars([['Aprovados', 199], ['Reprovados', 1]], { context: 'total' }),
+        says: [/data-tip-label="Aprovados"[^>]*data-tip-context="99,5% do total"/] },
     ],
   },
 ];
@@ -240,7 +283,7 @@ async function main() {
       const r = cli(d.spec, d.args || []);
       const drawn = /^<svg/.test(r.out) && !/\bnan\b/.test(r.out) && [0, 1].includes(r.code);
       check(!r.hung && drawn && !PYTHONISH.test(r.err), `${gist(d.spec.replace(/\s+/g, ' '), 70)} -> drawn (exit ${r.code}: ${gist(lines(r.err).join(' | ') || 'quiet')})`);
-      for (const re of d.says) check(re.test(r.out), `... and the missing point's tooltip reads ${re}`);
+      for (const re of d.says) check(re.test(r.out), `... and the drawing holds ${re}`);
       if (d.gap) {
         // The line is broken at the missing point: its path starts again after it, and no vertex stands there.
         const missing = [...r.out.matchAll(/<circle cx="([\d.]+)"[^>]*data-tip="(?:sem dado|no data)"/g)].map((m) => Math.round(Number(m[1])));

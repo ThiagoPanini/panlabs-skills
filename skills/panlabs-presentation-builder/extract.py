@@ -835,6 +835,9 @@ def _xlsx(path, warn):
 # is named in its place, so a slide that is a picture is never silently missing.
 P_FIELD_PLACEHOLDERS = frozenset(("sldNum", "dt"))
 PPT_DRAWN = {"chart": "a chart", "diagram": "a diagram (SmartArt)"}
+# The charts Office 2016 added (waterfall, funnel, treemap, histogram, sunburst, box and whisker)
+# are drawn from another part, under the uri ".../2014/chartex": for the slide they are a chart.
+PPT_ALIAS = {"chartex": "chart"}
 
 
 def _a_words(el):
@@ -885,6 +888,7 @@ def _p_shapes(tree, lines, drawn):
                 if _local(data.tag) != "graphicData":
                     continue
                 kind = (data.get("uri") or "").rsplit("/", 1)[-1]
+                kind = PPT_ALIAS.get(kind, kind)
                 if kind == "table":
                     for row in data.iter():
                         if _local(row.tag) == "tr":

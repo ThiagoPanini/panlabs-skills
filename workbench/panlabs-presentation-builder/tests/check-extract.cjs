@@ -36,6 +36,8 @@
 // million and write what the number now counts after it ("k", " mi", " M", \x), made with openpyxl.
 // pdf-columns-table.pdf (the review of #271) is written by hand, in Helvetica: a title, two columns of
 // prose side by side and a four-column table under them, so the order the page reads in and the cells of the table are both known.
+// pptx-chartex.pptx (the review of #271) is written by hand too: two slides with the same title, the first
+// holding a waterfall-family chart (the uri ending in chartex, in an AlternateContent) and the second a classic one.
 // Beside them, expected.json, written by hand from what each file shows when opened:
 //
 //   first      the document's first line: the text starts with it, nothing before

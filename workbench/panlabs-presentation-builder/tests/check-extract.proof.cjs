@@ -19,6 +19,8 @@
 // 125000 shown as 125k, 2500000 as R$ 2,5 mi, which the reader printed as 125 and R$ 2.5.
 // And the page of a pdf with a table in it (the review of #271): the layout reading that finds the
 // table must not set the lines of one column of prose beside the lines of the next.
+// And the slide of a pptx whose chart is a waterfall, a funnel or a treemap, which Office stores under
+// another uri than the charts it always had: it is a chart too, and is named on stderr.
 //
 // And one per way the Word reader used to lose or scramble what gives a number its meaning
 // (#338): a merged cell that shifts the header, a check mark that is a blank, a header, a
@@ -406,7 +408,7 @@ prove({
   ruler,
   real,
   defect: 'a table is read as the plain reading gives it, one cell a line, so an empty cell leaves no trace',
-  plant: rewrite('lines = _table_page(page.extract_text(extraction_mode="layout") or "")', 'lines = None'),
+  plant: rewrite('found = _table_page(page.extract_text(extraction_mode="layout") or "")', 'found = None'),
   fix: /make extract\.py read it out of pdf-table\.pdf: the text lacks «Região \| Meta \| Real \| Desvio\nSul \| 100/,
 });
 
@@ -556,6 +558,14 @@ prove({
   defect: 'the shapes inside a group are not read',
   plant: rewrite('        elif tag == "grpSp":\n            _p_shapes(el, lines, drawn)', '        elif tag == "grpSp":\n            pass'),
   fix: /make extract\.py read it out of pptx-deck\.pptx: the text lacks «Espera por equipe\nEquipe/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a chart of the family Office 2016 added (waterfall, funnel, treemap) is not told from a picture, so the slide that holds it passes without a word on stderr',
+  plant: rewrite('                kind = PPT_ALIAS.get(kind, kind)\n', ''),
+  fix: /make extract\.py warn on stderr, beside the text, with «slides 1, 2 hold a chart»/,
 });
 
 prove({

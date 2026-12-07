@@ -111,7 +111,7 @@ Na fonte, antes de montar:
 python3 count.py <pasta>/source.html
 ```
 
-A contagem aponta título acima de 44 caracteres, subtítulo acima de 95, slide acima de 110 palavras e o contraste pronto da doutrina, § 9, sempre como indício, com o slide e o trecho. Ela grava o `count.json` ao lado da fonte e sai com 0, com ou sem indício (2 quando a fonte não existe, 4 quando a própria contagem quebrou). As palavras de um gráfico declarado ficam fora da conta.
+A contagem aponta título acima de 44 caracteres, subtítulo acima de 95 (a densidade dos slides aprovados; se cabe numa linha quem diz é a checagem do render), slide acima de 110 palavras e o contraste pronto da doutrina, § 9, em português ou em inglês, sempre como indício, com o slide e o trecho. Ela grava o `count.json` ao lado da fonte e sai com 0, com ou sem indício (2 quando a fonte não existe, 4 quando a própria contagem quebrou). As palavras de um gráfico declarado ficam fora da conta.
 
 ### Montar
 

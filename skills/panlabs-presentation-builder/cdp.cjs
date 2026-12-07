@@ -136,8 +136,13 @@ async function launch({ width = 1600, height = 900, flags = [] } = {}) {
     }
   };
   // A command Chrome does not answer in time rejects with code PAGE_STUCK, naming the
-  // command; a connection Chrome closes rejects every command still waiting, at once.
+  // command; a connection Chrome closes rejects every command still waiting, at once, with
+  // the code CHROME_GONE -- Chrome killed or out of memory, not a page that hangs -- and so
+  // does every command sent after it (#271).
+  let closed = false;
+  const gone = () => Object.assign(new Error('Chrome closed the connection'), { code: 'CHROME_GONE' });
   const send = (method, params = {}, ms = ANSWER_MS) => new Promise((res, rej) => {
+    if (closed) { rej(gone()); return; }
     const id = ++nextId;
     const timer = setTimeout(() => {
       pending.delete(id);
@@ -147,7 +152,8 @@ async function launch({ width = 1600, height = 900, flags = [] } = {}) {
     ws.send(JSON.stringify({ id, method, params }));
   });
   ws.onclose = () => {
-    for (const { rej } of [...pending.values()]) rej(Object.assign(new Error('Chrome closed the connection'), { code: 'PAGE_STUCK' }));
+    closed = true;
+    for (const { rej } of [...pending.values()]) rej(gone());
     pending.clear();
   };
   const once = (method) => new Promise((res) => {

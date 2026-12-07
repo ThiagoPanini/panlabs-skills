@@ -20,6 +20,12 @@
 //     5e  check.json carries the repair on every entry, and a resource that fails to load is
 //         placed on the slide that names it
 //     5f  the exit codes SKILL.md lists are the ones check.cjs emits
+//   6 THE REVIEW OF THE CODE (#271) FOUND TWO PLACES THE CHECK BLAMED THE DECK FOR WHAT IT DID NOT DO:
+//     6a  a Chrome that goes away (killed, out of memory) is NO VERDICT (exit 4) that says Chrome
+//         went and to run the check again, never the hung script of 5b, whose repair sends the
+//         session hunting for a loop that is not there
+//     6b  a page that stops answering while a ruler measures is the same slide that hangs of 5b,
+//         not «the ruler broke»: the ruler is fine, the slide is the one that does not return
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -223,5 +229,59 @@ failures.push(...proofCase({
   fix: /check\.cjs exits with 0, 1, 2, 3, 4 and SKILL\.md[\s\S]*lists 0, 1, 3, 4[\s\S]*add 2/,
   green: false,
 }));
+
+// 6a (#271) CHROME THAT GOES AWAY. The connection closing rejected every command with the code
+// of the page that stopped answering, and the check told the session that a script that never
+// returns runs on the slide: a loop to hunt in a deck that has none. The Chrome here is the
+// machine's own behind a wrapper that kills it the moment slide 2 is photographed, the way
+// the kernel's out-of-memory killer does -- exec keeps the pid, so the check's own reap
+// still reaches it.
+const real = require(path.join(SKILL, 'cdp.cjs')).findChrome();
+const gone = scratch();
+const dying = path.join(gone, 'chrome-that-dies.sh');
+fs.writeFileSync(dying, ['#!/bin/sh', 'me=$$',
+  '( while [ ! -f "$DIE_WHEN" ] && kill -0 $me 2>/dev/null; do sleep 0.05; done; kill -9 $me 2>/dev/null ) &',
+  'exec "$REAL_CHROME" "$@"', ''].join('\n'), { mode: 0o755 });
+fs.writeFileSync(path.join(gone, 'source.html'), fs.readFileSync(SMOKE));
+spawnSync('python3', [path.join(SKILL, 'assemble.py'), path.join(gone, 'source.html')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+const goneOut = path.join(gone, 'photos');
+const killed = spawnSync(process.execPath, [path.join(SKILL, 'check.cjs'), path.join(gone, 'deck.html'), goneOut],
+  { encoding: 'utf8', timeout: 90000, killSignal: 'SIGTERM', env: { ...process.env, CHROME_BIN: dying, REAL_CHROME: real, DIE_WHEN: path.join(goneOut, '02.png') } });
+const killedSaid = `${killed.stdout || ''}${killed.stderr || ''}`;
+check(killed.status === 4 && fs.existsSync(path.join(goneOut, '02.png')),
+  `Chrome killed after slide 2: the check exits ${killed.status} (expected 4) with no verdict`,
+  `make check.cjs exit 4 when Chrome closes the connection under it (it said: ${gist(killedSaid)})`);
+check(/Chrome went away/.test(killedSaid) && /slide \d+|while the deck loads/.test(killedSaid) && /run the check again, alone on the machine/.test(killedSaid),
+  'Chrome killed: the message says Chrome went away, where, and to run the check again alone on the machine',
+  `give a connection Chrome closes its own code in cdp.cjs (CHROME_GONE) and make check.cjs say Chrome went away, probably for want of memory, and that the check is to run again alone (it said: ${gist(killedSaid)})`);
+check(!/never returns|loop with no end|find it in the source/.test(killedSaid),
+  'Chrome killed: the message does not send the session to hunt for a loop in the source',
+  `make check.cjs keep «a script that never returns» for PAGE_STUCK alone, the command Chrome did not answer, and not for the connection it closed (it said: ${gist(killedSaid)})`);
+
+// 6b (#271) A PAGE THAT STOPS ANSWERING WHILE A RULER MEASURES. The check turned any error of a
+// ruler's inSlide into «the ruler broke», losing the code of a page that hangs, so a script that
+// loops after the slide settles read as a broken check. The plant is a ruler whose inSlide
+// never returns, which is what the slide's own loop looks like from the check's side.
+const HANG_RULER = `// A ruler planted by check-render.proof.cjs: its inSlide never returns, as a slide's loop would not.
+module.exports = {
+  output: 'hint',
+  repair: 'nothing to repair: this ruler only exists inside the proof',
+  inSlide: function () { for (;;) {} },
+  judge: () => [],
+};
+`;
+const hangCopy = path.join(scratch(), 'skill');
+fs.cpSync(SKILL, hangCopy, { recursive: true });
+fs.writeFileSync(path.join(hangCopy, 'rulers', 'planted-hang.cjs'), HANG_RULER);
+const hangStart2 = Date.now();
+const measuring = spawnSync(process.execPath, [path.join(hangCopy, 'check.cjs'), path.join(bare, 'deck.html'), path.join(scratch(), 'photos')], { encoding: 'utf8', timeout: 90000, killSignal: 'SIGTERM' });
+const measuringFor = (Date.now() - hangStart2) / 1000;
+const measuringSaid = `${measuring.stdout || ''}${measuring.stderr || ''}`;
+check(measuring.status === 4 && measuringFor < 60,
+  `a page that hangs while a ruler measures: the check exits ${measuring.status} (expected 4) after ${measuringFor.toFixed(0)} s (expected under 60)`,
+  `give every command to Chrome a deadline in cdp.cjs and make check.cjs turn the expired one into exit 4 (it said: ${gist(measuringSaid)})`);
+check(/the page stopped answering on slide 1\b/.test(measuringSaid) && !/the ruler planted-hang broke/.test(measuringSaid),
+  'a page that hangs while a ruler measures: the message names the slide that stopped the page, not a ruler that broke',
+  `make check.cjs's measureAll let the error of a page that stopped answering through, as the report's catch does, instead of wrapping it in «the ruler X broke» (it said: ${gist(measuringSaid)})`);
 
 conclude('check-render', failures);

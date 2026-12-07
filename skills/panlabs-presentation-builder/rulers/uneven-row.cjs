@@ -54,7 +54,9 @@ module.exports = {
         words.get(block).push({ text: m[0], left: first.left, right: last.right, top: first.top, bottom: first.bottom });
       }
     }
-    const blocks = [...words.entries()].map(([el, ws]) => {
+    // A block none of whose words got a painted line -- the value of a <textarea>, an <option> of a
+    // closed <select>, the fallback of a <canvas> -- has no line to count: it is left out (#271).
+    const blocks = [...words.entries()].filter(([, ws]) => ws.length).map(([el, ws]) => {
       const lines = [];
       for (const w of ws) {
         const line = lines[lines.length - 1];

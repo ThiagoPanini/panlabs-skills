@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // check-journey -- layer 9 of panlabs-presentation-builder's suite (#289): SKILL.md read the
-// way the session that follows it reads it, from the brief to the delivery note. Nine families:
+// way the session that follows it reads it, from the brief to the delivery note. IT OPENS A BROWSER:
+// the commands it runs include the render check (`check.cjs`), so it renders -- run it through
+// `scripts/render-queue.sh`, alone, never beside another render. Nine families:
 //
 //   steps     the journey's eight steps stand as numbered sections, "## 1." to "## 8.", in
 //             the order the spec gives them (#271 § A jornada): read, research, the central

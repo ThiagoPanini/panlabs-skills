@@ -77,6 +77,11 @@ const SHEET = { per: 9, cols: 3, tileW: 640, tileH: 360, gap: 12 };
 
 class NotReviewed extends Error {}
 
+// What the session reads when the connection to Chrome closed under the check: Chrome killed, most
+// often by the machine for want of memory. It is no script of the deck, so the message does not send
+// the session to hunt one, and it is no reason to touch the source: the check runs again (#271).
+const wentAway = (at, said) => `Chrome went away ${at} (${said}), most often killed by the machine for want of memory, and nothing says the deck is at fault: run the check again, alone on the machine, before touching the source`;
+
 function loadRulers() {
   const names = fs.existsSync(RULERS) ? fs.readdirSync(RULERS).filter((f) => f.endsWith('.cjs')).sort() : [];
   return names.map((file) => {
@@ -251,6 +256,9 @@ async function check(deckPath, outDir) {
         try {
           out[r.name] = await browser.evaluate(pageCall(r.inSlide, n));
         } catch (error) {
+          // A page that stopped answering, or a Chrome that went, is the slide's or the machine's,
+          // not the ruler's: its code goes up to the catch below, as the report's does (#271).
+          if (error.code === 'PAGE_STUCK' || error.code === 'CHROME_GONE') throw error;
           throw new NotReviewed(`the ruler ${r.name} broke measuring slide ${n}: ${error.message}`);
         }
       }
@@ -265,7 +273,7 @@ async function check(deckPath, outDir) {
       try {
         composition = compose.lines(await browser.evaluate(pageCall(compose.inSlide, n)));
       } catch (error) {
-        if (error.code === 'PAGE_STUCK') throw error;
+        if (error.code === 'PAGE_STUCK' || error.code === 'CHROME_GONE') throw error;
         throw new NotReviewed(`the composition report broke measuring slide ${n}: ${error.message}`);
       }
       const boxes = await browser.evaluate(measureSlide.toString());
@@ -346,6 +354,7 @@ async function check(deckPath, outDir) {
     fs.writeFileSync(path.join(outDir, 'check.json'), `${JSON.stringify(result, null, 2)}\n`);
     return result;
   } catch (error) {
+    if (error.code === 'CHROME_GONE') throw new Error(wentAway(current ? `on slide ${current}` : 'while the deck loads', error.message));
     if (error.code !== 'PAGE_STUCK') throw error;
     // The page stopped answering: a script on it never returns. While the slides are being
     // photographed the slide on screen is the one; while the deck loads, the slides that
@@ -415,7 +424,8 @@ if (require.main === module) {
       console.error(`not reviewed: the check could not run -- ${error.message}`);
       process.exit(3);
     }
-    console.error(`no verdict: the check broke -- ${error.message}. Fix what this points at, if it is the deck, and run the check again; `
+    const said = error.code === 'CHROME_GONE' ? wentAway('while it started', error.message) : error.message;
+    console.error(`no verdict: the check broke -- ${said}. Fix what this points at, if it is the deck, and run the check again; `
       + 'do not hand the deck over as ready, nor as not reviewed, until it passes');
     process.exit(4);
   });

@@ -3,9 +3,9 @@
 // passes a few px from a label -- are each a hint on the diagram, and the check still exits 0.
 //
 // Two plants, one per place the ruler looks, each a diagram of two nodes joined by a wire
-// with a label above it: the left node holds three lines of text in 88 px (the text stands
-// 5.2 px from the edge) and the label sits clear of the wire, then the left node holds them
-// in 100 px (11.2 px) and the label sits 5.7 px above the wire. The quiet case is both
+// with a label above it: the left node holds three lines of text in 75 px (the text stands
+// 5.1 px from the edge, the lines of the node's 18 px text 21.6 px tall each) and the label sits clear of the wire, then the left node holds them
+// in 100 px (17.6 px) and the label sits 5.7 px above the wire. The quiet case is both
 // repairs at once, the node grown to 100 px and the label lifted to 11.7 px -- the two
 // exits the ruler's repair names. The clean that calibrates this ruler is approvedClean:
 // the 58 approved slides, where the closest line of text is 13.8 px from a node's edge and
@@ -31,8 +31,8 @@ const slide = (height, lift, subtitle) => (source) => withSlide(source, 2, slide
 conclude('node-crowd', [
   ...hintCase({
     ruler: 'node-crowd',
-    defect: 'slide 2 has a node of three lines in 88 px, the text 5.2 px from its edge',
-    plant: slide(88, 24, 'O nó da esquerda guarda três linhas em 88 px, rentes à borda.'),
+    defect: 'slide 2 has a node of three lines in 75 px, the text 5.1 px from its edge',
+    plant: slide(75, 24, 'O nó da esquerda guarda três linhas em 75 px, rentes à borda.'),
     expect: { slide: 2, measure: /^crowded: 3 line\(s\) of text -?\d+(\.\d)? px from the node's edge \(limit 8\)$/ },
   }),
   ...hintCase({

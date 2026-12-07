@@ -96,6 +96,9 @@
 .notes { display: none; }
 
 /* ── Type roles (Inter; weight never above 600; no italic) ───────────────────────────── */
+/* The inner roles (.t-40 to .t-18, .p-22 to .p-17, .code, .node, .decision, small) sit 3 px under the scale the two
+   approved decks were drawn at (#336): the owner found the text inside cards, tables and lists too large. .p-24, the
+   cover's promise, and every role from .lead up keep their size. A drawn chart follows by the same 3 px (charts.py TYPE). */
 .t-cover { font-size: 196px; line-height: 0.88; font-weight: 600; letter-spacing: -0.055em; }
 .t-part { font-size: 232px; line-height: 0.86; font-weight: 600; letter-spacing: -0.06em; }
 .t-close { font-size: 112px; line-height: 0.96; font-weight: 600; letter-spacing: -0.05em; }
@@ -103,18 +106,18 @@
 .t-quote { font-size: 84px; line-height: 1.02; font-weight: 600; letter-spacing: -0.04em; }
 .t-num-xl { font-size: 208px; line-height: 0.9; font-weight: 600; letter-spacing: -0.06em; }   /* 150 to 208 */
 .t-num { font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.04em; }
-.t-40 { font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
-.t-34 { font-size: 34px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
-.t-26 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; }
-.t-24 { font-size: 24px; line-height: 1.2; font-weight: 600; }
-.t-22 { font-size: 22px; line-height: 1.25; font-weight: 500; }
-.t-20 { font-size: 20px; line-height: 1.2; font-weight: 500; }
-.t-18 { font-size: 18px; line-height: 1.2; font-weight: 600; }
+.t-40 { font-size: 37px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.t-34 { font-size: 31px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.t-26 { font-size: 23px; font-weight: 600; letter-spacing: -0.015em; }
+.t-24 { font-size: 21px; line-height: 1.2; font-weight: 600; }
+.t-22 { font-size: 19px; line-height: 1.25; font-weight: 500; }
+.t-20 { font-size: 17px; line-height: 1.2; font-weight: 500; }
+.t-18 { font-size: 15px; line-height: 1.2; font-weight: 600; }
 .lead { font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: -0.015em; }
 .p-24 { font-size: 24px; line-height: 1.35; }
-.p-22 { font-size: 22px; line-height: 1.3; }
-.p-20 { font-size: 20px; line-height: 1.3; }
-.p-17 { font-size: 17px; line-height: 1.35; }
+.p-22 { font-size: 19px; line-height: 1.3; }
+.p-20 { font-size: 17px; line-height: 1.3; }
+.p-17 { font-size: 14px; line-height: 1.35; }
 .mute { color: var(--mute); }
 .tone-2 { color: var(--data-2); }
 .accent { color: var(--accent); }
@@ -161,7 +164,7 @@
 .figures > :first-child { padding-left: 0; border-left: 0; }
 
 /* Code and prompt panel. */
-.code { box-sizing: border-box; padding: 28px 32px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); font-family: var(--mono); font-size: 21px; line-height: 1.65; white-space: pre; }
+.code { box-sizing: border-box; padding: 28px 32px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); font-family: var(--mono); font-size: 18px; line-height: 1.65; white-space: pre; }
 .code .ln { display: inline-block; width: 26px; margin-right: 36px; text-align: right; color: var(--data-2); }
 .code .hl { display: block; margin: 0 -32px; padding: 0 32px; background: var(--surface-up); }
 
@@ -184,17 +187,17 @@
 .flow.down > .arrow { width: auto; height: 36px; }
 .flow.down > .arrow > svg { transform: rotate(90deg); }
 
-/* Node: the box of a diagram. Label 20 to 22 px, weight 500. */
+/* Node: the box of a diagram. Label 18 px, weight 500. */
 .node {
   box-sizing: border-box; padding: 12px 18px; display: flex; flex-direction: column; justify-content: center;
   border: 1px solid var(--rule-strong); border-radius: 6px;
-  font-size: 21px; line-height: 1.2; font-weight: 500;
+  font-size: 18px; line-height: 1.2; font-weight: 500;
 }
 .node { background: var(--bg); transition: background 160ms var(--ease); }
 .node.is-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); --mute: var(--on-accent); font-weight: 600; }
 .node.is-ghost { border-style: dashed; color: var(--mute); }
-.node.decision { border: 0; padding: 0 64px; align-items: center; text-align: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(255,255,255,0.1); font-size: 19px; font-weight: 600; }
-.node small, .card small { display: block; margin-top: 6px; font-size: 16px; line-height: 1.3; font-weight: 400; }
+.node.decision { border: 0; padding: 0 64px; align-items: center; text-align: center; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(255,255,255,0.1); font-size: 16px; font-weight: 600; }
+.node small, .card small { display: block; margin-top: 6px; font-size: 13px; line-height: 1.3; font-weight: 400; }
 .zone { box-sizing: border-box; border: 1px dashed var(--rule-strong); border-radius: 8px; }
 
 /* An irregular diagram (decision flow, cycle, hub and satellites, architecture) is placed

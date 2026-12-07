@@ -103,13 +103,15 @@ RULE_STRONG = "var(--rule-strong)"
 SURFACE_UP = "var(--surface-up)"
 BAR = "var(--bar)"
 
-# Type sizes, in px: (on a full 1152 x 400 box, floor on a small box).
+# Type sizes, in px: (on a full 1152 x 400 box, floor on a small box). The five names that
+# stand beside the slide's own text sit 3 px under the scale they were drawn at, as the kit's
+# inner roles do (#336); the floors, the ticks, captions and the hero number are as they were.
 TYPE = {
-    "label": (22, 15),    # a category name
-    "sub": (20, 14),      # a category name under a column or a share
-    "strong": (24, 15),   # a medium-weight name or a value at a point
-    "slope": (26, 15),    # the name-and-value at each end of a slope
-    "value": (20, 13),    # a value at a mark, mono
+    "label": (19, 15),    # a category name
+    "sub": (17, 14),      # a category name under a column or a share
+    "strong": (21, 15),   # a medium-weight name or a value at a point
+    "slope": (23, 15),    # the name-and-value at each end of a slope
+    "value": (17, 13),    # a value at a mark, mono
     "tick": (15, 12),     # an axis tick, mono
     "cap": (14, 12),      # a column header, a reference caption, mono
     "note": (13, 12),     # a sub-label, mono; floor 12, as every size here (#282)
@@ -1511,7 +1513,7 @@ def _line(plan):
     def hero_spots(X, Y, size, w):
         """Places for the big number, best first: over the line, by the point."""
         x, y = X[hp], Y(vals[0][hp])
-        dx, r = 30.0 * size / 80.0, 9.0 * f_pt / 24.0
+        dx, r = 30.0 * size / 80.0, 9.0 * f_pt / 21.0
         hang = 10.0 if not any(ch in hero_txt for ch in ",;gjpqyç$") else 8 + 0.16 * size
         # The places the other points' numbers take above them: the big number stays out of
         # their way, so no neighbour has to go under the line (#322).
@@ -1733,7 +1735,7 @@ def _line(plan):
                 c.hit(X[j], Y(vals[i][j]), r_hit, tip_of(i, j))
         if hp is not None and hs is not None:
             x, y = X[hp], Y(vals[hs][hp])
-            r = 7.0 * _clamp(f_lab / 22.0, 0.75, 1.0)
+            r = 7.0 * _clamp(f_lab / 19.0, 0.75, 1.0)
             c.dot(x, y, r, accent, tip=tip_of(hs, hp))
             c.blocks.append((x - r - 2, y - r - 2, x + r + 2, y + r + 2))
             keep_off = (x - r - 16, y - r - 12, x + r + 16, y + r + 12)     # only the highlight is named by the dot
@@ -2104,7 +2106,7 @@ def _slope(plan):
     for rv, _rl in refs:
         c.path(f"M{num(x0)} {num(Y(float(rv)))}H{num(x1)}", stroke=RULE_STRONG, dash="5 6")
     order = sorted(range(n), key=lambda i: {"rest": 0, "other": 1, "first": 2}[tones[i]])
-    r_dot = 6.0 * _clamp(f / 26.0, 0.6, 1.0)
+    r_dot = 6.0 * _clamp(f / 23.0, 0.6, 1.0)
     for i in order:
         stroke = plan.mark(tones[i], rest=DATA2)
         c.path(f"M{num(x0)} {num(Y(a[i]))}L{num(x1)} {num(Y(b[i]))}", stroke=stroke, width=3 if f >= 18 else 2, cap=True)

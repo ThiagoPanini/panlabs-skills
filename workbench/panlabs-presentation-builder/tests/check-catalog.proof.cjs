@@ -101,9 +101,9 @@ const PLANTS = [
   },
   {
     real: CATALOG,
-    defect: 'the Paper Mono line of the catalog loses the exception it made for .code, which kit.css sets at 21 px',
-    plant: rewrite(CATALOG, ', menos o código (`.code`, 21)', ''),
-    fix: /\.code[\s\S]*21 px[\s\S]*name \.code as the exception in the Paper Mono line of KIT\.md/,
+    defect: 'the Paper Mono line of the catalog loses the exception it made for .code, which kit.css sets at 18 px',
+    plant: rewrite(CATALOG, ', menos o código (`.code`, 18)', ''),
+    fix: /\.code[\s\S]*18 px[\s\S]*name \.code as the exception in the Paper Mono line of KIT\.md/,
   },
   {
     real: path.join(EXAMPLES, '13-swimlanes.html'),

@@ -22,7 +22,7 @@
 // stylesheets.
 //
 // THE MONO RANGE (#326). The catalog promises Paper Mono "de 12 a 15 px", and a rule that sets
-// the mono face at another size -- `.code`, at 21 -- breaks the promise unless the Paper Mono
+// the mono face at another size -- `.code`, at 18 -- breaks the promise unless the Paper Mono
 // line of KIT.md names it as the exception. So every rule of the stylesheets that sets the
 // mono face (var(--mono) or 'Paper Mono') at a pixel size outside 12..15 must have a class
 // of its selector written, in code, on that line.

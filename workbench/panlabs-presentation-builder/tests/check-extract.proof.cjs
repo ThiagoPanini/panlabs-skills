@@ -15,6 +15,12 @@
 // the file never calculated printed as its cached 0 or without a word, a hidden sheet
 // printed as an ordinary one, a currency that drops its symbol, and the 17 digits a
 // double is saved with (or the exponent that 15 digits could bring) reaching the text.
+// And the unit a scaling format writes after the number it divides (the review of #271):
+// 125000 shown as 125k, 2500000 as R$ 2,5 mi, which the reader printed as 125 and R$ 2.5.
+// And the page of a pdf with a table in it (the review of #271): the layout reading that finds the
+// table must not set the lines of one column of prose beside the lines of the next.
+// And the slide of a pptx whose chart is a waterfall, a funnel or a treemap, which Office stores under
+// another uri than the charts it always had: it is a chart too, and is named on stderr.
 //
 // And one per way the Word reader used to lose or scramble what gives a number its meaning
 // (#338): a merged cell that shifts the header, a check mark that is a blank, a header, a
@@ -141,6 +147,31 @@ prove({
   defect: 'the thousands separator is taken for a scaling comma, so every #,##0 is divided by a thousand',
   plant: rewrite('SCALING_COMMAS = re.compile(r"[0#?](,+)(?![0#?,])")', 'SCALING_COMMAS = re.compile(r"(,+)")'),
   fix: /make extract\.py read it out of percent-and-scale\.xlsx: the text lacks «Cartografia \| 12\.5% \| 40% \| 1234\.567 \| 1234567/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the unit a scaling format writes after the number is dropped, so 125000 under #,##0,"k" is printed as 125, a thousand times too small with nothing to say so',
+  plant: rewrite('suffix=suffix if scale else ""', 'suffix=""'),
+  fix: /make extract\.py read it out of scale-literal\.xlsx: the text lacks «Norte \| 125k \| R\$ 2\.5 mi \| 3\.4 M \| 7\.2x»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the space the format writes before its unit is dropped, so 3.4 M is printed as 3.4M',
+  plant: rewrite('gap = gap + text if text == " " and any(c in "0#?" for c in core) else ""', 'gap = ""'),
+  fix: /make extract\.py read it out of scale-literal\.xlsx: the text lacks «Norte \| 125k \| R\$ 2\.5 mi \| 3\.4 M \| 7\.2x»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a page with a table is read whole by layout, so two columns of prose come out line against line',
+  plant: rewrite('return _with_tables(plain, tables) or _tidy("\\n".join(lines)), max(share), True',
+    'return _tidy("\\n".join(lines)), max(share), True'),
+  fix: /make extract\.py read it out of pdf-columns-table\.pdf: the text lacks «Resultado do trimestre/,
 });
 
 prove({
@@ -377,7 +408,7 @@ prove({
   ruler,
   real,
   defect: 'a table is read as the plain reading gives it, one cell a line, so an empty cell leaves no trace',
-  plant: rewrite('lines = _table_page(page.extract_text(extraction_mode="layout") or "")', 'lines = None'),
+  plant: rewrite('found = _table_page(page.extract_text(extraction_mode="layout") or "")', 'found = None'),
   fix: /make extract\.py read it out of pdf-table\.pdf: the text lacks «Região \| Meta \| Real \| Desvio\nSul \| 100/,
 });
 
@@ -527,6 +558,14 @@ prove({
   defect: 'the shapes inside a group are not read',
   plant: rewrite('        elif tag == "grpSp":\n            _p_shapes(el, lines, drawn)', '        elif tag == "grpSp":\n            pass'),
   fix: /make extract\.py read it out of pptx-deck\.pptx: the text lacks «Espera por equipe\nEquipe/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a chart of the family Office 2016 added (waterfall, funnel, treemap) is not told from a picture, so the slide that holds it passes without a word on stderr',
+  plant: rewrite('                kind = PPT_ALIAS.get(kind, kind)\n', ''),
+  fix: /make extract\.py warn on stderr, beside the text, with «slides 1, 2 hold a chart»/,
 });
 
 prove({

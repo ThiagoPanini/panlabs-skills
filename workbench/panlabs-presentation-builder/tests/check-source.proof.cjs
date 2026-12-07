@@ -217,8 +217,15 @@ const PLANTS = [
   {
     only: 'chart-style',
     defect: 'the declared size is written as a second style attribute',
-    plant: revert("marked = with_style(marked, 'width:%dpx;height:%dpx' % (spec['width'], spec['height']))", "marked = marked[:-1] + ' style=\"width:%dpx;height:%dpx\">' % (spec['width'], spec['height'])"),
+    plant: revert("marked = with_style(marked, 'width:%dpx;height:%dpx' % tuple(box))", "marked = marked[:-1] + ' style=\"width:%dpx;height:%dpx\">' % tuple(box)"),
     fix: /merge the declared width and height into the style a chart not drawn already has/,
+  },
+  {
+    only: 'chart-nested',
+    defect: 'a <figure> that is no chart is taken whole, so the chart inside it is never looked at',
+    plant: revert("    inner = draw_figures(inner, number, lang)\n",
+      "    inner = re.sub(r'(<figure\\b%s>)(.*?)</figure\\s*>' % ATTRS, lambda m: draw_figure(m, number, lang), inner, flags=re.S | re.I)\n"),
+    fix: /look inside a <figure> that is not a chart/,
   },
 ];
 

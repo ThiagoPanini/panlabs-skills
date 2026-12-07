@@ -11,6 +11,11 @@
 // loop compared with 11 where the floor is 12), so the ruler goes red by the time limit and not by a
 // message that was never written; the sweep has three, for what it claims -- a list read unchecked, a
 // drawer defect that no check foresaw reaching the user as a traceback, and the same in `groups`.
+//
+// The review of #271 added six: the name of a line that has no room and the note of a range that
+// shrinks under 12 px or goes without a word (left-out), the tooltip that says 100% of a part of
+// 99.5% or a whole number where the slide writes one decimal (percent), and highlight_point or
+// highlight_label read by the wrong count of series and ignored in silence.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -131,6 +136,45 @@ const PLANTS = [
     defect: 'a line is drawn through the missing point as if it had a value',
     plant: revert('    runs = [_runs(n, g) for g in gaps]', '    runs = [[list(range(n))] for g in gaps]'),
     fix: /make _line and _spark break the line at a null/,
+  },
+  {
+    only: 'left-out',
+    defect: 'a line that finds no room inside the plot for the name of a series passes without a word',
+    plant: revert('                else:\n                    c.leave_out("series", names[i])\n', ''),
+    fix: /make charts\.py call Canvas\.leave_out where a line finds no room inside the plot for the name of a series/,
+  },
+  {
+    only: 'left-out',
+    defect: 'the note of a range shrinks to 10 px, under the 12 px every size of the drawer keeps',
+    plant: revert('max(12.0, f_lab * q), max(12.0, f_note * q)', 'max(12.0, f_lab * q), max(10.0, f_note * q)'),
+    fix: /keep the note of a range at 12 px or more/,
+  },
+  {
+    only: 'left-out',
+    defect: 'a range that cannot fit its notes drops every one of them and says nothing',
+    plant: revert(
+      '        with_notes = False\n        for i in range(n):\n            if notes[i]:\n                c.leave_out("note", labels[i])\n    f_val = f_lab',
+      '        with_notes = False\n    f_val = f_lab',
+    ),
+    fix: /where a range gives up its notes \("note"\)/,
+  },
+  {
+    only: 'percent',
+    defect: 'a part of 99.5% is told «100% do total» in its tooltip, because the whole number is written from 10 up',
+    plant: revert('places = 0 if abs(p) >= 10 and not (abs(p) < 100 <= round(abs(p))) else 1', 'places = 0 if abs(p) >= 10 else 1'),
+    fix: /make _percent keep a decimal where the whole number would read 100%/,
+  },
+  {
+    only: 'percent',
+    defect: 'the tooltip of a share writes a whole number where the slide writes one decimal, so 33,3% on the slide is 33% in the tooltip',
+    plant: revert('vals + [rest] if kind == "total" else vals, places=1)', 'vals + [rest] if kind == "total" else vals)'),
+    fix: /make the share ask for the one decimal its own labels write/,
+  },
+  {
+    only: 'ignored',
+    defect: 'highlight_point on a line of one series, and highlight_label on a line of several, are ignored in silence',
+    plant: revert('        out = sorted(out + [k for k, (several, _) in LINE_BY_SERIES.items() if k in spec and several != _several(spec)])\n', ''),
+    fix: /make unread\(\) look at the form/,
   },
 ];
 

@@ -1,0 +1,59 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1010 >>
+stream
+BT /F1 10 Tf
+1 0 0 1 50 760 Tm (Resultado do trimestre) Tj
+1 0 0 1 50 730 Tm (A receita cresceu doze por cento) Tj
+1 0 0 1 50 716 Tm (no trimestre, puxada pelas vendas) Tj
+1 0 0 1 50 702 Tm (online, que dobraram desde maio.) Tj
+1 0 0 1 50 688 Tm (O custo ficou estavel no periodo.) Tj
+1 0 0 1 320 730 Tm (A margem bruta caiu dois pontos) Tj
+1 0 0 1 320 716 Tm (porque o frete subiu com o diesel.) Tj
+1 0 0 1 320 702 Tm (A meta do ano segue mantida, com) Tj
+1 0 0 1 320 688 Tm (revisao prevista para outubro.) Tj
+1 0 0 1 50 600 Tm (Regiao) Tj
+1 0 0 1 170 600 Tm (Receita) Tj
+1 0 0 1 290 600 Tm (Custo) Tj
+1 0 0 1 410 600 Tm (Margem) Tj
+1 0 0 1 50 586 Tm (Norte) Tj
+1 0 0 1 170 586 Tm (120) Tj
+1 0 0 1 290 586 Tm (80) Tj
+1 0 0 1 410 586 Tm (40) Tj
+1 0 0 1 50 572 Tm (Sul) Tj
+1 0 0 1 170 572 Tm (340) Tj
+1 0 0 1 290 572 Tm (200) Tj
+1 0 0 1 410 572 Tm (140) Tj
+1 0 0 1 50 558 Tm (Leste) Tj
+1 0 0 1 170 558 Tm (90) Tj
+1 0 0 1 290 558 Tm (70) Tj
+1 0 0 1 410 558 Tm (20) Tj
+1 0 0 1 50 520 Tm (Fim do relatorio.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001303 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1400
+%%EOF

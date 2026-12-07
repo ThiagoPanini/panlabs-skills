@@ -138,6 +138,9 @@ UNSAID = {
     "tied": ('the number of {} cannot sit over its part, so a hairline ties it to the part',
              'the numbers of {} cannot sit over their parts, so a hairline ties each one to its part',
              'give the chart a wider box, or draw fewer parts'),
+    "series": ('the name {} is not written: its line runs with the others, and no place inside the plot is clear of them',
+               'the names {} are not written: their lines run with the others, and no place inside the plot is clear of them',
+               'give the chart a wider or taller box, or draw fewer lines'),
     "point": ('the value of the point {} is not written: there is no room for it beside the line',
               'the values of the points {} are not written: there is no room for them beside the line',
               'give the chart a wider box, or declare fewer points'),
@@ -927,12 +930,13 @@ class Plan:
             return ""
         return ("+" if d > 0 else "−") + self.diff(abs(d), places)
 
-    def against(self, kind, v, pool):
-        """The context line of the value v among pool, the values of the marks it is one of."""
+    def against(self, kind, v, pool, places=None):
+        """The context line of the value v among pool, the values of the marks it is one of. `places`
+        is the decimals of the percent when the slide writes the same percent itself (the share)."""
         w = self.words
         if kind == "total":
             whole = sum(pool)
-            return self.say("of_total", p=_percent(v / whole * 100, w)) if whole else w["total_zero"]
+            return self.say("of_total", p=_percent(v / whole * 100, w, places)) if whole else w["total_zero"]
         if kind == "mean":
             return self.gap(v - sum(pool) / len(pool), w["above_mean"], w["below_mean"], w["at_mean"])
         if kind == "reference":
@@ -971,9 +975,13 @@ class Plan:
         return self.mark(tone, rest)
 
 
-def _percent(p, words=WORDS["pt"]):
-    """A share in percent: whole from 10 up, one decimal under it."""
-    return format_number(p, 0 if abs(p) >= 10 else 1, words) + "%"
+def _percent(p, words=WORDS["pt"], places=None):
+    """A share in percent: whole from 10 up, one decimal under it -- and one decimal too for a part
+    that the whole number would round up to 100%, which only the whole is (the review of #271).
+    `places` is the decimals the slide itself writes the percent with, when the form writes them."""
+    if places is None:
+        places = 0 if abs(p) >= 10 and not (abs(p) < 100 <= round(abs(p))) else 1
+    return format_number(p, places, words) + "%"
 
 
 def _rows(spec, need=("value",)):
@@ -1798,6 +1806,8 @@ def _line(plan):
                     if box[3] <= base - 2 and box[1] >= 0 and c.free(box, 4) and clear(box, segs, 3):
                         c.text(sx, sy, names[i], f_ser, name_ink(i), anchor=anchor)
                         break
+                else:
+                    c.leave_out("series", names[i])
 
     # -- reference captions: the corner where the fewest lines pass
     for rv, rl in refs:
@@ -1914,7 +1924,7 @@ def _share(plan):
     pct = ["" if in_pct else format_number(v / total * 100, 1, plan.words) + "%" for v in vals]
     kind = plan.context("share", default="mean" if in_pct else None)
     rest = _share_rest(spec)
-    ctx = [plan.against(kind, v, vals + [rest] if kind == "total" else vals) for v in vals]
+    ctx = [plan.against(kind, v, vals + [rest] if kind == "total" else vals, places=1) for v in vals]
     if rest:
         # The data leave part of the 100% unsaid: it is drawn, with no name, as what is left (#323).
         labels, vals, tones = labels + [""], vals + [rest], tones + ["rest"]
@@ -2399,10 +2409,16 @@ def _range(plan):
     if with_notes:
         q = pitch / (1.25 * f_lab + 1.6 * f_note + 10)
         if q < 1:
-            f_lab, f_note = max(12.0, f_lab * q), max(10.0, f_note * q)
-            if q < 0.72:
-                with_notes = False
+            f_lab, f_note = max(12.0, f_lab * q), max(12.0, f_note * q)
     f_lab = max(12.0, min(f_lab, pitch / 1.35))
+    # The name sits above the middle of its row and the note below it (see where they are written
+    # below): when the two lines, each at 12 px at the least, do not fit the row, the notes go, and
+    # each one is said (#328, the review of #271).
+    if with_notes and max(0.942 * f_lab, 0.3 * f_lab + 1.27 * f_note) > pitch / 2 - 1:
+        with_notes = False
+        for i in range(n):
+            if notes[i]:
+                c.leave_out("note", labels[i])
     f_val = f_lab
     sp_note = 0.046 * f_note
     lab_w = max([text_width(lab, f_lab) for lab in labels] +
@@ -2642,6 +2658,21 @@ ROW_FIELDS = {
 }
 
 
+# What a line reads only with one count of series: (whether it is read with several, what to write
+# instead) -- the review of #271. `highlight_point` marks a point of the highlighted series, so it
+# needs several, and with one series `highlight` already names the point; `highlight_label`
+# rewrites the text beside the one highlighted point, which a chart of several series does not write.
+LINE_BY_SERIES = {
+    "highlight_point": (True, 'name the point in "highlight"'),
+    "highlight_label": (False, "it rewrites the text beside the highlighted point of a line with one series"),
+}
+
+
+def _several(spec):
+    """Whether a line declares several series, as the drawer counts them."""
+    return isinstance(spec.get("series"), list) and len(spec["series"]) > 1
+
+
 def unread(spec):
     """The fields of a spec that its form does not read, sorted -- each one is ignored -- and the
     keys of a row of `data` it does not read, as `data[0].color` (the first row that has it)."""
@@ -2649,6 +2680,8 @@ def unread(spec):
     if not isinstance(form, str) or form not in FORM_FIELDS:
         return []
     out = sorted(k for k in spec if k not in FORM_FIELDS[form])
+    if form == "line":
+        out = sorted(out + [k for k, (several, _) in LINE_BY_SERIES.items() if k in spec and several != _several(spec)])
     rows = spec.get("data")
     if isinstance(rows, list) and form in ROW_FIELDS:
         first = {}
@@ -2665,13 +2698,15 @@ def unread_notes(spec):
     """One sentence for what unread() finds, to follow «chart drawn, but »: a field that no form
     reads is dropped, and one that another form reads says which, so the author may change the form."""
     form = spec["form"]
-    nobody, elsewhere = [], []
+    nobody, elsewhere, count = [], [], []
     for name in unread(spec):
         if name.startswith("data["):
             readers = [f for f in FORMS if name.split(".", 1)[1] in ROW_FIELDS.get(f, ())]
         else:
             readers = [f for f in FORMS if name in FORM_FIELDS[f]]
-        if readers:
+        if form in readers:
+            count.append(name)          # this form reads it, only with the other count of series
+        elif readers:
             elsewhere.append(f'{name} (only {", ".join(readers)} {"does" if len(readers) == 1 else "do"})')
         else:
             nobody.append(name)
@@ -2681,6 +2716,9 @@ def unread_notes(spec):
                      f"coordinates and type size come from the kit")
     if elsewhere:
         notes.append(f"a {form} chart does not read {', '.join(elsewhere)} -- drop it, or declare the chart in the form that reads it")
+    for name in count:
+        notes.append(f"a line chart with {'several series' if _several(spec) else 'one series'} does not read {name} -- "
+                     f"{LINE_BY_SERIES[name][1]}")
     return notes
 
 

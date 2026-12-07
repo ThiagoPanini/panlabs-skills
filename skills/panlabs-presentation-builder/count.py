@@ -35,7 +35,8 @@ what the source says is what the browser paints: a tag that cuts a word with no 
 («35<span>k</span>») leaves one word, as does an optional break («<wbr>»); text the browser
 does not paint -- hidden, display:none, visibility:hidden, noscript, an svg's title and desc --
 is not counted; two elements side by side with no space between them are two words (a stack of
-boxes). Where only the stylesheet knows -- two inline spans with nothing between them, painted
+boxes), and so is an element the kit paints as a box inside the line (the .tag, the code's .ln,
+read from kit/kit.css). Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
 as one run or as two boxes -- the source cannot tell, and the render check's count is the true one.
 
 THE RESULT HAS THE SHAPE OF check.cjs's: deck, count, verdict { failures, hints }, rulers
@@ -47,7 +48,8 @@ THE EXIT CODE NEVER SAYS FAILURE:
   0  counted, hints or not
   2  usage: no source at that path, or no <section> in it
   4  the count itself broke
-It opens no browser and reads nothing but the source: Python's standard library only.
+It opens no browser and reads the source, the words line in rulers/slide-words.json and the kit's
+stylesheet beside it (the classes it paints as boxes): Python's standard library only.
 """
 import html.parser
 import json

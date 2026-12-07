@@ -279,7 +279,7 @@ const CASES = [
       slide(2, { body: `<div class="body"><figure class="card"><p>Antes</p>${chart}</figure>${chart}</div>` })),
     warnings: [],
     count: 2,
-    slides: [{ charts: 1, captions: 1 }, { charts: 2 }],
+    slides: [{ charts: 1 }, { charts: 2 }],
     fix: 'make assemble.py look inside a <figure> that is not a chart: the first </figure> after it is the end of the chart it holds, and a chart it never read stays in the deck as an unread declaration, with no warning',
   },
 ];

@@ -13,7 +13,9 @@
 // that no stylesheet selects (the `.to` that drew no arrow), and a Paper Mono rule outside
 // the 12 to 15 px the catalog promises that the catalog does not name as an exception (the
 // `.code` at 21 px). And the third: a count an example writes about the skill, «seis passos»
-// and «dez formas de gráfico», that the skill itself does not bear out.
+// and «dez formas de gráfico», that the skill itself does not bear out. And the fourth, of the review of
+// #336: a size the sheet of type (example 23) states for a role -- the box label at 21, the block title at
+// 24 -- that the kit no longer paints, said by the label or by the sample.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -118,6 +120,26 @@ const PLANTS = [
     plant: inExample('31-showcase-charts.html', '</section>', '<p class="p-20">São dez formas de gráfico.</p>\n</section>'),
     args: argsInTree,
     fix: /31-showcase-charts\.html[\s\S]*«dez formas de gráfico»[\s\S]*CHARTS\.md[\s\S]*write 9 in 31-showcase-charts\.html/,
+  },
+  {
+    real: KIT_CSS,
+    defect: 'kit.css paints the .node at 21 px, as before #336, and example 23 goes on saying 18 for the box label',
+    plant: rewrite(KIT_CSS, 'font-size: 18px; line-height: 1.2; font-weight: 500;', 'font-size: 21px; line-height: 1.2; font-weight: 500;'),
+    fix: /«Rótulo de caixa de diagrama» says «18»[\s\S]*paints a diagram box label at 21 px[\s\S]*write «21» in the label of the row/,
+  },
+  {
+    real: path.join(EXAMPLES, '23-showcase-type.html'),
+    defect: 'the sheet of type says «24 · 600» for the block title, which the kit paints at 21 to 37 px (the #336 sheet)',
+    plant: inExample('23-showcase-type.html', '21 a 37 · 600', '24 · 600'),
+    args: argsInTree,
+    fix: /«Título de bloco» says «24»[\s\S]*paints a block title at 21 a 37 px[\s\S]*write «21 a 37» in the label of the row «Título de bloco»/,
+  },
+  {
+    real: path.join(EXAMPLES, '23-showcase-type.html'),
+    defect: 'the sample of the box label is set at 21 px, where the kit paints the .node at 18, and its label says 18',
+    plant: inExample('23-showcase-type.html', '<span style="font-size:18px;font-weight:500">Rótulo', '<span style="font-size:21px;font-weight:500">Rótulo'),
+    args: argsInTree,
+    fix: /«Rótulo de caixa de diagrama» says «18» and sets its sample at 21 px[\s\S]*write «18» in the label of the row/,
   },
   {
     real: CATALOG,

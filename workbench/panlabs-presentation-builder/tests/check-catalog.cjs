@@ -35,6 +35,13 @@
 // «formas de gráfico» is the number of "## `form`" sections of CHARTS.md. The examples sit in
 // examples/ beside the catalog, SKILL.md and CHARTS.md one folder up.
 //
+// THE TYPE SPECIMEN (review of #336). Example 23 is the kit's own sheet of type: each row sets a
+// sample beside a mono label that says its size, and the sizes are the kit's. #336 lowered the
+// text of the kit by 3 px and the sheet went on saying 24, 21 and 18 to 24, over a kit that
+// paints 21, 18 and 14 to 19. So each row, found by the words of its sample, must say in its label
+// the size, or the range («N a M»), that the stylesheets paint for the selectors of that role, and
+// its sample must be painted inside that range, by its style attribute or by its class.
+//
 // WHAT IT DELIBERATELY DOES NOT MEASURE: the custom properties (the tokens), whether the
 // prose around a class says anything true about it, the CSS the assembler writes by
 // itself (the warning mark), and the paths the catalog cites -- the structure gate's
@@ -161,6 +168,49 @@ function wrongCounts(examplesDir, skillDir) {
   return wrong;
 }
 
+// The rows of example 23's sheet of type: the words of the sample, the role it shows, and the
+// selectors of the kit whose font-size the label states.
+const SPECIMEN_FILE = '23-showcase-type.html';
+const SPECIMEN_ROWS = [
+  { sample: '469', role: 'a number in a card', selectors: ['.t-num'] },
+  { sample: 'Título do slide', role: 'the slide title', selectors: ['.title'] },
+  { sample: 'Título de bloco', role: 'a block title', selectors: ['.t-40', '.t-34', '.t-26', '.t-24'] },
+  { sample: 'Rótulo de caixa de diagrama', role: 'a diagram box label', selectors: ['.node'] },
+  { sample: 'Texto de apoio', role: 'the supporting text', selectors: ['.p-22', '.p-20', '.p-17'] },
+  { sample: 'Paper Mono', role: 'the Paper Mono labels', selectors: ['.label', '.label-caps', '.meta', '.kicker'] },
+];
+function wrongSpecimen(examplesDir, sheets) {
+  const file = path.join(examplesDir, SPECIMEN_FILE);
+  if (!fs.existsSync(file)) return [];
+  const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ')).join('\n');
+  const sizeOf = (selector) => {
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!m[1].split(',').some((one) => one.trim() === selector)) continue;
+      const px = m[2].match(/(?:^|[;\s])font-size\s*:\s*([\d.]+)px/);
+      if (px) return parseFloat(px[1]);
+    }
+    return null;
+  };
+  const rows = [...fs.readFileSync(file, 'utf8').matchAll(/<span\b([^>]*)>([^<]*)<\/span>\s*<span class="mono mute"[^>]*>([^<]*)<\/span>/g)];
+  const wrong = [];
+  for (const row of SPECIMEN_ROWS) {
+    const sizes = row.selectors.map(sizeOf).filter((px) => px !== null);
+    if (!sizes.length) continue;
+    const [min, max] = [Math.min(...sizes), Math.max(...sizes)];
+    const wants = min === max ? `${min}` : `${min} a ${max}`;
+    const found = rows.find((m) => m[2].includes(row.sample));
+    if (!found) { wrong.push({ ...row, wants, absent: true }); continue; }
+    const said = found[3].match(/^(?:[^\d·]*·\s*)?(\d+(?:[.,]\d+)?)(?:\s+a\s+(\d+(?:[.,]\d+)?))?/);
+    const label = said ? (said[2] ? `${said[1]} a ${said[2]}` : said[1]) : found[3].trim();
+    const inline = found[1].match(/font-size\s*:\s*([\d.]+)px/);
+    const byClass = (found[1].match(/class="([^"]*)"/) || [, ''])[1].split(/\s+/).map((c) => (c ? sizeOf(`.${c}`) : null)).find((px) => px !== null);
+    const painted = inline ? parseFloat(inline[1]) : byClass;
+    const off = painted !== undefined && painted !== null && (painted < min || painted > max);
+    if (label !== wants || off) wrong.push({ ...row, wants, label, painted: off ? painted : null });
+  }
+  return wrong;
+}
+
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function main() {
@@ -211,9 +261,10 @@ function main() {
   }
 
   const counts = wrongCounts(path.join(path.dirname(catalog), 'examples'), path.dirname(path.dirname(catalog)));
+  const specimen = wrongSpecimen(path.join(path.dirname(catalog), 'examples'), sheets);
 
   const sheetNames = sheets.map((s) => path.basename(s)).join(', ');
-  if (missing.length || ghosts.length || monoBreaks.length || counts.length) {
+  if (missing.length || ghosts.length || monoBreaks.length || counts.length || specimen.length) {
     const lines = [];
     for (const m of missing) {
       lines.push(`   ✗ ${path.basename(m.sheet)}: ${m.what} is named nowhere in the code of ${path.basename(catalog)}`);
@@ -232,13 +283,20 @@ function main() {
       lines.push(`   ✗ ${c.file}: says «${c.said.toLowerCase()}», and ${c.source} bears ${c.bears}`);
       lines.push(`     → write ${c.bears} in ${c.file} -- or say it without a count: the examples are the deck that presents this skill, and a number that ${c.source} does not bear out is a falsehood on the screen`);
     }
+    for (const w of specimen) {
+      lines.push(w.absent
+        ? `   ✗ ${SPECIMEN_FILE}: no row for ${w.role} («${w.sample}»), and the kit paints it at ${w.wants} px`
+        : `   ✗ ${SPECIMEN_FILE}: the row «${w.sample}» says «${w.label}»${w.painted === null ? '' : ` and sets its sample at ${w.painted} px`}, and the kit paints ${w.role} at ${w.wants} px (${w.selectors.join(', ')})`);
+      lines.push(`     → write «${w.wants}» in the label of the row «${w.sample}» of ${SPECIMEN_FILE}, and set its sample at a size inside it: the sheet of type is where a session reads what size each role is painted at, and a scale change leaves it saying the old one`);
+    }
     if (missing.length) lines.push(`   ${missing.length} name(s) of ${sheetNames} undocumented`);
     if (ghosts.length) lines.push(`   ${ghosts.length} class(es) of ${path.basename(catalog)} drawn by no stylesheet`);
     if (counts.length) lines.push(`   ${counts.length} count(s) of the examples that the skill does not bear out`);
+    if (specimen.length) lines.push(`   ${specimen.length} row(s) of ${SPECIMEN_FILE} that state a size the kit does not paint`);
     if (monoBreaks.length) lines.push(`   ${monoBreaks.length} Paper Mono rule(s) outside ${MONO_MIN}-${MONO_MAX} px that the catalog does not name`);
     fail(lines);
   }
-  console.log(`   ✓ ${classCount} class(es) and ${attributeCount} attribute(s) of ${sheetNames}, every one named in the code of ${path.basename(catalog)}, every class it teaches drawn by one of them, and every Paper Mono size outside ${MONO_MIN}-${MONO_MAX} px named as an exception, and every count the examples write in words borne out by the skill`);
+  console.log(`   ✓ ${classCount} class(es) and ${attributeCount} attribute(s) of ${sheetNames}, every one named in the code of ${path.basename(catalog)}, every class it teaches drawn by one of them, and every Paper Mono size outside ${MONO_MIN}-${MONO_MAX} px named as an exception, and every count the examples write in words borne out by the skill, and every size the sheet of type states painted by the kit`);
   console.log('check-catalog: green');
 }
 

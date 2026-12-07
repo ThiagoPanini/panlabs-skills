@@ -6,7 +6,7 @@ Este catálogo diz o que cada classe faz e não repete marcação. O slide pront
 
 ## As regras do slide
 
-1. **Título em uma linha**, frase curta, até 44 caracteres. **Subtítulo em uma linha**, até 95 caracteres. Os dois no alto.
+1. **Título em uma linha**, frase curta: os slides aprovados vão até 44 caracteres, e a contagem aponta o que passa disso. **Subtítulo em uma linha**, até 95 caracteres pelo mesmo critério. A linha, de fato, quem mede é a checagem do render, pela largura pintada. Os dois no alto.
 2. **O conteúdo começa logo abaixo do subtítulo e ocupa a área útil inteira**: 1152 px de largura por 448 px de altura (417 px quando há linha de fonte). Nunca um bloco pequeno colado no pé com um vazio em cima. Desenhe grande; se sobrar altura, centralize, nunca alinhe embaixo.
 3. **Pouco texto.** O slide é carregado pela figura: gráfico, diagrama, número, card. Rótulo curto, nenhuma frase longa dentro da figura. Os slides aprovados têm 60 palavras em média.
 4. **Fundo chapado.** Sem gradiente, sem verde, sem serifa, sem sombra, sem emoji, sem itálico. Peso máximo 600.

@@ -10,8 +10,13 @@
 // of theirs was taken for the «NN / NN» label and dropped, a <p> closed the paragraph that
 // held the line and spilled it out of the note, and a <br> joined the two words it stood
 // between. Each plant is one word over the line, and the count must see all of them.
+//
+// Then the three notes of two sentences that a stop inside the sentence used to cut into more (#333): an
+// abbreviation («p. ex.», «etc.»), a quoted question closed by «?» and a «Bem...» before a lowercase word.
+// A sentence ends where the next one starts with a capital or a digit, so those three are two each
+// and the ruler leaves them alone; and three sentences that carry an abbreviation are still three.
 const { rulerCase, conclude } = require('../proof_driver.cjs');
-const { approvedClean, familyCase, family, quietCase, withNote, filler, limit } = require('../hint_driver.cjs');
+const { approvedClean, familyCase, family, quietCase, plantsCase, withNote, slideOf, cards, filler, limit } = require('../hint_driver.cjs');
 
 const WORDS_MAX = limit('long-note', 'WORDS_MAX');
 const SENTENCES_MAX = limit('long-note', 'SENTENCES_MAX');
@@ -58,6 +63,20 @@ conclude('long-note', [
     defect: `the note of slide 3 runs ${WORDS_MAX} words in ${SENTENCES_MAX} sentences`,
     plant: (source) => withNote(source, 3, note(WORDS_MAX, SENTENCES_MAX)),
     slide: 3,
+  }),
+  ...plantsCase({
+    ruler: 'long-note',
+    defect: 'notes whose full stops, question marks and ellipses sit inside a sentence, and one that is really three',
+    plants: [
+      { says: 'an abbreviation, «p. ex.» and «etc.», does not end a sentence', quiet: true,
+        html: slideOf({ title: 'Fala com abreviaturas.', body: cards('<span class="p-17 mute">duas frases</span>'), note: 'O teste cobre, p. ex. o caso comum, etc. e segue. O resto fica igual.' }) },
+      { says: 'a quoted question, «e daí?», does not end a sentence', quiet: true,
+        html: slideOf({ title: 'Fala com pergunta citada.', body: cards('<span class="p-17 mute">duas frases</span>'), note: 'A plateia pergunta «e daí?» logo no começo. O slide responde com o número.' }) },
+      { says: 'an ellipsis before a lowercase word does not end a sentence', quiet: true,
+        html: slideOf({ title: 'Fala com reticências.', body: cards('<span class="p-17 mute">duas frases</span>'), note: 'Bem... o número caiu pela metade. O resto ficou igual.' }) },
+      { says: 'an abbreviation does not hide that the note says three sentences', measure: /^3 sentences, over 2$/,
+        html: slideOf({ title: 'Fala de três frases.', body: cards('<span class="p-17 mute">três frases</span>'), note: 'O teste cobre, p. ex. o caso comum. Depois segue o resto. Fecha assim.' }) },
+    ],
   }),
   ...approvedClean('long-note'),
   ...familyCase('long-note'),

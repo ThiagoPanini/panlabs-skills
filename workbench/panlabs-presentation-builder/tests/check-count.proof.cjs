@@ -10,6 +10,12 @@
 // spans of a stack read as one word, a quoted formula taken for a use, a contrast pattern
 // wide enough to point at the kit-examples deck's slide 08, a hint that moves the exit code, a slide
 // entry out of check.json's shape, and a count that gives up when no browser is found.
+//
+// And the claims of #333: the formula read as the browser paints it -- a <br> a hard break, the
+// title and the subtitle two thoughts, two sibling statements two, the English forms unknown, a
+// «mas» followed by a verb taken for the formula -- and the word read as the browser paints it:
+// a tag that cuts a word, a <wbr>, the text that is not painted (hidden, display:none, noscript,
+// an svg's title and desc), a box of the kit's (.tag) glued to its neighbour and a tag the kit paints as a block.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -18,13 +24,17 @@ const ruler = path.join(__dirname, 'check-count.cjs');
 const real = path.join(SKILL, 'count.py');
 
 // A plant whose line moved plants nothing; assertion 1 of the driver then says so. The
-// copy takes rulers/slide-words.json with it: count.py reads its words line there.
+// copy takes rulers/slide-words.json and kit/kit.css with it: count.py reads its words line
+// and the kit's boxes there.
 function rewrite(from, to) {
   return (dir) => {
     const planted = path.join(dir, 'count.py');
-    fs.writeFileSync(planted, fs.readFileSync(real, 'utf8').split(from).join(to));
+    const source = fs.readFileSync(real, 'utf8');
+    fs.writeFileSync(planted, source.split(from).join(to));
     fs.mkdirSync(path.join(dir, 'rulers'), { recursive: true });
     fs.copyFileSync(path.join(SKILL, 'rulers', 'slide-words.json'), path.join(dir, 'rulers', 'slide-words.json'));
+    fs.mkdirSync(path.join(dir, 'kit'), { recursive: true });
+    fs.copyFileSync(path.join(SKILL, 'kit', 'kit.css'), path.join(dir, 'kit', 'kit.css'));
     return planted;
   };
 }
@@ -42,7 +52,7 @@ const PLANTS = [
   },
   {
     defect: 'the presenter note is counted among the slide\'s words',
-    plant: rewrite("            slide['notes'].append(data)\n            return\n", "            slide['notes'].append(data)\n"),
+    plant: rewrite("        if 'notes' in parts:\n            written.append(slide['notes'])\n", "        if 'notes' in parts:\n            written.append(slide['notes'])\n            written.append(slide['shown'])\n"),
     fix: /make count\.py leave these alone: slide-words · slide 4 /,
   },
   {
@@ -57,7 +67,7 @@ const PLANTS = [
   },
   {
     defect: 'a quoted formula is taken for a use of it',
-    plant: rewrite("bare = QUOTED.sub(' ', text)", 'bare = text'),
+    plant: rewrite("bare = QUOTED.sub(' ', text) if cut is None else text", 'bare = text'),
     // The kit-examples deck's slide 10 quoted the formula in its body until #282 declared that chart;
     // the label now lives in the chart's JSON, which the count never reads.
     fix: /make count\.py leave these alone: ready-contrast · slide 10 · body «Não é X, é Y»/,
@@ -66,6 +76,71 @@ const PLANTS = [
     defect: 'the contrast pattern takes any «… é X. … é Y», and points at the kit-examples deck\'s slide 08',
     plant: rewrite('READY_CONTRAST = [\n', "READY_CONTRAST = [\n    re.compile(r'\\bé\\s[^\\n!?;:]{1,80}?\\.\\s*\\w+\\s+é\\b', re.I),\n"),
     fix: /make count\.py leave the kit-examples deck's slide 08 alone/,
+  },
+  {
+    defect: 'a <br> is a hard break, and the formula it parts is read as two thoughts',
+    plant: rewrite("        if tag == 'br':\n            self.text(' ')\n        elif tag != 'wbr':", "        if tag != 'wbr':"),
+    fix: /make count\.py point ready-contrast at slide 11/,
+  },
+  {
+    defect: 'the title and the subtitle are read as two thoughts, never as one formula',
+    plant: rewrite("        if head and sub:", "        if False:"),
+    fix: /make count\.py point ready-contrast at slide 13/,
+  },
+  {
+    defect: 'two sibling statements are two thoughts',
+    plant: rewrite("        joined = STATEMENT in classes and self.after_statement == len(self.open)", "        joined = False"),
+    fix: /make count\.py point ready-contrast at slide 17/,
+  },
+  {
+    defect: 'the English formula is unknown: no pronoun answers «it\'s not»',
+    plant: rewrite('EN_PRON = r"(?:it|this|that|they|these|those|we|you|he|she|there)"', 'EN_PRON = r"(?!)"'),
+    fix: /make count\.py point at slide 19 once/,
+  },
+  {
+    defect: 'a «mas» followed by a verb is taken for the formula, and points at «não é lento, mas mede tudo»',
+    plant: rewrite("NOUN_PHRASE = r'(?:um|uma|uns|umas|o|a|os|as|de|do|da|dos|das|sobre|para|como)'", "NOUN_PHRASE = r'\\w+'"),
+    fix: /make count\.py leave these alone: [^\n]*slide 10 · body «Não é lento, mas mede tudo\./,
+  },
+  {
+    defect: 'a tag that cuts a word with no space parts it in two, where the browser paints one run',
+    plant: rewrite("            if box or not self.tail or self.tail.isspace() or self.tail == EDGE:\n                self.text(EDGE)", "            self.text(EDGE)"),
+    fix: /make count\.py leave these alone: slide-words · slide 20 /,
+  },
+  {
+    defect: 'an optional break parts a word in two',
+    plant: rewrite("        elif tag != 'wbr':\n            self.text('\\n')", "        else:\n            self.text('\\n')"),
+    fix: /make count\.py leave these alone: slide-words · slide 23 /,
+  },
+  {
+    defect: 'hidden and display:none text is counted, though the browser paints none of it',
+    plant: rewrite("'hidden' in attrs or NOT_PAINTED.search(attrs.get('style') or '')", 'False'),
+    fix: /make count\.py leave these alone: slide-words · slide 21 /,
+  },
+  {
+    defect: 'a noscript is counted, though the browser paints none of it',
+    plant: rewrite("UNREAD = {'script', 'style', 'template', 'noscript'}", "UNREAD = {'script', 'style', 'template'}"),
+    fix: /make count\.py leave these alone: slide-words · slide 21 /,
+  },
+  {
+    defect: 'an svg\'s title and desc are counted, though the browser paints none of it',
+    plant: rewrite("(tag in ('title', 'desc') and any(o[0] == 'svg' for o in self.open))", 'False'),
+    fix: /make count\.py leave these alone: slide-words · slide 22 /,
+  },
+  {
+    defect: 'a box of the kit\'s, glued to the word beside it, is one word with it',
+    plant: rewrite("        box = inline and (", "        box = False and ("),
+    fix: /make count\.py point slide-words at slide 25/,
+  },
+  {
+    defect: 'a tag the kit paints as a block (the small of a .node) runs on into the text before it',
+    plant: rewrite("        return not any((not t or t == tag) and c <= here and a <= above for t, c, a in BLOCKS)", "        return True"),
+    fix: /make count\.py point slide-words at slide 26/,
+  },
+  {
+    defect: 'the title and subtitle repairs promise one line, which the render holds at about 55 and 105 characters',
+    plant: rewrite(', the density of the approved slides; whether it holds one line is for the render check to say', ', so it holds one line'),
+    fix: /make the repair of title-length and subtitle-length say 44 and 95 are the density/,
   },
   {
     defect: 'a hint moves the exit code, as if it were a failure',

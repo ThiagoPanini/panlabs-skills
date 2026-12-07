@@ -108,21 +108,21 @@ O slide 06 do gabarito, «E ele custa caro.», é um gráfico de faixas com as e
 
 ## 9. O texto sem marca de máquina
 
-Vale para título, subtítulo, afirmação, pergunta, rótulo e fala. Escreva como alguém do assunto fala: português do Brasil quando o pedido é em português, caixa de frase, afirmação direta, palavra concreta, fato no lugar do adjetivo.
+Vale para título, subtítulo, afirmação, pergunta, rótulo e fala, e vale no idioma do deck, que é o do pedido: a tabela dá a forma inglesa ao lado da portuguesa, e a regra é a mesma. Escreva como alguém do assunto fala: português do Brasil quando o pedido é em português, inglês corrente quando é em inglês, caixa de frase, afirmação direta, palavra concreta, fato no lugar do adjetivo.
 
 Proibir um sinal desloca o texto para o sinal vizinho. Por isso cada linha da tabela diz o que escrever no lugar; depois da troca, confira se a frase nova não caiu em outra linha.
 
 | Sinal | Como aparece | O que escrever no lugar |
 | --- | --- | --- |
-| Contraste pronto | «Não é sobre X, é sobre Y», «É mais do que um X, é um Y», «Não só X, mas também Y» | Só o Y, com o fato. |
-| Tríade de efeito | «rápido, simples e seguro», «passado, presente e futuro» | Os itens que existem, sejam dois ou quatro. |
-| Ênfase e promoção | «poderoso», «essencial», «de verdade», «crucial», «inovador», «transformador» | O número ou o exemplo. |
-| Anúncio e passagem | «Vamos explorar», «A seguir», «Em resumo», «Vale ressaltar que» | O conteúdo, direto. |
-| Atribuição vaga | «Estudos mostram», «Especialistas apontam» | Quem mediu e quando, ou nada. |
-| Inflação de importância | «Um marco», «Um divisor de águas», «Isso muda o jogo» | O que mudou, e em quanto. |
-| Aforismo de fecho, pergunta retórica em série, negrito espalhado | «Simples assim.», «E o prazo? E o custo? E o risco?», meia frase em negrito em cada item | Corte. |
+| Contraste pronto | «Não é sobre X, é sobre Y», «Não é X, mas Y», «Não é X, e sim Y», «É mais do que um X, é um Y», «Não só X, mas também Y»; em inglês, «It's not about X, it's about Y», «This isn't just X, it's Y», «More than X, it's Y», «Not only X, but also Y» | Só o Y, com o fato. |
+| Tríade de efeito | «rápido, simples e seguro», «passado, presente e futuro»; em inglês, «fast, simple and secure» | Os itens que existem, sejam dois ou quatro. |
+| Ênfase e promoção | «poderoso», «essencial», «de verdade», «crucial», «inovador», «transformador»; em inglês, «powerful», «essential», «truly», «crucial», «innovative», «game-changing» | O número ou o exemplo. |
+| Anúncio e passagem | «Vamos explorar», «A seguir», «Em resumo», «Vale ressaltar que»; em inglês, «Let's dive in», «Next up», «In summary», «It's worth noting that» | O conteúdo, direto. |
+| Atribuição vaga | «Estudos mostram», «Especialistas apontam»; em inglês, «Studies show», «Experts say» | Quem mediu e quando, ou nada. |
+| Inflação de importância | «Um marco», «Um divisor de águas», «Isso muda o jogo»; em inglês, «A milestone», «A game changer», «This changes everything» | O que mudou, e em quanto. |
+| Aforismo de fecho, pergunta retórica em série, negrito espalhado | «Simples assim.», «E o prazo? E o custo? E o risco?», meia frase em negrito em cada item; em inglês, «Simple as that.», «And the deadline? And the cost? And the risk?» | Corte. |
 
-A regra mira a fórmula pronta. Um contraste que diz algo específico do assunto fica: o slide 08 do gabarito, «O slide é a parte fácil. Difícil é ter uma história que ele prove.», foi aprovado com ele.
+A regra mira a fórmula pronta. Um contraste que diz algo específico do assunto fica: o slide 08 do gabarito, «O slide é a parte fácil. Difícil é ter uma história que ele prove.», foi aprovado com ele. A fórmula se reconhece pelo desenho, não pelas palavras: partida por uma quebra de linha, entre o título e o subtítulo ou em duas afirmações seguidas, é a mesma fórmula.
 
 Um deck tem poucas centenas de palavras, e nessa escala a medida é a contagem absoluta: uma ocorrência já pesa. Releia o texto inteiro procurando cada sinal antes de montar.
 

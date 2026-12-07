@@ -21,6 +21,17 @@
 //     as two words, as the browser paints them. The words line is the render ruler's
 //     WORDS_MAX (rulers/slide-words.json, drawn once for both): the two slides sit at it
 //     and one over it, so a count.py that draws a line of its own goes red here;
+//   - THE FORMULA AS THE READER SEES IT (#333): broken by a <br>, split between the title and the
+//     subtitle, said in two sibling statements, with «e sim», «mas um», «não se trata de», «como
+//     também» or «mais do que», and in English («It's not X, it's Y», «More than X, they are Y»,
+//     «Not only X, but also Y») -- each pointed at once; a «mas» followed by a verb, two cards and
+//     two rows are not the formula;
+//   - THE WORD AS THE BROWSER PAINTS IT (#333): a tag that cuts a word (35<span>k</span>), a <wbr>,
+//     hidden, display:none, visibility:hidden, noscript and an svg's title and desc leave the slide
+//     at the line, quiet; boxes glued in the source (twelve .tag, a .tag beside text, the small of a
+//     .node, which the kit paints as a block) are as many words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
+//     each other on a painted deck (rulers/slide-words.proof.cjs); the title and subtitle repairs
+//     call 44 and 95 a density, and leave the line to the render check;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
 //     verdict, rulers, document and slides, every entry naming ruler, slide, place and
 //     measure, and failures always empty;
@@ -101,7 +112,81 @@ const PLANTED = `<title>A contagem plantada</title>
 <p class="t-statement">O slide é a parte fácil. <span class="tone-2">Difícil é ter uma história que ele prove.</span></p>
 <div class="body"><span>O tique «Não é X, é Y» aparece 3 vezes mais.</span><span>A suíte não é rápida, mas mede tudo.</span></div>
 <div class="body"><div>Isto não é</div><div>é outro card</div></div>
+<div class="body"><span>Não é lento, mas mede tudo.</span><span>It's not slow, but it measures everything.</span><span>Mais de 40 equipes usam, é verdade.</span></div>
 <aside class="notes">Um contraste que diz algo do assunto fica.</aside>
+</section>
+<section class="slide" data-head="11 · Quebra no meio">
+<div class="body bare center"><h1 class="t-statement">Não é o modelo.<br>É o contexto.</h1></div>
+<aside class="notes">A fórmula partida por um br.</aside>
+</section>
+<section class="slide" data-head="12 · E sim">
+<h2 class="title">Não é um deck, e sim um argumento.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula com «e sim».</aside>
+</section>
+<section class="slide" data-head="13 · Título e subtítulo">
+<h2 class="title">Não é sobre velocidade.</h2>
+<p class="subtitle">É sobre custo.</p>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula partida entre o título e o subtítulo.</aside>
+</section>
+<section class="slide" data-head="14 · Mas">
+<h2 class="title">Não é um deck, mas um argumento.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula com «mas» e o substantivo.</aside>
+</section>
+<section class="slide" data-head="15 · Não se trata">
+<h2 class="title">Não se trata de velocidade, mas de custo.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula com «não se trata de».</aside>
+</section>
+<section class="slide" data-head="16 · Como também">
+<h2 class="title">Não só corta custo, como também acelera.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula com «como também».</aside>
+</section>
+<section class="slide" data-head="17 · Duas afirmações">
+<div class="body bare center"><div class="t-statement">Não é o modelo.</div><div class="t-statement tone-2">É o contexto.</div></div>
+<aside class="notes">A fórmula em duas afirmações irmãs.</aside>
+</section>
+<section class="slide" data-head="18 · Mais do que">
+<h2 class="title">Mais do que um deck, é um argumento.</h2>
+<div class="body"><p>x</p></div>
+<aside class="notes">A fórmula sem o verbo antes do «mais».</aside>
+</section>
+<section class="slide" data-head="19 · Em inglês">
+<h2 class="title">It's not about speed, it's about trust.</h2>
+<p class="subtitle">This isn't just a login change, it's a security shift.</p>
+<div class="body"><p>Passkeys are more than a feature, they are a platform.</p><p>Not only safer, but also faster.</p></div>
+<aside class="notes">It's not a password problem. It's a phishing problem.</aside>
+</section>
+<section class="slide" data-head="20 · Palavra colada por tag">
+<div class="body"><p>${words(WORDS_MAX - 11)} <span class="num">1</span>.slide${' 35<span class="mute">k</span>'.repeat(10)}</p></div>
+<aside class="notes">Uma palavra que uma tag inline corta é uma palavra só, como o navegador pinta: no limite, calada.</aside>
+</section>
+<section class="slide" data-head="21 · Texto que não se pinta">
+<div class="body"><p>${words(WORDS_MAX)}</p><p hidden>${words(5)}</p><p style="display:none">${words(5)}</p><p style="visibility: hidden">${words(5)}</p><noscript>${words(5)}</noscript></div>
+<aside class="notes">Escondido, display none, visibility hidden e noscript não se pintam: no limite, calada.</aside>
+</section>
+<section class="slide" data-head="22 · Svg">
+<div class="body"><p>${words(WORDS_MAX - 5)}</p><svg width="400" height="60" viewBox="0 0 400 60"><title>${words(5)}</title><desc>${words(5)}</desc><text x="0" y="30" font-size="20" fill="#8F8F8F">rótulo visível</text><text x="200" y="30" font-size="20" fill="#8F8F8F"><tspan>35</tspan><tspan fill="#FFFFFF">k</tspan></text><text x="300" y="30" font-size="20" fill="#8F8F8F">a b</text></svg></div>
+<aside class="notes">O título e a descrição de um svg não se pintam, e dois tspan de um texto são uma palavra: no limite, calada.</aside>
+</section>
+<section class="slide" data-head="23 · Quebra opcional">
+<div class="body"><p>${words(WORDS_MAX - 10)}${' micro<wbr>serviço'.repeat(10)}</p></div>
+<aside class="notes">Um wbr não parte a palavra: no limite, calada.</aside>
+</section>
+<section class="slide" data-head="24 · Etiquetas coladas">
+<div class="body"><p>${words(WORDS_MAX - 11)}</p><div>${'<span class="tag">a</span>'.repeat(12)}</div></div>
+<aside class="notes">Doze etiquetas coladas na fonte são doze caixas pintadas, e doze palavras: uma acima do limite.</aside>
+</section>
+<section class="slide" data-head="25 · Caixa colada ao texto">
+<div class="body"><p>${words(WORDS_MAX - 1)} <span class="tag">1</span>.slide</p></div>
+<aside class="notes">Uma caixa do kit (inline-block) não corre junto do texto que a toca: «1» e «.slide» são duas palavras, e o slide, uma acima do limite.</aside>
+</section>
+<section class="slide" data-head="26 · Bloco do kit na linha">
+<div class="body"><div class="node">${words(WORDS_MAX - 1)} fim<small>já</small></div></div>
+<aside class="notes">O kit pinta o small de um .node como bloco: «fim» e «já» não se colam, e o slide fica uma acima do limite.</aside>
 </section>
 `;
 
@@ -110,10 +195,27 @@ const EXPECTED = [
   { slide: 2, ruler: 'title-length', place: 'A primeira linha chega com 125k tokens na janela.', measure: /\b49 characters\b/ },
   { slide: 3, ruler: 'subtitle-length', place: 'Antes de editar, a sessão explora na própria janela: lê arquivos, roda comandos e decide o que ler a seguir.', measure: /\b108 characters\b/ },
   { slide: 5, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 24, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 25, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
+  { slide: 26, ruler: 'slide-words', place: 'the slide', measure: new RegExp(`\\b${WORDS_MAX + 1} words\\b`) },
   { slide: 6, ruler: 'ready-contrast', place: 'não é o problema. É a fila.', where: 'title' },
   { slide: 7, ruler: 'ready-contrast', place: 'É mais do que um relatório, é um mapa da sessão.', where: 'subtitle' },
   { slide: 8, ruler: 'ready-contrast', place: 'Não só mede o gasto, mas também a janela.', where: 'body' },
   { slide: 9, ruler: 'ready-contrast', place: 'Não é sobre a ferramenta, é sobre o método.', where: 'notes' },
+  { slide: 11, ruler: 'ready-contrast', place: 'Não é o modelo. É o contexto.', where: 'body' },
+  { slide: 12, ruler: 'ready-contrast', place: 'Não é um deck, e sim um argumento.', where: 'title' },
+  { slide: 13, ruler: 'ready-contrast', place: 'Não é sobre velocidade. É sobre custo.', where: 'title and subtitle' },
+  { slide: 14, ruler: 'ready-contrast', place: 'Não é um deck, mas um argumento.', where: 'title' },
+  { slide: 15, ruler: 'ready-contrast', place: 'Não se trata de velocidade, mas de custo.', where: 'title' },
+  { slide: 16, ruler: 'ready-contrast', place: 'Não só corta custo, como também acelera.', where: 'title' },
+  { slide: 17, ruler: 'ready-contrast', place: 'Não é o modelo. É o contexto.', where: 'body' },
+  { slide: 18, ruler: 'ready-contrast', place: 'Mais do que um deck, é um argumento.', where: 'title' },
+  // The formula in English (#333): the same five forms the Portuguese table lists, one hint each.
+  { slide: 19, ruler: 'ready-contrast', place: "It's not about speed, it's about trust.", where: 'title' },
+  { slide: 19, ruler: 'ready-contrast', place: "This isn't just a login change, it's a security shift.", where: 'subtitle' },
+  { slide: 19, ruler: 'ready-contrast', place: 'Passkeys are more than a feature, they are a platform.', where: 'body' },
+  { slide: 19, ruler: 'ready-contrast', place: 'Not only safer, but also faster.', where: 'body' },
+  { slide: 19, ruler: 'ready-contrast', place: "It's not a password problem. It's a phishing problem.", where: 'notes' },
 ];
 
 const failures = [];
@@ -181,17 +283,27 @@ function planted(run, label, repair) {
   const problems = shaped(run.result);
   if (!verdict(!problems.length, `${label}: count.json has check.json's shape`,
     `give count.json the shape of check.json -- deck, count, verdict, rulers, document, slides[{ n, failures, hints }], every entry { ruler, slide, place, measure }: ${problems.slice(0, 4).join('; ')}`)) return;
+  // The 44 and the 95 are the longest the owner approved, not the line the render holds (it holds about
+  // 55 and 105, by the text): the repair must not promise a line, which only the render check measures (#333).
+  const limits = run.result.rulers.filter((r) => ['title-length', 'subtitle-length'].includes(r.name));
+  verdict(limits.length === 2 && limits.every((r) => !/so it holds one line/.test(r.repair) && /render check/.test(r.repair)),
+    `${label}: the title and subtitle repairs call the limit a density, and leave the line to the render check`,
+    'make the repair of title-length and subtitle-length say 44 and 95 are the density of the approved slides, and that whether a line holds is for the render check (title-one-line) to say, never «so it holds one line»');
   const found = entries(run.result, 'hints');
+  // A slide may hold several hints of one ruler (the English slide holds five): each want is
+  // matched by its slide, its ruler, where it sits and its excerpt, and must be told once.
+  const matches = (e, w) => e.slide === w.slide && e.ruler === w.ruler && e.place.includes(w.place)
+    && (!w.where || e.place.startsWith(w.where)) && (!w.measure || w.measure.test(e.measure));
   for (const want of EXPECTED) {
     const hit = found.filter((e) => e.slide === want.slide && e.ruler === want.ruler);
     const what = want.where ? `the formula in the ${want.where}` : want.ruler;
-    const located = hit.filter((e) => e.place.includes(want.place) && (!want.where || e.place.startsWith(want.where)) && (!want.measure || want.measure.test(e.measure)));
-    verdict(hit.length === 1 && located.length === 1, `${label}: slide ${want.slide} · ${what} pointed at, with its excerpt`,
+    const located = found.filter((e) => matches(e, want));
+    verdict(located.length === 1, `${label}: slide ${want.slide} · ${what} pointed at, with its excerpt`,
       hit.length
         ? `make count.py point at slide ${want.slide} once, its place carrying ${want.where ? `«${want.where}» and ` : ''}«${want.place}»${want.measure ? ` and its measure ${want.measure}` : ''}; it gave ${hit.map(show).join(' | ')}`
         : `make count.py point ${want.ruler} at slide ${want.slide}: ${want.where ? `«${want.place}» in the ${want.where} is the ready contrast` : `«${want.place}» is over the limit`}`);
   }
-  const extra = found.filter((e) => !EXPECTED.some((w) => w.slide === e.slide && w.ruler === e.ruler));
+  const extra = found.filter((e) => !EXPECTED.some((w) => matches(e, w)));
   verdict(!extra.length, `${label}: nothing else pointed at -- not 44, 95 or 110 exactly, not a note's or a chart's words, not a quoted formula, a plain negation, two cards or the slide-08 contrast`,
     `make count.py leave these alone: ${extra.map(show).join(' | ')}`);
   const lines = run.out.split('\n').filter((l) => l.startsWith('hint · '));

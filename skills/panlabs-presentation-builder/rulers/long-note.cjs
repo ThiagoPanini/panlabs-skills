@@ -7,7 +7,10 @@
 // «NN / NN» it heads it with (the .note-count; a <b> of the author's is the author's), and
 // with a space wherever a <br> or a block breaks it. A word is a run that starts with a letter or a digit, the
 // count of the other word rulers. A sentence ends at . ! ? or … followed by a space or
-// the end, a closing quote or bracket allowed in between, so «3.5» and «Ex.:» end none.
+// the end, a closing quote or bracket allowed in between, AND by a capital letter or a digit
+// (#333): «3.5» and «Ex.:» end none, nor does «p. ex. o caso, etc. e segue», «e daí?» before
+// a lowercase word or «Bem... o número». An abbreviation that never ends a sentence («p.»,
+// «ex.», «cf.», «dr.») is no stop even before a capital.
 // A slide with no note is not this ruler's: the note's absence is a failure of its own.
 const WORDS_MAX = 30;
 const SENTENCES_MAX = 2;
@@ -32,9 +35,21 @@ module.exports = {
       });
       return copy.textContent;
     }).join(' ').replace(/\s+/g, ' ').trim();
+    // The cuts a stop allows, kept only where the next sentence begins like one: a capital letter
+    // or a digit, after an opening quote or bracket. This runs in the page, so it names its own
+    // constants.
+    const abbreviation = /(?:^|[\s(«"“'])(?:p|ex|cf|vs|dr|dra|sr|sra|prof|profa|art|fig|aprox|obs|e\.g|i\.e|approx|mr|mrs|ms)\.[)"'”»]*$/i;
+    const opens = /^[("'“«¿¡[]*[\p{Lu}\p{N}]/u;
+    const pieces = text.split(/(?<=[.!?…][)"'”»]*)\s+/u);
+    const sentences = [];
+    pieces.forEach((piece, i) => {
+      const last = sentences.length - 1;
+      if (i > 0 && !(opens.test(piece) && !abbreviation.test(pieces[i - 1]))) sentences[last] += ` ${piece}`;
+      else sentences.push(piece);
+    });
     return {
       words: (text.match(/[\p{L}\p{N}][\p{L}\p{N}.,:×%-]*/gu) || []).length,
-      sentences: text.split(/(?<=[.!?…][)"'”»]*)\s+/u).filter((s) => /[\p{L}\p{N}]/u.test(s)).length,
+      sentences: sentences.filter((s) => /[\p{L}\p{N}]/u.test(s)).length,
       opening: text.slice(0, 48),
     };
   },

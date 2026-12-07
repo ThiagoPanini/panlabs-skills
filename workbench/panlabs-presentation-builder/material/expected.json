@@ -77,6 +77,13 @@
       "Correnteza | 3% | 35% | 2500 | 2500000 | 2500"
     ]
   },
+  "scale-literal.xlsx": {
+    "first": "## Resultado",
+    "last": "Sul | 98k | R$ 0.41 mi | 0.9 M | 15x",
+    "contains": [
+      "Norte | 125k | R$ 2.5 mi | 3.4 M | 7.2x"
+    ]
+  },
   "formulas-xlsxwriter.xlsx": {
     "first": "## Resumo",
     "last": "Total | =SUM(B2:B4) | =SUM(C2:C4) | =SUM(D2:D4) | =D5/B5",
@@ -189,6 +196,21 @@
       "Leste |  | 70\nOeste | 60"
     ],
     "warns": ["page 1 holds a table"]
+  },
+  "pdf-columns-table.pdf": {
+    "first": "[page 1 of 1]",
+    "last": "Fim do relatorio.",
+    "contains": [
+      "Resultado do trimestre\nA receita cresceu doze por cento\nno trimestre, puxada pelas vendas\nonline, que dobraram desde maio.\nO custo ficou estavel no periodo.\nA margem bruta caiu dois pontos\nporque o frete subiu com o diesel.\nA meta do ano segue mantida, com\nrevisao prevista para outubro.",
+      "Regiao | Receita | Custo | Margem\nNorte | 120 | 80 | 40\nSul | 340 | 200 | 140\nLeste | 90 | 70 | 20\nFim do relatorio."
+    ],
+    "absent": [
+      "cento A margem",
+      "vendas porque o frete"
+    ],
+    "warns": [
+      "page 1 holds a table"
+    ]
   },
   "pdf-pages.pdf": {
     "first": "[page 1 of 3]",

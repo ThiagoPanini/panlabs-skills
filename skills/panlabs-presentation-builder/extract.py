@@ -27,9 +27,10 @@ else: no header, no source id, no instructions around it.
           or very hidden), then its rows with the cells joined by " | ", each cell in its own
           column and holding the value the cell shows: the number to 15 digits, the
           percentage with its %, the amount with its currency symbol, the number the format
-          scales by a thousand (a trailing comma) already scaled, the date as YYYY-MM-DD, the
-          time of day and the duration as hours:minutes and, when the format shows them,
-          :seconds, the result of a formula. A formula the file never calculated -- saved
+          scales by a thousand (a trailing comma) already scaled and followed by the unit the
+          format writes after it ("125k", "2.5 mi"), the date as YYYY-MM-DD, the time of day
+          and the duration as hours:minutes and, when the format shows them, :seconds, the
+          result of a formula. A formula the file never calculated -- saved
           with no result, or in a workbook that asks to be recalculated on load, as
           XlsxWriter does with a 0 in each one -- prints as "=<formula>"
   .pptx   every slide under its own mark, "[slide 2 of 6]" ("[slide 4 of 6, hidden]" when the
@@ -79,6 +80,7 @@ and a reader that closes the pipe early (| head) is left alone: no traceback, ex
 Links are not read here: the session reads a web page or a video with its own tools.
 Nothing is ever written, inside this skill or anywhere else.
 """
+import collections
 import decimal
 import html
 import importlib.machinery
@@ -555,11 +557,12 @@ class Shown(NamedTuple):
     percent: bool = False    # number: the format multiplies by 100 and shows a %
     scale: int = 0           # number: how many scaling commas, each a division by 1000
     symbol: str = ""         # number: the currency the format writes
+    suffix: str = ""         # number: the literal text written after the digits ("k", " mi"), kept only with a scale
 
 
 def _shown(code):
     """What the first section of a format code makes of a number, or None when nothing."""
-    core, symbol, unit = [], "", ""
+    core, symbol, unit, suffix, gap = [], "", "", "", ""
     for token in FORMAT_TOKEN.finditer(code):
         kind, text = token.lastgroup, token.group()
         if kind == "char" and text == ";":
@@ -569,10 +572,16 @@ def _shown(code):
                 symbol = symbol or text
             else:
                 core.append(text)
+                gap = gap + text if text == " " and any(c in "0#?" for c in core) else ""
         elif kind == "quoted" and any(unicodedata.category(c) == "Sc" for c in text):
             symbol = symbol or text[1:-1].strip()
         elif kind == "escaped" and unicodedata.category(text[1]) == "Sc":
             symbol = symbol or text[1]
+        elif kind in ("quoted", "escaped") and any(c in "0#?" for c in core):
+            # Text written after the digits ("k", " mi", \M): with a scaling comma it is the unit
+            # that says what the divided number counts, so it travels with the number.
+            suffix += gap + (text[1:-1] if kind == "quoted" else text[1])
+            gap = ""
         elif kind == "bracket":
             inner = text[1:-1]
             if inner.startswith("$"):
@@ -592,7 +601,7 @@ def _shown(code):
     percent = "%" in code
     scale = len(scaling.group(1)) if scaling else 0
     if percent or scale or symbol:
-        return Shown("number", percent=percent, scale=scale, symbol=symbol)
+        return Shown("number", percent=percent, scale=scale, symbol=symbol, suffix=suffix if scale else "")
     return None
 
 
@@ -666,6 +675,7 @@ def _as_number(said, shown):
         return _digits(said)
     digits = _digits(said, (2 if shown.percent else 0) - 3 * shown.scale)
     sign, digits = ("-", digits[1:]) if digits.startswith("-") else ("", digits)
+    digits += shown.suffix
     if shown.percent:
         digits += "%"
     if shown.symbol:
@@ -985,9 +995,9 @@ def _drawn_as_table(run, cells):
 
 
 def _table_page(layout):
-    """The page's lines from its layout reading, with each table's rows as cells joined by
-    " | " (an empty cell is nothing between two bars, as in an .xlsx), or None when the page
-    has no table.
+    """(the tables, the page's lines), or None when the page has no table. A table is its rows,
+    each the list of its cells (an empty cell is nothing between two bars, as in an .xlsx);
+    the lines are the page's layout reading with each table's rows as cells joined by " | ".
 
     A table is a run of three or more rows, each with two or more cells (words three spaces or
     more apart; two columns of prose are two cells on every line) and half of them with three
@@ -1009,9 +1019,10 @@ def _table_page(layout):
               and _drawn_as_table(r, cells)]
     if not tables:
         return None
-    out = {}
+    out, found = {}, []
     for r in tables:
         columns = max((cells[i] for i in r), key=len)
+        found.append([])
         for i in r:
             row = [""] * len(columns)
             for start, end, said in cells[i]:
@@ -1023,8 +1034,42 @@ def _table_page(layout):
                 row[col] = f"{row[col]} {said}".strip()
             while row and not row[-1]:     # a row ends at its last cell, as an .xlsx row does
                 row.pop()
+            found[-1].append(row)
             out[i] = " | ".join(row)
-    return [out[i] if i in out else _said(line) for i, line in enumerate(rows)]
+    return found, [out[i] if i in out else _said(line) for i, line in enumerate(rows)]
+
+
+def _with_tables(plain, tables):
+    """The page's plain reading, which comes in the order the page was written (two columns of
+    prose one after the other, where the layout reading sets each line of one beside a line of
+    the other), with the lines of each table swapped for its rows. None when a table's words
+    are not an unbroken run of those lines, say a cell on the same line as prose, and the layout
+    reading has to stand."""
+    items = plain.split("\n")
+    for rows in tables:
+        want = collections.Counter(w for row in rows for cell in row for w in cell.split())
+        total = sum(want.values())
+        for a, first in enumerate(items):
+            if not isinstance(first, str) or not first.split():
+                continue
+            have, seen, end = collections.Counter(), 0, None
+            for b in range(a, len(items)):
+                words = items[b].split() if isinstance(items[b], str) else None
+                if words is None:
+                    break
+                have.update(words)
+                seen += len(words)
+                if any(have[w] > want[w] for w in words):
+                    break
+                if seen == total:
+                    end = b + 1
+                    break
+            if end:
+                items[a:end] = [tuple(" | ".join(row) for row in rows)]
+                break
+        else:
+            return None
+    return _tidy("\n".join(line for item in items for line in ((item,) if isinstance(item, str) else item)))
 
 
 def _pdf_page(page):
@@ -1047,10 +1092,13 @@ def _pdf_page(page):
 
     plain = _tidy(page.extract_text(visitor_operand_before=drawn) or "")
     try:
-        lines = _table_page(page.extract_text(extraction_mode="layout") or "")
+        found = _table_page(page.extract_text(extraction_mode="layout") or "")
     except Exception:  # noqa: BLE001 -- the layout reading is a second opinion; the plain one stands
-        lines = None
-    return (_tidy("\n".join(lines)) if lines else plain), max(share), lines is not None
+        found = None
+    if not found:
+        return plain, max(share), False
+    tables, lines = found
+    return _with_tables(plain, tables) or _tidy("\n".join(lines)), max(share), True
 
 
 def _pdf(path, warn):

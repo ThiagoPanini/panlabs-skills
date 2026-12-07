@@ -15,6 +15,10 @@
 // the file never calculated printed as its cached 0 or without a word, a hidden sheet
 // printed as an ordinary one, a currency that drops its symbol, and the 17 digits a
 // double is saved with (or the exponent that 15 digits could bring) reaching the text.
+// And the unit a scaling format writes after the number it divides (the review of #271):
+// 125000 shown as 125k, 2500000 as R$ 2,5 mi, which the reader printed as 125 and R$ 2.5.
+// And the page of a pdf with a table in it (the review of #271): the layout reading that finds the
+// table must not set the lines of one column of prose beside the lines of the next.
 //
 // And one per way the Word reader used to lose or scramble what gives a number its meaning
 // (#338): a merged cell that shifts the header, a check mark that is a blank, a header, a
@@ -141,6 +145,31 @@ prove({
   defect: 'the thousands separator is taken for a scaling comma, so every #,##0 is divided by a thousand',
   plant: rewrite('SCALING_COMMAS = re.compile(r"[0#?](,+)(?![0#?,])")', 'SCALING_COMMAS = re.compile(r"(,+)")'),
   fix: /make extract\.py read it out of percent-and-scale\.xlsx: the text lacks «Cartografia \| 12\.5% \| 40% \| 1234\.567 \| 1234567/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the unit a scaling format writes after the number is dropped, so 125000 under #,##0,"k" is printed as 125, a thousand times too small with nothing to say so',
+  plant: rewrite('suffix=suffix if scale else ""', 'suffix=""'),
+  fix: /make extract\.py read it out of scale-literal\.xlsx: the text lacks «Norte \| 125k \| R\$ 2\.5 mi \| 3\.4 M \| 7\.2x»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'the space the format writes before its unit is dropped, so 3.4 M is printed as 3.4M',
+  plant: rewrite('gap = gap + text if text == " " and any(c in "0#?" for c in core) else ""', 'gap = ""'),
+  fix: /make extract\.py read it out of scale-literal\.xlsx: the text lacks «Norte \| 125k \| R\$ 2\.5 mi \| 3\.4 M \| 7\.2x»/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a page with a table is read whole by layout, so two columns of prose come out line against line',
+  plant: rewrite('return _with_tables(plain, tables) or _tidy("\\n".join(lines)), max(share), True',
+    'return _tidy("\\n".join(lines)), max(share), True'),
+  fix: /make extract\.py read it out of pdf-columns-table\.pdf: the text lacks «Resultado do trimestre/,
 });
 
 prove({

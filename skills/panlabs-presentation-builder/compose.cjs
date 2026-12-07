@@ -92,7 +92,8 @@ module.exports = {
       }
       return out;
     };
-    const blocks = [...byBlock.entries()].map(([el, words]) => {
+    // A block with no word that got a painted rectangle has no line to report: it is left out.
+    const blocks = [...byBlock.entries()].filter(([, words]) => words.length).map(([el, words]) => {
       const lines = cut(words);
       return { el, lines, size: Math.max(...words.map((w) => w.size)), top: lines[0].t, bottom: lines[lines.length - 1].b };
     });

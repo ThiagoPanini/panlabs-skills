@@ -16,6 +16,11 @@
 // «mas» followed by a verb taken for the formula -- and the word read as the browser paints it:
 // a tag that cuts a word, a <wbr>, the text that is not painted (hidden, display:none, noscript,
 // an svg's title and desc), a box of the kit's (.tag) glued to its neighbour and a tag the kit paints as a block.
+//
+// And the claims of the review of #333: the kit's `.rows > *` is a child, not a descendant (the b inside a
+// cell of a .rows runs on with its text); a style attribute that says display:block paints a block; the
+// English formula takes an article after «but» only, and «and» does not link it; «mais que 40» and «more
+// than 40» are a quantity, not the formula.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -134,8 +139,38 @@ const PLANTS = [
   },
   {
     defect: 'a tag the kit paints as a block (the small of a .node) runs on into the text before it',
-    plant: rewrite("        return not any((not t or t == tag) and c <= here and a <= above for t, c, a in BLOCKS)", "        return True"),
+    plant: rewrite("        return not any((not t or t == tag) and c <= here and a <= above and p <= parent for t, c, a, p in BLOCKS)", "        return True"),
     fix: /make count\.py point slide-words at slide 26/,
+  },
+  {
+    defect: 'the kit\'s `.rows > *` is read as a descendant: the b inside a cell of a .rows is a block, and the formula and the word break',
+    plant: rewrite("c <= here and a <= above and p <= parent for t, c, a, p in BLOCKS", "c <= here and a <= above for t, c, a, p in BLOCKS"),
+    fix: /make count\.py point ready-contrast at slide 27[\s\S]*make count\.py leave these alone: slide-words · slide 28 /,
+  },
+  {
+    defect: 'a span with display:block in its style attribute runs on into the text beside it, where the browser paints a line of its own',
+    plant: rewrite("lined = tag in INLINE and bool(BLOCK_DISPLAY.search(attrs.get('style') or ''))", "lined = False"),
+    fix: /make count\.py point slide-words at slide 29/,
+  },
+  {
+    defect: 'a span with display:block in its style attribute parts the two-tone statement in two thoughts, where a br keeps one',
+    plant: rewrite("        if lined:\n            self.text(' ')\n        elif inline:", "        if lined:\n            self.text('\\n')\n        elif inline:"),
+    fix: /make count\.py point ready-contrast at slide 32/,
+  },
+  {
+    defect: 'the English formula takes an article after the comma with no «but», and «and» as the link: a condition is pointed at',
+    plant: rewrite('|but\\s+(?:about|an?|the|rather|instead|actually)\\b|(?:rather|instead)\\b)', '|(?:but\\s+)?(?:about|an?|the|rather|instead|actually)\\b)'),
+    fix: /make count\.py leave these alone: [^\n]*slide 30 · body «build is not green, the deploy stops\./,
+  },
+  {
+    defect: 'the English «but» gives no Y of its own, so «It\'s not a deck, but an argument.» goes unseen',
+    plant: rewrite('|but\\s+(?:about|an?|the|rather|instead|actually)\\b|', '|'),
+    fix: /make count\.py point ready-contrast at slide 31/,
+  },
+  {
+    defect: '«mais que 40» is read as the formula «mais que X, é Y»',
+    plant: rewrite("que\\s(?!\\d)' + CLAUSE", "que\\s' + CLAUSE"),
+    fix: /make count\.py leave these alone: [^\n]*slide 30 · body «(?:Mais que 40|More than 40)/,
   },
   {
     defect: 'the title and subtitle repairs promise one line, which the render holds at about 55 and 105 characters',

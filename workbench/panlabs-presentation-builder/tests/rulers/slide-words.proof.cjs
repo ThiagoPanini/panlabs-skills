@@ -36,6 +36,12 @@ const PLANTS = [
     html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 6)}</p><svg width="400" height="60" viewBox="0 0 400 60"><title>${filler(5)}</title><desc>${filler(5)}</desc><text x="0" y="30" font-size="20" fill="#8F8F8F">rótulo visível</text><text x="200" y="30" font-size="20" fill="#8F8F8F"><tspan>35</tspan><tspan fill="#FFFFFF">k</tspan></text><text x="300" y="30" font-size="20" fill="#8F8F8F">a b</text></svg>`) },
   { says: 'ten «micro<wbr>serviço» are ten words, not twenty', quiet: true,
     html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 11)}${' micro<wbr>serviço'.repeat(10)}</p>`) },
+  // The review of #333: count.py reads the kit's `.rows > *` as a child (the b inside a cell runs on, and the slide
+  // stays at the line), and a style attribute of display:block as a line of its own (six words, the slide one over).
+  { says: 'the <b> inside a cell of a .rows runs on with its text: «Prazo: <b>30</b>d» is two words', quiet: true,
+    html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 3)}</p><div class="rows"><div><span class="p-22">Prazo: <b>30</b>d</span></div></div>`) },
+  { says: 'a span with display:block is a line of its own: «Custo» and «R$ 4 mil por mês» are six words', measure: new RegExp(`^${WORDS_MAX + 1} words, over ${WORDS_MAX}$`),
+    html: wordsSlide('Palavras.', `<p class="p-20">${filler(WORDS_MAX - 6)}</p><div class="card"><span class="t-20" style="display:block">Custo</span>R$ 4 mil por mês</div>`) },
 ];
 
 // The deck of the plants beside the smoke deck, checked with the ceiling at 0 so that the ruler

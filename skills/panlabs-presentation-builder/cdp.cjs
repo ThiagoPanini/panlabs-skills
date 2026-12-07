@@ -195,8 +195,10 @@ async function launch({ width = 1600, height = 900, flags = [] } = {}) {
       const r = await send('Runtime.evaluate',
         { expression: `(${fnSource})()`, returnByValue: true, awaitPromise: true });
       if (r.exceptionDetails) {
+        // Only the first line of the description: the rest is the page's stack, which points into
+        // injected code and pushes the message off the one line a session reads (#271).
         const desc = r.exceptionDetails.exception && r.exceptionDetails.exception.description;
-        throw new Error(`${r.exceptionDetails.text} ${desc || ''}`.trim());
+        throw new Error(`${r.exceptionDetails.text} ${(desc || '').split('\n')[0]}`.trim());
       }
       return r.result.value;
     },

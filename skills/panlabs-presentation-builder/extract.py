@@ -44,7 +44,8 @@ else: no header, no source id, no instructions around it.
           stamp of text on it ("[page 2 of 5 is mostly an image: ...]", then the text it had),
           so a page that is a picture is never silently missing; a table (three or more rows
           of cells on shared columns) as rows with " | " between the cells, an empty cell
-          as nothing, and a warning that the columns are read by position
+          as nothing, and a warning that the columns are read by position; the prose around
+          it stays in the order the page was written, columns of it one after the other
   .vtt    the words of every cue, without cue ids, timecodes or tags; a speaker's name
   .srt    opens their turn, and a caption repeated by the next cue from the same speaker is
           said once (the same words from another speaker are a line of their own); UTF-8,

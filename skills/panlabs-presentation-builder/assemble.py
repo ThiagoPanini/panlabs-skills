@@ -243,6 +243,27 @@ def declaration(body):
     return None
 
 
+FIGURE = re.compile(r'(<figure\b%s>)(.*?)</figure\s*>' % ATTRS, re.S | re.I)
+
+
+def draw_figures(inner, number, lang=LANG):
+    """The chart figures of a slide drawn, wherever they stand. A <figure> that is no chart (a card
+    with a caption, say) is passed over by its opening and looked into: its first </figure> is the
+    end of the chart inside it, so the chart is read from there and not lost in a figure that is
+    not drawn (the review of #271)."""
+    out, at = [], 0
+    while True:
+        found = FIGURE.search(inner, at)
+        if not found:
+            return ''.join(out) + inner[at:]
+        if 'chart' in classes(found.group(1)):
+            out.append(inner[at:found.start()] + draw_figure(found, number, lang))
+            at = found.end()
+        else:
+            out.append(inner[at:found.end(1)])
+            at = found.end(1)
+
+
 def draw_figure(match, number, lang=LANG):
     """Every <figure> whose class names chart, whatever else it carries: drawn from its
     JSON declaration, kept as it stands when it already holds an <svg>, and marked and
@@ -289,8 +310,9 @@ def draw_chart(opening, raw, number, before='', after='', lang=LANG):
     spec = spec if isinstance(spec, dict) else {}
     warnings.append('slide %d: chart not drawn (form: %s): %s' % (number, spec.get('form'), reason))
     marked = with_class(opening, 'assembly-warning')
-    if isinstance(spec.get('width'), (int, float, Decimal)) and isinstance(spec.get('height'), (int, float, Decimal)):
-        marked = with_style(marked, 'width:%dpx;height:%dpx' % (spec['width'], spec['height']))
+    box = [spec.get('width'), spec.get('height')]
+    if all(isinstance(side, (int, float, Decimal)) and charts._finite(side) for side in box):   # a NaN has no size to mark
+        marked = with_style(marked, 'width:%dpx;height:%dpx' % tuple(box))
     form = spec.get('form') if isinstance(spec.get('form'), str) else 'sem forma'
     return '%sgráfico não desenhado · %s</figure>' % (marked, html.escape(form))
 
@@ -398,7 +420,7 @@ def build_slide(opening, inner, number, total, notes, lang=LANG):
         left = attr(opening, 'data-head') or ''
         right = attr(opening, 'data-head-right') or '%02d / %02d' % (number, total)
         inner = '\n<header class="head"><span>%s</span><span>%s</span></header>%s' % (left, right, inner)
-    inner = re.sub(r'(<figure\b%s>)(.*?)</figure\s*>' % ATTRS, lambda m: draw_figure(m, number, lang), inner, flags=re.S | re.I)
+    inner = draw_figures(inner, number, lang)
     for entrance in re.findall(r'\bdata-step-in="([^"]*)"', inner):
         if entrance in RENAMED_ENTRANCES:
             warnings.append('slide %d: data-step-in="%s" is now "%s" -- the block rises until it is renamed'

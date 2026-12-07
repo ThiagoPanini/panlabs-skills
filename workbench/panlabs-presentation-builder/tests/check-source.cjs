@@ -35,6 +35,8 @@
 //   lang-underscore  lang="pt_BR" is written pt-BR and the key list stays in Portuguese       (C-103)
 //   note-markup      a <p>, a <ul> or a <b> in the spoken line stays in its note and is no label  (C-104)
 //   chart-style      a chart not drawn keeps the size it declared next to a style of its own     (C-106)
+//   chart-nested     a chart inside a <figure> of another kind (a card, a framed caption) is drawn, and
+//                    the figure around it is kept                                            (the review of #271)
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -268,6 +270,17 @@ const CASES = [
     count: 2,
     slides: [{ marked: [[640, 380]] }, { marked: [[640, 380]] }],
     fix: 'make assemble.py merge the declared width and height into the style a chart not drawn already has, instead of writing a second style attribute that the browser ignores',
+  },
+  {
+    name: 'chart-nested',
+    defect: 'a chart in a <figure class="card"> that has a <figcaption> of its own, next to a chart that stands alone',
+    source: deck(
+      slide(1, { body: '<div class="body"><figure class="card"><figure class="chart"><script type="application/json">{ "form": "bars", "width": 400, "height": 200, "data": [["Um", 3], ["Dois", 5]] }</script></figure><figcaption>Fonte: relatório</figcaption></figure></div>' }),
+      slide(2, { body: `<div class="body"><figure class="card"><p>Antes</p>${chart}</figure>${chart}</div>` })),
+    warnings: [],
+    count: 2,
+    slides: [{ charts: 1, captions: 1 }, { charts: 2 }],
+    fix: 'make assemble.py look inside a <figure> that is not a chart: the first </figure> after it is the end of the chart it holds, and a chart it never read stays in the deck as an unread declaration, with no warning',
   },
 ];
 

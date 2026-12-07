@@ -2658,6 +2658,21 @@ ROW_FIELDS = {
 }
 
 
+# What a line reads only with one count of series: (whether it is read with several, what to write
+# instead) -- the review of #271. `highlight_point` marks a point of the highlighted series, so it
+# needs several, and with one series `highlight` already names the point; `highlight_label`
+# rewrites the text beside the one highlighted point, which a chart of several series does not write.
+LINE_BY_SERIES = {
+    "highlight_point": (True, 'name the point in "highlight"'),
+    "highlight_label": (False, "it rewrites the text beside the highlighted point of a line with one series"),
+}
+
+
+def _several(spec):
+    """Whether a line declares several series, as the drawer counts them."""
+    return isinstance(spec.get("series"), list) and len(spec["series"]) > 1
+
+
 def unread(spec):
     """The fields of a spec that its form does not read, sorted -- each one is ignored -- and the
     keys of a row of `data` it does not read, as `data[0].color` (the first row that has it)."""
@@ -2665,6 +2680,8 @@ def unread(spec):
     if not isinstance(form, str) or form not in FORM_FIELDS:
         return []
     out = sorted(k for k in spec if k not in FORM_FIELDS[form])
+    if form == "line":
+        out = sorted(out + [k for k, (several, _) in LINE_BY_SERIES.items() if k in spec and several != _several(spec)])
     rows = spec.get("data")
     if isinstance(rows, list) and form in ROW_FIELDS:
         first = {}
@@ -2681,13 +2698,15 @@ def unread_notes(spec):
     """One sentence for what unread() finds, to follow «chart drawn, but »: a field that no form
     reads is dropped, and one that another form reads says which, so the author may change the form."""
     form = spec["form"]
-    nobody, elsewhere = [], []
+    nobody, elsewhere, count = [], [], []
     for name in unread(spec):
         if name.startswith("data["):
             readers = [f for f in FORMS if name.split(".", 1)[1] in ROW_FIELDS.get(f, ())]
         else:
             readers = [f for f in FORMS if name in FORM_FIELDS[f]]
-        if readers:
+        if form in readers:
+            count.append(name)          # this form reads it, only with the other count of series
+        elif readers:
             elsewhere.append(f'{name} (only {", ".join(readers)} {"does" if len(readers) == 1 else "do"})')
         else:
             nobody.append(name)
@@ -2697,6 +2716,9 @@ def unread_notes(spec):
                      f"coordinates and type size come from the kit")
     if elsewhere:
         notes.append(f"a {form} chart does not read {', '.join(elsewhere)} -- drop it, or declare the chart in the form that reads it")
+    for name in count:
+        notes.append(f"a line chart with {'several series' if _several(spec) else 'one series'} does not read {name} -- "
+                     f"{LINE_BY_SERIES[name][1]}")
     return notes
 
 

@@ -103,6 +103,9 @@ const CASES = [
       rawLine('[1, NaN, 3]'),
       `{"form": "spark", "values": [1, 2, Infinity]}`,
       [`{"form": "bars", "width": Infinity, "data": [["A", 5]]}`, /"width" and "height" must be numbers of pixels/],
+      // both sides of the box declared: the marked figure takes the declared size, which no NaN or Infinity can give (the review of #271)
+      [`{"form": "bars", "width": NaN, "height": 400, "data": [["A", 5]]}`, /"width" and "height" must be numbers of pixels/],
+      [`{"form": "bars", "width": 560, "height": Infinity, "data": [["A", 5]]}`, /"width" and "height" must be numbers of pixels/],
     ],
     refuses: /not a finite number/,
   },

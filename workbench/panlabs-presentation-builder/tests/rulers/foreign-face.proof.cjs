@@ -14,7 +14,14 @@
 // faces do have. And it reads what it did not: the ::marker of a list item, whose face is
 // the item's own, and the value of an <input>, which is no text node and paints in the
 // system's face of a form control.
+//
+// PLAIN HTML (#335). The kit sets <code>, <kbd>, <pre> and <samp> in Paper Mono, so a slide that
+// writes them as any page does is no longer accused of a font-family nobody wrote -- the quiet
+// plant below, that and the exit the repair names for a control, `font: inherit` on a <button>.
+// A bare <button> still paints in the face the machine gives a control, and the repair says
+// that one has no font-family to drop.
 const { rulerCase, conclude, plantInSlide, renderCheck, entriesOf, reporter, SKILL, SMOKE } = require('../proof_driver.cjs');
+const { quietCase, withSlide, slideOf, cards } = require('../hint_driver.cjs');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -89,6 +96,24 @@ failures.push(
     defect: 'slide 6 has a list whose marker, a middle dot, is painted in the serif of the list while the text is in Inter',
     plant: (source) => plantInSlide(source, 6, '<ul class="p-17" style="font-family: Georgia, serif; list-style-type: \'· \'"><li><span style="font-family: var(--sans)">primeiro</span></li><li><span style="font-family: var(--sans)">segundo</span></li></ul>'),
     expect: { slide: 6, measure: /^"·" painted in a face of the machine \(font-family: Georgia/ },
+  }),
+  // C-111: a control takes the machine's face, and the repair says so instead of sending the session after a font-family.
+  ...rulerCase({
+    ruler: 'foreign-face',
+    output: 'failures',
+    defect: 'slide 2 has a bare <button> in the face the machine gives a control',
+    plant: (source) => withSlide(source, 2, slideOf({ title: 'Um botão.', body: cards('<button class="p-17">Repetir</button>') })),
+    expect: { slide: 2, measure: /^"Reptir" painted in a face of the machine \(font-family: [^)]*\)$/ },
+  }),
+  // C-111: what the kit sets in Paper Mono, and the control that takes the font back, say nothing.
+  ...quietCase({
+    ruler: 'foreign-face',
+    defect: 'a <code>, a <kbd>, a <samp> and a <pre> with no font-family, and a <button> with font: inherit',
+    plant: (source) => withSlide(source, 2, slideOf({
+      title: 'Código e botão.',
+      body: cards('<span class="p-17">Rode <code>assemble.py</code> e aperte <kbd>n</kbd>: <samp>ok</samp>.</span><pre class="p-17">python3 assemble.py</pre><button class="p-17" style="font:inherit">Repetir</button>'),
+    })),
+    slide: 2,
   }),
   // C-048: the value of a form field is not a text node and paints in the system's face of a control.
   ...rulerCase({

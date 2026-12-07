@@ -49,7 +49,7 @@ function repertoire() {
 
 module.exports = {
   output: 'failure',
-  repair: "set the text in var(--sans) or var(--mono), the embedded Inter and Paper Mono, and drop the font-family written by hand -- a face of the machine is not in the file, and paints differently on every other one",
+  repair: "set the text in var(--sans) or var(--mono), the embedded Inter and Paper Mono, and drop the font-family written by hand -- a face of the machine is not in the file, and paints differently on every other one; a form control (<button>, <input>, <select>, <textarea>) has no font-family written by hand to drop, it takes the machine's own: give it font: inherit, or draw the box with a <div> (<code>, <kbd>, <pre> and <samp> the kit already sets in Paper Mono)",
 
   // In the page: for each face that painted a letter on this slide, the places it did,
   // the font-family they asked for and the letters it painted. The system face is ''.

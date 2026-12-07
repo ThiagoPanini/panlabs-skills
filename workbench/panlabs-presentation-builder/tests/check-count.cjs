@@ -18,7 +18,18 @@
 //     and 110, not the words of a note or of a chart declaration, not a quoted formula, not
 //     a plain negation, not two cards read as one sentence, not the kit-examples deck's slide 08
 //     contrast. The slide one word over reaches 111 only if the two spans of a stack count
-//     as two words, as the browser paints them. The words line is the render ruler's
+//     as two words, as the browser paints them;
+//   - THE FORMULA AS THE READER SEES IT (#333): broken by a <br>, split between the title and the
+//     subtitle, said in two sibling statements, with «e sim», «mas um», «não se trata de», «como
+//     também» or «mais do que», and in English («It's not X, it's Y», «More than X, they are Y»,
+//     «Not only X, but also Y») -- each pointed at once; a «mas» followed by a verb, two cards and
+//     two rows are not the formula;
+//   - THE WORD AS THE BROWSER PAINTS IT (#333): a tag that cuts a word (35<span>k</span>), a <wbr>,
+//     hidden, display:none, visibility:hidden, noscript and an svg's title and desc leave the slide
+//     at the line, quiet; boxes glued in the source (twelve .tag, a .tag beside text) are as many
+//     words as boxes, and the slide one over. The render ruler's own proof holds the two counts to
+//     each other on a painted deck (rulers/slide-words.proof.cjs); the title and subtitle repairs
+//     call 44 and 95 a density, and leave the line to the render check; The words line is the render ruler's
 //     WORDS_MAX (rulers/slide-words.json, drawn once for both): the two slides sit at it
 //     and one over it, so a count.py that draws a line of its own goes red here;
 //   - the exit code is 0 with hints, and the result has check.json's shape: deck, count,
@@ -267,6 +278,12 @@ function planted(run, label, repair) {
   const problems = shaped(run.result);
   if (!verdict(!problems.length, `${label}: count.json has check.json's shape`,
     `give count.json the shape of check.json -- deck, count, verdict, rulers, document, slides[{ n, failures, hints }], every entry { ruler, slide, place, measure }: ${problems.slice(0, 4).join('; ')}`)) return;
+  // The 44 and the 95 are the longest the owner approved, not the line the render holds (it holds about
+  // 55 and 105, by the text): the repair must not promise a line, which only the render check measures (#333).
+  const limits = run.result.rulers.filter((r) => ['title-length', 'subtitle-length'].includes(r.name));
+  verdict(limits.length === 2 && limits.every((r) => !/so it holds one line/.test(r.repair) && /render check/.test(r.repair)),
+    `${label}: the title and subtitle repairs call the limit a density, and leave the line to the render check`,
+    'make the repair of title-length and subtitle-length say 44 and 95 are the density of the approved slides, and that whether a line holds is for the render check (title-one-line) to say, never «so it holds one line»');
   const found = entries(run.result, 'hints');
   // A slide may hold several hints of one ruler (the English slide holds five): each want is
   // matched by its slide, its ruler, where it sits and its excerpt, and must be told once.

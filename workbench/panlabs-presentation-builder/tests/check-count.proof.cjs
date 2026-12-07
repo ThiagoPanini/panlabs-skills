@@ -133,6 +133,11 @@ const PLANTS = [
     fix: /make count\.py point slide-words at slide 25/,
   },
   {
+    defect: 'the title and subtitle repairs promise one line, which the render holds at about 55 and 105 characters',
+    plant: rewrite(', the density of the approved slides; whether it holds one line is for the render check to say', ', so it holds one line'),
+    fix: /make the repair of title-length and subtitle-length say 44 and 95 are the density/,
+  },
+  {
     defect: 'a hint moves the exit code, as if it were a failure',
     plant: rewrite("    report(result, out / 'count.json')\n    return 0\n", "    report(result, out / 'count.json')\n    return 1 if hints else 0\n"),
     fix: /make count\.py exit 0 whenever it counted: a hint never moves the exit code/,

@@ -12,7 +12,8 @@
 //
 // The title is the slide's .title, or its first h2 when the slide has none -- the h2 that
 // forgot its class (step-title reads it as the title, too); an h1 is a cover, a part or a
-// close, set on several lines by design, and is left alone.
+// close, set on several lines by design, and is left alone, and so is an h2 that carries a
+// display role of the kit (t-statement, t-close ...): the phrase of a slide with no title.
 //
 // The header strip is the third line it holds (#335): the label the assembler writes from
 // data-head sits beside the counter in one line of 1152 px, and a label of 147 characters broke
@@ -37,7 +38,9 @@ module.exports = {
     const titles = [...slide.querySelectorAll('.title')];
     const targets = titles.map((el) => ({ role: 'title', el }));
     if (!titles.length) {
-      const bare = slide.querySelector('h2');
+      // An h2 that carries a display role (t-statement, t-close, t-40 ...) is the phrase of a slide
+      // that has no title, set on as many lines as the kit gives it: it did not forget its class (#271).
+      const bare = [...slide.querySelectorAll('h2')].find((h) => ![...h.classList].some((c) => /^t-/.test(c)));
       if (bare) targets.push({ role: 'title', el: bare });
     }
     for (const el of slide.querySelectorAll('.subtitle')) targets.push({ role: 'subtitle', el });
@@ -46,15 +49,19 @@ module.exports = {
     for (const { role, el } of targets) {
       const box = el.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) continue;
-      // The lines: the painted rects of the contents, a new line each time the top moves
-      // down by more than half the letter.
+      // The lines: the painted rects of the contents, a new line each time the middle of a
+      // rect sits lower than the middle of the line's first by more than half the letter. The
+      // middle, not the top: a unit set small on the same baseline (`R$ mi` at 13 px beside a
+      // 44 px title) has its top 30 px under the big letter's and its middle 11 px, and the
+      // next line is a whole line-height down either way (#271).
       const range = document.createRange();
       range.selectNodeContents(el);
       const half = (parseFloat(getComputedStyle(el).fontSize) * stageScale) / 2;
+      const middle = (r) => (r.top + r.bottom) / 2;
       const rects = [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top);
       let lines = rects.length ? 1 : 0;
-      for (let i = 1, top = rects.length ? rects[0].top : 0; i < rects.length; i++) {
-        if (rects[i].top - top > half) { lines++; top = rects[i].top; }
+      for (let i = 1, at = rects.length ? middle(rects[0]) : 0; i < rects.length; i++) {
+        if (middle(rects[i]) - at > half) { lines++; at = middle(rects[i]); }
       }
       found.push({
         role,

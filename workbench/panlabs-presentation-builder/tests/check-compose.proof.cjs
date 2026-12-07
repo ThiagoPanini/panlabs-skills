@@ -32,6 +32,13 @@ const run = (skill) => {
 
 const PLANTS = [
   {
+    defect: 'the report reads a block whose words painted no line, so a textarea\'s text breaks it and the check has no verdict',
+    file: 'compose.cjs',
+    from: '.filter(([, words]) => words.length)',
+    to: '',
+    fix: /the check wrote no check\.json \(exit 4\)[\s\S]*the composition report broke measuring slide 2[\s\S]*left out of the report, never read/,
+  },
+  {
     defect: 'the report never lists a block that wraps, so the break before «de vaga» is invisible',
     file: 'compose.cjs',
     from: 'for (const b of m.wrapped.slice(0, WRAPPED_MAX)) {',

@@ -18,6 +18,10 @@
 //   - it gives the vertical bands: where the head ends and how far the body's ink sits under it
 //   - it counts the blocks of one line, and says nothing of a verdict
 //   - the terminal carries the report before the verdict, and the verdict stays the last line
+//   - (#271, the review of the code) the same slide holds text the browser keeps and paints no
+//     line of -- a <textarea>'s value, an <option> of a closed <select>, a <canvas>'s fallback --
+//     and the report is still written: such a block has no line to report, so it is left out
+//     of the report instead of breaking it (the check exited 4, with no verdict)
 //
 // Deliberately not measured: the thresholds of any ruler -- the report judges nothing -- and
 // the wording past the key terms above.
@@ -41,12 +45,18 @@ const body = [
   '</div>',
 ].join('\n');
 
-const source = changeSlide(fs.readFileSync(SMOKE, 'utf8'), 2, () => slideOf({ title: 'Um slide plantado.', subtitle: 'O relatório diz como ele quebra.', body }));
+// Text with no painted line, under the body, in a strip of its own that moves nothing above it.
+const unpainted = '<div style="flex:none;height:44px;display:flex;gap:16px;overflow:hidden;margin-top:12px">'
+  + '<textarea style="font:inherit;font-size:16px;width:360px;height:36px;resize:none">Um texto num campo de texto.</textarea>'
+  + '<select style="font:inherit;font-size:16px"><option>Uma opção da lista</option></select>'
+  + '<canvas width="200" height="36">Texto de reserva do canvas.</canvas></div>';
+
+const source = changeSlide(fs.readFileSync(SMOKE, 'utf8'), 2, () => slideOf({ title: 'Um slide plantado.', subtitle: 'O relatório diz como ele quebra.', body: `${body}\n${unpainted}` }));
 const scratch = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), 'check-compose-'));
 const run = renderCheck(skill, scratch, source);
 if (!run.result) {
   red(`the check wrote no check.json (exit ${run.code}): ${run.out.trim().split('\n').slice(-2).join(' | ')}`,
-    'make check.cjs finish on the planted deck and write photos/check.json');
+    'make check.cjs finish on the planted deck and write photos/check.json -- a block of text the browser paints no line of (a textarea, a canvas fallback) is left out of the report, never read');
   console.log('check-compose: RED (1)');
   process.exit(1);
 }

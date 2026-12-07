@@ -36,6 +36,27 @@ module.exports = {
         if (url.split(/[?#]/)[0] !== self) found.push({ url, place });
       } catch (e) { /* not a URL */ }
     };
+    // The URL of each candidate of a srcset, as the browser reads it: a run with no space, never cut
+    // at a comma inside it (a data: URI holds one), where a comma that ends the run is the separator
+    // and one after the descriptors, outside parentheses, is too (#271).
+    const candidates = (srcset) => {
+      const text = String(srcset || '');
+      const out = [];
+      for (let i = 0; i < text.length;) {
+        while (i < text.length && /[\s,]/.test(text[i])) i += 1;
+        let end = i;
+        while (end < text.length && !/\s/.test(text[end])) end += 1;
+        const run = text.slice(i, end);
+        if (run) out.push(run.replace(/,+$/, ''));
+        i = end;
+        if (run.endsWith(',')) continue;
+        for (let depth = 0; i < text.length && !(text[i] === ',' && depth <= 0); i += 1) {
+          if (text[i] === '(') depth += 1;
+          else if (text[i] === ')') depth -= 1;
+        }
+      }
+      return out;
+    };
     const urlsIn = (value) => [...String(value || '').matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)].map((m) => m[2]);
     const props = ['background-image', 'mask-image', '-webkit-mask-image', 'list-style-image', 'border-image-source', 'content', 'cursor'];
     const families = new Set();
@@ -44,7 +65,7 @@ module.exports = {
       for (const attr of ['src', 'poster']) add(el.getAttribute(attr), label(el));
       if (tag === 'object') add(el.getAttribute('data'), label(el));
       if (['link', 'use', 'image', 'feimage'].includes(tag)) add(el.getAttribute('href') || el.getAttribute('xlink:href'), label(el));
-      for (const part of (el.getAttribute('srcset') || '').split(',')) add(part.trim().split(/\s+/)[0], label(el));
+      for (const url of candidates(el.getAttribute('srcset'))) add(url, label(el));
       for (const pseudo of [null, '::before', '::after']) {
         const style = getComputedStyle(el, pseudo);
         for (const prop of props) for (const u of urlsIn(style.getPropertyValue(prop))) add(u, `${label(el)}${pseudo || ''} ${prop}`);

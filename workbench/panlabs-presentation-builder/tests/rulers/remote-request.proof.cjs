@@ -16,6 +16,13 @@
 // And one guard against the cure being worse than the disease: a deck in a folder with a
 // space in its name, with a <use href="#id"> inside it, is the deck pointing at itself and
 // stays clean.
+//
+// And one from the review of the code (#271): a srcset carries a data: image as the repair of
+// this very ruler asks. The URI holds a comma (`data:image/png;base64,iVBOR...`), so a srcset
+// cut at every comma left the base64 tail as a path beside the deck, and the ruler accused the
+// image that was already embedded. The plant holds the embedded candidates -- in an <img> and in
+// a <picture> -- beside one candidate that really is remote, after a data: one: only that one
+// is accused, with its own URL.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -74,6 +81,29 @@ function theDeckItself() {
   return failures;
 }
 
+// A srcset whose candidates are data: images, the commas of their URIs inside them, beside one
+// remote candidate after them.
+function embeddedSrcset() {
+  const { failures, check } = reporter();
+  const root = fs.mkdtempSync(path.join(process.env.OUTPUT_DIR || os.tmpdir(), 'remote-request-proof-'));
+  const real = fs.readFileSync(SMOKE, 'utf8');
+  const data = `data:image/png;base64,${PNG.toString('base64')}`;
+  console.log('   planting: slide 3 embeds its srcset candidates as data: images, and names one remote candidate after them');
+  const planted = plantInSlide(real, 3,
+    `<img class="planted" src="${data}" srcset="${data} 2x" alt="" width="40" height="40">`
+    + `<picture><source srcset="${data} 1x, ${data} 2x"><img class="planted" src="${data}" alt="" width="40" height="40"></picture>`
+    + `<img class="planted" src="${data}" srcset="${data} 1x, https://example.invalid/planted.png 2x" alt="" width="40" height="40">`);
+  const run = renderCheck(SKILL, path.join(root, 'srcset'), planted);
+  const accused = mine(run);
+  check(planted !== real && run.result,
+    'planted: the srcsets carry the embedded candidates and one remote one',
+    `make check.cjs finish on the planted deck: ${gist(run.out)}`);
+  check(run.result && accused.length === 1 && accused[0].slide === 3 && accused[0].measure === 'https://example.invalid/planted.png' && run.code === 1,
+    `accused: only the remote candidate, by its own URL, and the check exits ${run.code} (expected 1)`,
+    `make rulers/remote-request.cjs read a srcset as the browser does -- the URL of a candidate is the run without a space, so the comma inside a data: URI is not a separator, and a candidate after one is still read (it said: ${JSON.stringify(accused.slice(0, 3))})`);
+  return failures;
+}
+
 const failures = [
   ...rulerCase({
     ruler: 'remote-request',
@@ -100,5 +130,6 @@ const failures = [
   }),
   ...besideTheDeck(),
   ...theDeckItself(),
+  ...embeddedSrcset(),
 ];
 conclude('remote-request', failures);

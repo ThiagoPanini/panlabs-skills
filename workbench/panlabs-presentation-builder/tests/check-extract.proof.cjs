@@ -29,7 +29,8 @@
 // box glued to its sentence, and text moved or deleted by a tracked change printed as well.
 //
 // And one per way the reader's entry used to fail the session that came in through it (#340):
-// a Python run with -I told that pypdf is not on the machine, a .pptx (or a macro-enabled
+// a Python run with -I told that pypdf is not on the machine, a machine without pypdf sent to pip
+// (or to uv when it has none) instead of the one way out the owner decided on 07/12/2026, a .pptx (or a macro-enabled
 // twin) refused as a format with no way out, the notes, the hidden mark, the slide number,
 // a group, a chart and a blank slide of a deck lost, an old .doc refused without saying what
 // to save it as, a password and a file under another's name called damaged, a stream broken
@@ -73,6 +74,30 @@ prove({
   defect: 'a machine without pypdf is not told that pypdf is what it lacks',
   plant: rewrite('        isolated = sys.flags.isolated or', '        return ""\n        isolated = sys.flags.isolated or'),
   fix: /make extract\.py exit 3 and name pypdf as the tool this machine lacks/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a machine without pypdf is sent to pip instead of uv run --with pypdf',
+  plant: rewrite('uv run --with pypdf python3 extract.py <file>', 'python3 -m pip install --user pypdf --break-system-packages'),
+  fix: /make extract\.py point a machine without pypdf to uv run --with pypdf python3 extract\.py <file>/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a machine without pypdf and without uv is told to run uv anyway',
+  plant: rewrite('if shutil.which("uv"):', 'if True:'),
+  fix: /make extract\.py say, when uv is not on the machine either, that uv is missing/,
+});
+
+prove({
+  ruler,
+  real,
+  defect: 'a machine without pypdf and without uv is sent to pip, with no word to whoever asked',
+  plant: rewrite('"and tell whoever asked for the file that its text could not be read"', '"and run python3 -m pip install --user pypdf"'),
+  fix: /make extract\.py say, when uv is not on the machine either, that uv is missing/,
 });
 
 prove({

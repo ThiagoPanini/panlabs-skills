@@ -71,7 +71,8 @@
 //   hints     a hint is a line of the delivery note, never a gate (#332): step 6 says a hint does not open a
 //             pass (only a failure or the look does), says it is corrected only inside a pass already open and
 //             that otherwise it goes to one line of the delivery note, and keeps the hint of a kit rule
-//             (gradient, off-accent-hue) as the exception that is fixed with no pass of its own; step 7's item of
+//             (gradient, off-accent-hue, off-kit-style) as the exception that is fixed with no pass of its own, asked
+//             for or not (07/12/2026); step 7's item of
 //             the hint that was left takes one line per slide, with the reason only when the hint was judged
 //             and kept on purpose; and (review of #332) the reading of facts, narrative and jargon opens a pass
 //             as the failure and the look do, and the ready contrast and the long note the machine points at are
@@ -472,6 +473,12 @@ function judgeHints(bodies) {
   if (!/leitura/i.test(machine) || !/defeito/i.test(machine)) {
     out.push('hints: the ready contrast and the long note that the machine points at are hints only to the machine -- say in "Corrigir e repetir" that ' +
       'the reading of jargon and narrative confirms them, and that what it confirms is a defect that opens a pass, not only a line of the delivery note');
+  }
+  // The owner's decision of 07/12/2026: every hint of a kit rule opens a pass, asked for or not, the style
+  // the session wrote itself included (off-kit-style).
+  if (!/off-kit-style/.test(kit) || !/sem pedido/i.test(kit)) {
+    out.push('hints: every hint of a kit rule opens a pass, asked for or not -- say in "Corrigir e repetir" that gradient, off-accent-hue and off-kit-style are ' +
+      'fixed with a request or without one, the style the session wrote itself included');
   }
   const left = lines(7).find((line) => /^\d+\.\s.*indício que sobrou/i.test(line)) || '';
   if (!/(^|[^\p{L}])linha([^\p{L}]|$)/iu.test(left) || !/só quando/i.test(left)) {

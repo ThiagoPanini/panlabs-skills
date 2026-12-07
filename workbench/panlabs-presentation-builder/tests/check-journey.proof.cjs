@@ -28,10 +28,10 @@
 // that never ends at a clean check, the defect only the eye saw with no place in the note, the critique round
 // without the sheet, and the examples read by their sheets first.
 // The hints family (#332) plants a hint that is a gate again: the sentence "Indício não abre passe" cut out of step 6, the
-// hint left with no line of the delivery note to go to, the hint of a kit rule that waits for the note with the others, and
-// the item of step 7 that asks a reason for every hint that was left. And, from the review of #332, the reading with no pass
-// of its own (step 6 gives the pass to the failure and the look only) and the ready contrast and the long note that stay a
-// line of the note once the reading has confirmed them.
+// hint left with no line of the delivery note to go to, the hint of a kit rule that waits for the note with the others, the
+// hint of a kit rule fixed only when a request asked for it, and the item of step 7 that asks a reason for every hint that was left.
+// And, from the review of #332, the reading with no pass of its own (step 6 gives the pass to the failure and the look only) and
+// the ready contrast and the long note that stay a line of the note once the reading has confirmed them.
 const fs = require('fs');
 const path = require('path');
 const { proofCase, conclude, SKILL } = require('./proof_driver.cjs');
@@ -425,6 +425,11 @@ const PLANTS = [
     defect: 'step 6 never says that the ready contrast and the long note the machine points at are defects once the reading confirms them, so a title with the formula leaves as a line of the note',
     plant: withoutInStep(6, /^- O contraste pronto que a contagem aponta/),
     fix: /hints: the ready contrast and the long note that the machine points at are hints only to the machine -- say in "Corrigir e repetir" that the reading of jargon and narrative confirms them/,
+  },
+  {
+    defect: 'step 6 fixes the hint of a kit rule only when a request asked for it, so the forbidden style the session wrote itself ships',
+    plant: editInStep(6, (line) => (/gradient/.test(line) ? line.replace(/`off-kit-style`/g, '`gradient`').replace(/ou sem pedido/gi, '') : line)),
+    fix: /hints: every hint of a kit rule opens a pass, asked for or not -- say in "Corrigir e repetir" that gradient, off-accent-hue and off-kit-style are fixed with a request or without one/,
   },
   {
     defect: 'step 7 asks a reason for every hint that was left, so the session fixes it to avoid writing the reason',

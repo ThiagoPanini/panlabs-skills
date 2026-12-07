@@ -88,6 +88,7 @@ import importlib.machinery
 import logging
 import os
 import re
+import shutil
 import site
 import sys
 import unicodedata
@@ -1121,19 +1122,22 @@ def _pdf(path, warn):
                 "runs isolated (-I, -s and -S keep the user's own packages out): run this again "
                 "without the flag, as python3 extract.py <file>"
             )
-        how = ("get it without touching the system's Python (uv run --with pypdf python3 extract.py "
-               "<file>, or python3 -m pip install --user pypdf, with --break-system-packages when the "
-               "system manages that Python)")
+        # the one way to read it is uv, which installs nothing; without uv the session reports
+        # that it could not read the file, and installs nothing either
+        if shutil.which("uv"):
+            how = ("read it through uv, which installs nothing on the machine: "
+                   "uv run --with pypdf python3 extract.py <file>" + (", without -I, -s or -S" if isolated else ""))
+        else:
+            how = ("uv is not on this machine either, so nothing here can read the PDF: install nothing, "
+                   "and tell whoever asked for the file that its text could not be read")
         if isolated:
             raise Absent(
                 f"pypdf cannot be imported by this Python ({sys.executable}), which runs isolated "
-                f"(-I, -s and -S keep the user's own packages out): {how}, and run this again without "
-                "the flag, or copy the passage you need by hand"
+                f"(-I, -s and -S keep the user's own packages out): {how}"
             )
         raise Absent(
             f"pypdf cannot be imported by this Python ({sys.executable}), and a PDF's text is not "
-            f"something the standard library can read: {how}, and run this again, or copy the "
-            "passage you need by hand"
+            f"something the standard library can read: {how}"
         )
     # pypdf narrates the repairs it makes to a slightly broken file; the text is the answer.
     logging.getLogger("pypdf").setLevel(logging.ERROR)

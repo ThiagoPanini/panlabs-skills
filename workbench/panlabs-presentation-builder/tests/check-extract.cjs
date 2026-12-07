@@ -186,6 +186,27 @@ function withoutPypdf(name, scratch) {
   verdict(got.code === 3 && got.out.trim() === '' && /pypdf/.test(got.err),
     `${name} without pypdf: exit 3 naming pypdf (exit ${got.code})`,
     `make extract.py exit 3 and name pypdf as the tool this machine lacks -- it said ${quote(got.err.split('\n').pop() || got.out.trim())}`);
+  // THE WAY OUT IS ONE (the owner, 07/12/2026): uv, which installs nothing, and with no uv a word to
+  // whoever asked -- never pip, never --user, never --break-system-packages. Both machines are made
+  // here, a PATH with a uv on it and a PATH with Python alone, so the check does not depend on this one.
+  const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+  const machine = (label, withUv) => {
+    const bin = path.join(scratch, `${label}-${name}-bin`);
+    fs.mkdirSync(bin, { recursive: true });
+    fs.symlinkSync(python, path.join(bin, 'python3'));
+    if (withUv) fs.writeFileSync(path.join(bin, 'uv'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    return read(path.join(MATERIAL, name), { PYTHONPATH: shadow, PATH: bin });
+  };
+  const installs = /\bpip\b|--user|--break-system-packages/;
+  const withUv = machine('with-uv', true);
+  verdict(withUv.code === 3 && /uv run --with pypdf python3 extract\.py/.test(withUv.err) && !installs.test(withUv.err),
+    `${name} without pypdf, with uv on the machine: it points at uv run --with pypdf and at nothing that installs`,
+    `make extract.py point a machine without pypdf to uv run --with pypdf python3 extract.py <file>, and to no pip, no --user and no --break-system-packages -- it said ${quote(withUv.err.split('\n').pop() || withUv.out.trim())}`);
+  const noUv = machine('no-uv', false);
+  verdict(noUv.code === 3 && /uv is not on this machine/.test(noUv.err) && /tell whoever asked/.test(noUv.err)
+      && !installs.test(noUv.err) && !/uv run/.test(noUv.err),
+    `${name} without pypdf and without uv: it says uv is missing and that whoever asked is told, with nothing to install`,
+    `make extract.py say, when uv is not on the machine either, that uv is missing and that whoever asked for the file is told it could not be read, with nothing to install and no uv run to try -- it said ${quote(noUv.err.split('\n').pop() || noUv.out.trim())}`);
 }
 
 function nowhere(scratch) {

@@ -1,51 +1,22 @@
-# Domain Docs
+# Documentos de domínio
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+Onde está o vocabulário e onde estão as decisões deste repositório, e como as skills de engenharia os usam. O contexto é único.
 
-## Before exploring, read these
+## Antes de explorar
 
-- **`CONTEXT.md`** at the repo root, or
-- **`CONTEXT-MAP.md`** at the repo root if it exists — it points at one `CONTEXT.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`** — read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- Leia o `GLOSSARY.md`, na raiz.
+- Leia em `docs/adr/` os ADRs da área em que você vai mexer. O nome do arquivo diz o assunto.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+## Fale a língua do glossário
 
-## File structure
+Título de issue, spec, commit, documento: use o termo como o `GLOSSARY.md` o define, e não o que ele manda evitar. Se o conceito não está lá, ou o repositório não fala assim, ou falta um termo: nesse caso, acrescente-o pela `/domain-modeling`.
 
-Single-context repo (most repos):
+## Aponte o conflito com um ADR
 
-```
-/
-├── CONTEXT.md
-├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
-└── src/
-```
+Se o que você propõe contraria um ADR, diga isso às claras, em vez de passar por cima:
 
-Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
+> _Contraria o ADR 0002 (nenhuma doutrina de teste), mas vale reabrir porque…_
 
-```
-/
-├── CONTEXT-MAP.md
-├── docs/adr/                          ← system-wide decisions
-└── src/
-    ├── ordering/
-    │   ├── CONTEXT.md
-    │   └── docs/adr/                  ← context-specific decisions
-    └── billing/
-        ├── CONTEXT.md
-        └── docs/adr/
-```
+## Escreva o ADR novo
 
-## Use the glossary's vocabulary
-
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
-
-If the concept you need isn't in the glossary yet, that's a signal — either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
-
-## Flag ADR conflicts
-
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
-
-> _Contradicts ADR-0007 (event-sourced orders) — but worth reopening because…_
+Um arquivo por decisão, com o próximo número livre e o nome em inglês: `docs/adr/<NNNN>-<slug>.md`. Um ou dois parágrafos, com o que se decidiu e por quê. Só vira ADR a decisão que é cara de desfazer, que surpreende quem chega e que teve alternativa de verdade.

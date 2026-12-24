@@ -1,15 +1,13 @@
-# Triage Labels
+# Labels de triagem
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+As skills de engenharia falam em cinco papéis de triagem. Aqui cada label tem o nome do próprio papel.
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| Papel na skill | Label no tracker | Quer dizer |
+| --- | --- | --- |
+| `needs-triage` | `needs-triage` | o dono precisa avaliar |
+| `needs-info` | `needs-info` | espera informação de quem abriu |
+| `ready-for-agent` | `ready-for-agent` | especificada por inteiro; um agente pode pegar sozinho |
+| `ready-for-human` | `ready-for-human` | precisa de uma pessoa para implementar |
+| `wontfix` | `wontfix` | não será feita |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
-
-Edit the right-hand column to match whatever vocabulary you actually use.
+A `/triage` usa também `bug` e `enhancement`, como categoria. O repositório não as guarda: crie a que faltar antes de usá-la, com `gh label create "<nome>"`.

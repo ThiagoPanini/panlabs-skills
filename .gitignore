@@ -1,56 +1,11 @@
-# Worktrees do Claude Code — checkouts DESTE repo dentro dele mesmo.
-#
-# `EnterWorktree` cria worktrees git sob `.claude/worktrees/`, e como o diretório
-# fica dentro da árvore de trabalho ele aparecia como untracked: 4 checkouts,
-# 568 arquivos, 39 MB. Commitá-los duplicaria o repo dentro de si e quebraria em
-# qualquer clone — a ligação de um worktree é metadado local da máquina.
-#
-# ⚠️ IGNORAR NÃO É PRESERVAR, e este comentário já mentiu uma vez. Ele nomeava
-# quatro branches (`prototipos/q14`, `prototipos/q16`, `prototipos/q18`,
-# `worktree-catalogo-shapes-aws`) e garantia que "nada se perde" — mas os
-# worktrees foram REAPROVEITADOS para outras branches, e no #62 três deles
-# estavam em `issue-34`, `issue-36` e `issue-37` com 12 commits que não existiam
-# em remoto nenhum. Um `rm -rf` teria levado os doze.
-#
-# Nomear branch aqui envelhece. A garantia é a consulta, e ela mora na doutrina
-# (`docs/agents/workflow.md` § A aterrissagem):
-#
-#     git branch -vv | grep -v '\[origin/'    # commit local sem remoto nenhum
-#     git branch -r --merged origin/main      # o complemento: já pode sair
-#
-# ⚠️ Só `worktrees/`, não `.claude/` inteiro: configuração de projeto (settings,
-# skills, agentes) mora ali e é para ser versionada.
-.claude/worktrees/
+# Configuração local de agente: nada específico de um agente é versionado.
+.claude/
+.agents/skills/
 
-# `output/` da skill de diagramas e RASCUNHO: e onde `tests/run.sh` escreve o
-# corpus gerado e o render. Determinista — `node tools/generate-themes.cjs` e o
-# proprio `run.sh` reconstroem byte a byte.
-#
-# Nao existe mais copia versionada dele. Ate o #62 este comentario apontava para
-# `docs/aws-diagrams/corpus/` como "a evidencia renderizada que vale a pena
-# olhar"; o #62 mediu e ela nao valia — 4 de 4 modelos regenerados divergiam do
-# commitado, e nada na regua comparava os dois. Render versionado que ninguem
-# compara nao e evidencia, e envelhece em silencio. O que prova o render e a
-# camada 7 da regua, rodando.
+# Rascunho gerado pela panlabs-aws-diagrams.
 skills/panlabs-aws-diagrams/output/
 
-.claude/settings.local.json
 tmp/
 
-# O bytecode do Python. Entrou junto com a `panlabs-presentation-builder` antiga,
-# a primeira skill da casa cujo motor era Python: rodar o construtor uma vez
-# deixava `engine/__pycache__/` na árvore, e ele estava sendo apanhado por um
-# `git add` de diretório. A skill saiu no #273 e a regra ficou: ela vale para
-# qualquer Python que rodar nesta árvore.
 __pycache__/
 *.pyc
-
-.agents/skills/
-.claude/skills/
-
-# O lock de tarefas agendadas do harness. Estado de runtime de UMA sessão — ele
-# carrega `sessionId`, `pid` e o instante em que a sessão pegou o lock, e some
-# de sentido em qualquer outra máquina. Apareceu como não rastreado na limpeza
-# do #235, ao lado do `settings.local.json` que já estava aqui pelo mesmo
-# motivo: o que a sessão escreve sobre si mesma nunca é do repositório.
-.claude/scheduled_tasks.lock

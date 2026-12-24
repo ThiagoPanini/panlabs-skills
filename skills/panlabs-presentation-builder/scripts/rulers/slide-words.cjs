@@ -1,4 +1,4 @@
-// Ruler: a slide with too many words (#287). kit/KIT.md, «Pouco texto»: the slide is
+// Ruler: a slide with too many words (#287). assets/kit/KIT.md, «Pouco texto»: the slide is
 // carried by the figure, not by text. A slide that shows over WORDS_MAX words is a HINT;
 // the self-review judges what to cut. The approved slides top out at 96 words among the
 // kit's examples (23-showcase-type) and 110 in the deck that proved the kit, so 110 does

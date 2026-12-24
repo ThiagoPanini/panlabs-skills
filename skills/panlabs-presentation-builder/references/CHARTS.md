@@ -12,7 +12,7 @@ O SVG sai estático dentro do arquivo único, sem biblioteca de gráfico. Cada m
 
 Declaração que não dá para desenhar (forma que não existe, destaque que não casa com nenhum rótulo, campo obrigatório faltando) não para a montagem: sai um `warning:` que diz o que trocar, e o lugar do gráfico fica marcado no slide, no tamanho declarado. Campo que a forma não lê também vira aviso, seja um que nenhuma forma lê, como `color` ou `x0`, seja um que é de outra forma, como `sides` num `bars`, seja uma chave de linha de `data` que a forma não usa, como `data[0].color`: o gráfico sai desenhado e o campo é ignorado.
 
-Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --check < spec.json` imprime o SVG e audita o desenho pela largura estimada (texto fora da caixa, texto encostado em outro). Declaração que não dá para desenhar sai com código 2 e uma linha dizendo o que trocar, e isso vale para um tipo errado (`decimals` fora de um inteiro de 0 a 10, `x` que não é lista, `NaN` ou `Infinity` num valor, `null` numa forma que não o aceita), que nunca vira traceback. Sai com código 1 quando o desenho saiu mas a auditoria tem o que dizer: texto fora da caixa, o que o desenhador deixou de escrever e o campo que a forma ignora, as mesmas frases que o montador avisa.
+Para conferir uma declaração sozinha, da pasta da skill: `python3 scripts/charts.py --check < spec.json` imprime o SVG e audita o desenho pela largura estimada (texto fora da caixa, texto encostado em outro). Declaração que não dá para desenhar sai com código 2 e uma linha dizendo o que trocar, e isso vale para um tipo errado (`decimals` fora de um inteiro de 0 a 10, `x` que não é lista, `NaN` ou `Infinity` num valor, `null` numa forma que não o aceita), que nunca vira traceback. Sai com código 1 quando o desenho saiu mas a auditoria tem o que dizer: texto fora da caixa, o que o desenhador deixou de escrever e o campo que a forma ignora, as mesmas frases que o montador avisa.
 
 ## Cor e destaque
 
@@ -24,7 +24,7 @@ Para conferir uma declaração sozinha, da pasta da skill: `python3 charts.py --
 ## Campos comuns
 
 - `form`: uma das nove formas abaixo.
-- `width`, `height`: a caixa, em px. O padrão é 1152 × 400, a altura que cabe sob o subtítulo com a linha de fonte e uma folga, e não a área útil inteira, que tem 448 px (417 com linha de fonte, como diz `kit/KIT.md`): num slide sem linha de fonte declare até 448, e com ela até 417 (`spark`: 320 × 80). O gráfico ocupa a caixa toda, e o tipo encolhe sozinho em caixa pequena.
+- `width`, `height`: a caixa, em px. O padrão é 1152 × 400, a altura que cabe sob o subtítulo com a linha de fonte e uma folga, e não a área útil inteira, que tem 448 px (417 com linha de fonte, como diz `assets/kit/KIT.md`): num slide sem linha de fonte declare até 448, e com ela até 417 (`spark`: 320 × 80). O gráfico ocupa a caixa toda, e o tipo encolhe sozinho em caixa pequena.
 - `highlight`: o rótulo da categoria, ou o nome da série, que leva o acento. Tem de ser igual a um rótulo do dado. Uma lista destaca mais de um: o primeiro leva o acento, os outros ficam em branco, o resto em cinza.
 - `accent`: `false` quando o acento do slide já foi gasto fora do gráfico. O destaque passa a ser branco.
 - `unit`: a unidade, escrita uma vez. `"%"`, `"×"` e `"°"` colam no número, `"R$"` vem antes (numa faixa, antes dos dois números: «R$ 95 a R$ 300»), o resto vem depois com espaço (`"kB"`, `"h"`). Um multiplicador (`"k"`, `"M"`, `"B"`) não é unidade: declarado em `unit`, cola no número como o `suffix` («46k», não «46 k»).

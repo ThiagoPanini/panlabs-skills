@@ -19,9 +19,9 @@
 #   unread(spec: dict) -> list       the spec's fields, and the keys of its rows, that its form does not read
 #   unread_notes(spec: dict) -> list one sentence for what unread() finds, the one the assembler warns with
 #   advice(spec: dict) -> list       one sentence for each thing the drawing hides (#323)
-#   python3 charts.py [--lang en] < spec.json
+#   python3 scripts/charts.py [--lang en] < spec.json
 #                                    prints the SVG
-#   python3 charts.py --check < spec.json
+#   python3 scripts/charts.py --check < spec.json
 #                                    also audits the drawing (text outside the box, text touching
 #                                    text, what it left out, a field it ignores) on stderr, exit 1
 #
@@ -49,7 +49,7 @@
 #     never a fact the declaration does not hold (see CONTEXTS).
 #
 # Forms: bars, columns, line, share, slope, waterfall, diverging, range, spark.
-# The spec of each form is documented in CHARTS.md, next to this file.
+# The spec of each form is documented in references/CHARTS.md.
 
 import json
 import math
@@ -380,7 +380,7 @@ def name_lines(form, labels, room, size, floor, weight=400):
 # Every mark and word the drawer writes by itself comes from one of these two tables: the
 # decimal and thousands marks, the connector of a range, the tooltip's context line, the
 # form's name in the accessible label. The table is the deck's language, chosen as
-# kit/stage.js chooses its key list: Portuguese for a lang that starts with pt (pt, pt-BR,
+# assets/kit/stage.js chooses its key list: Portuguese for a lang that starts with pt (pt, pt-BR,
 # pt-PT), English for any other. What the author wrote -- labels, `about`, `text`, notes --
 # stays as written. The assembler hands the deck's lang to draw(); a spec drawn on its
 # own is in the language of a deck that names none, pt-BR.

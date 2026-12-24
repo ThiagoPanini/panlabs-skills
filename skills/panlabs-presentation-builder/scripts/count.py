@@ -2,8 +2,8 @@
 """The count without a browser (#284): reads a deck source before it is assembled and counts
 what the text alone can count, slide by slide.
 
-    python3 count.py <deck>/source.html               writes <deck>/count.json
-    python3 count.py <deck>/source.html <out-dir>     writes <out-dir>/count.json
+    python3 scripts/count.py <deck>/source.html               writes <deck>/count.json
+    python3 scripts/count.py <deck>/source.html <out-dir>     writes <out-dir>/count.json
 
 It serves twice. Before assembly it catches the long title the render would only show
 after a correction pass; on a machine with no browser it is the only check there is, and
@@ -38,7 +38,7 @@ what the source says is what the browser paints: a tag that cuts a word with no 
 does not paint -- hidden, display:none, visibility:hidden, noscript, an svg's title and desc --
 is not counted; two elements side by side with no space between them are two words (a stack of
 boxes), and so is an element the kit paints as a box inside the line (the .tag, the code's .ln,
-read from kit/kit.css) or as a block (the small of a .node or a .card, the code's .hl, a child of a
+read from assets/kit/kit.css) or as a block (the small of a .node or a .card, the code's .hl, a child of a
 .rows -- a child, not a descendant: the b inside a cell is still inline -- read from the same file), or
 as a line of its own by its style attribute (<span style="display:block">, a line inside one thought,
 as a <br> is): the words around it do not glue to it. Where only the page's own stylesheet knows -- two inline spans with nothing between them, painted
@@ -53,8 +53,8 @@ THE EXIT CODE NEVER SAYS FAILURE:
   0  counted, hints or not
   2  usage: no source at that path, or no <section> in it
   4  the count itself broke
-It opens no browser and reads the source, the words line in rulers/slide-words.json and the kit's
-stylesheet beside it (the classes it paints as boxes): Python's standard library only.
+It opens no browser and reads the source, the words line in scripts/rulers/slide-words.json and the kit's
+stylesheet in assets/kit/kit.css (the classes it paints as boxes): Python's standard library only.
 """
 import html.parser
 import json
@@ -64,7 +64,7 @@ from pathlib import Path
 
 TITLE_MAX = 44
 SUBTITLE_MAX = 95
-# The words-per-slide ceiling is the render ruler's, drawn once in rulers/slide-words.json.
+# The words-per-slide ceiling is the render ruler's, drawn once in scripts/rulers/slide-words.json.
 WORDS_MAX = json.loads((Path(__file__).resolve().parent / 'rulers' / 'slide-words.json').read_text(encoding='utf-8'))['WORDS_MAX']
 
 RULERS = [
@@ -85,7 +85,7 @@ WORD = re.compile(r'[^\W_](?:[^\W_]|[.,:×%-])*')
 # and the word is one; where it touches another element (`<span class="t-26">…</span><span
 # class="p-20">…`, the kit's stacks) the browser paints two boxes, and they are two words; and an
 # element the kit paints as a box inside the line (inline-block: the .tag, the code's .ln, read
-# from kit/kit.css) is a box wherever it sits, and one it paints as a block (the small of a .node,
+# from assets/kit/kit.css) is a box wherever it sits, and one it paints as a block (the small of a .node,
 # the code's .hl) is not an inline element at all. An svg's tspan only ever runs on.
 EDGE = '\0'
 JOIN = '\1'
@@ -97,7 +97,7 @@ VOID = {'area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'par
 UNREAD = {'script', 'style', 'template', 'noscript'}
 NOT_PAINTED = re.compile(r'display\s*:\s*none|visibility\s*:\s*hidden', re.I)
 INLINE_BOX = re.compile(r'display\s*:\s*inline-(?:block|flex|grid|table)', re.I)
-KIT_CSS = Path(__file__).resolve().parent / 'kit' / 'kit.css'
+KIT_CSS = Path(__file__).resolve().parent.parent / 'assets' / 'kit' / 'kit.css'
 
 
 def kit_boxes():
@@ -402,7 +402,7 @@ def report(result, out):
 
 def main(argv):
     if len(argv) not in (1, 2) or not Path(argv[0]).is_file():
-        print('usage: python3 count.py <deck>/source.html [<out-dir>] -- name a deck source that exists',
+        print('usage: python3 scripts/count.py <deck>/source.html [<out-dir>] -- name a deck source that exists',
               file=sys.stderr)
         return 2
     source_path = Path(argv[0])

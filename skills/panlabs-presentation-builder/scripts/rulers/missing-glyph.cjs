@@ -1,5 +1,5 @@
 // Ruler: a character the embedded faces do not have (#285). Inter and Paper Mono are
-// embedded as subsets, and the subset's repertoire is in kit/fonts/faces.json. Any
+// embedded as subsets, and the subset's repertoire is in assets/kit/fonts/faces.json. Any
 // character a slide paints outside that repertoire is a FAILURE: the browser paints it
 // in some face of the machine, or as a box. An emoji is one; so is a typed sideways
 // arrow -- the repertoire has the up and down ones only, and the stage's own help is
@@ -17,7 +17,7 @@ const path = require('path');
 
 // The threshold is the repertoire itself, read from the one file the assembler embeds
 // the faces from: a single character outside it counts.
-const FACES = path.join(__dirname, '..', 'kit', 'fonts', 'faces.json');
+const FACES = path.join(__dirname, '..', '..', 'assets', 'kit', 'fonts', 'faces.json');
 const LIMITS = {
   // How many of a slide's characters outside the repertoire one entry names.
   shown: 12,

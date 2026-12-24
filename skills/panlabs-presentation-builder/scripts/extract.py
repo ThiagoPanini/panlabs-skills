@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The material reader (#279, from the old skill's extractor): one file in, its text out.
 
-    python3 extract.py <file>        the text on stdout; > to keep it in a file
+    python3 scripts/extract.py <file>        the text on stdout; > to keep it in a file
 
 Whoever asks for a deck points at files about the subject, and some of them are not text:
 a Word document, a spreadsheet, a deck, a PDF, the captions of a recorded meeting or a video.
@@ -1120,13 +1120,13 @@ def _pdf(path, warn):
             raise Absent(
                 f"pypdf is installed in {user_site}, which this Python does not read because it "
                 "runs isolated (-I, -s and -S keep the user's own packages out): run this again "
-                "without the flag, as python3 extract.py <file>"
+                "without the flag, as python3 scripts/extract.py <file>"
             )
         # the one way to read it is uv, which installs nothing; without uv the session reports
         # that it could not read the file, and installs nothing either
         if shutil.which("uv"):
             how = ("read it through uv, which installs nothing on the machine: "
-                   "uv run --with pypdf python3 extract.py <file>" + (", without -I, -s or -S" if isolated else ""))
+                   "uv run --with pypdf python3 scripts/extract.py <file>" + (", without -I, -s or -S" if isolated else ""))
         else:
             how = ("uv is not on this machine either, so nothing here can read the PDF: install nothing, "
                    "and tell whoever asked for the file that its text could not be read")
@@ -1376,7 +1376,7 @@ LONG_TEXT = 30_000   # bytes: past this a text is not read whole in a terminal, 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1 or args[0].startswith("-"):
-        print("usage: python3 extract.py <file>   (.docx, .xlsx, .pptx, .pdf, .vtt or .srt; the text "
+        print("usage: python3 scripts/extract.py <file>   (.docx, .xlsx, .pptx, .pdf, .vtt or .srt; the text "
               "goes to stdout)", file=sys.stderr)
         return USAGE
     warnings = []
@@ -1397,7 +1397,7 @@ def main(argv=None):
     if size > LONG_TEXT:
         # THE SIZE IS SAID, because the text comes whole and a terminal is no place for it (#340)
         print(f"extract: note: the text is {size} bytes in {text.count(chr(10)) + 1} lines, too long to read "
-              "whole: keep it in a file (python3 extract.py <file> > <name>.txt), see its size with "
+              "whole: keep it in a file (python3 scripts/extract.py <file> > <name>.txt), see its size with "
               "wc -c, and read it in slices (sed -n 1,200p <name>.txt), or only the part the deck needs",
               file=sys.stderr)
     sys.stdout.reconfigure(encoding="utf-8")

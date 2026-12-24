@@ -45,7 +45,7 @@ Chame a skill pelo nome, com o pedido na mesma frase:
 
 ## Instructions
 
-O **dono** é quem pede a skill. `<raiz-desta-skill>` é o diretório onde está este `SKILL.md`. `<destino>` é o diretório que guarda as skills: `skills/` no acervo; em outro projeto, o que ele já usa ou, se não houver nenhum, `.claude/skills/` no Claude Code e `.agents/skills/` nos demais agentes.
+O **dono** é quem pede a skill. `<raiz-desta-skill>` é o diretório onde está este `SKILL.md`. `<destino>` é o diretório que guarda as skills: `skills/` no acervo; em outro projeto, o que o agente lê, `.claude/skills/` no Claude Code e `.agents/skills/` nos demais. Se o dono pedir outro lugar, obedeça e avise que dali a skill não dispara sem ser instalada.
 
 ### 1. Entender a intenção e o contexto
 
@@ -98,7 +98,9 @@ mkdir -p <destino>/<nome-da-skill>
 cp <raiz-desta-skill>/assets/skill-template.md <destino>/<nome-da-skill>/SKILL.md
 ```
 
-Troque cada `<espaço a preencher>` pelo conteúdo decidido nos passos 1 e 2, mantenha as constantes do frontmatter como estão, repita ou apague passos, exemplos e itens conforme o caso, e escreva os arquivos de apoio. Rode todo comando que você escrever na skill: um exemplo que falha ensina errado.
+Troque cada `<espaço a preencher>` pelo conteúdo decidido nos passos 1 e 2, mantenha as constantes do frontmatter como estão, repita ou apague passos, exemplos e itens conforme o caso, e escreva os arquivos de apoio. Sem nenhum arquivo de apoio, `Resources` diz isso numa frase.
+
+Rode todo comando que você escrever na skill, porque um exemplo que falha ensina errado. Se o projeto não tem o caso que o comando pede, monte-o num diretório temporário.
 
 **Terminou quando** a busca abaixo só mostra o que é sintaxe da própria skill, e você conferiu o resultado contra cada regra do padrão. No acervo, confira aqui as regras de revisão, porque as outras o gate cobra. Fora dele, confira todas e entregue ao dono o caminho da skill e um pedido que a dispara.
 
@@ -189,7 +191,7 @@ Não há `scripts/`, porque a revisão é leitura e julgamento. A skill passa no
 
 ### Example 2 - Pedido claro, em outro projeto
 
-Pedido: «crie uma skill que gera as notas de versão deste projeto a partir dos commits desde a última tag, no formato do `CHANGELOG.md`; o agente pode disparar sozinho».
+Pedido: «crie uma skill que gera as notas de versão deste projeto a partir dos commits desde a última tag, no formato do `CHANGELOG.md`; ela mostra o texto e eu decido a versão e gravo; o agente pode disparar sozinho».
 
 As cinco perguntas já têm resposta no pedido e no `CHANGELOG.md`, então a skill mostra o resumo e segue sem interrogar. Como o projeto não tem o gate, ela escreve em `.claude/skills/release-notes/`, confere todas as regras do padrão à mão e termina no passo 3, com o caminho da skill e um pedido para testá-la.
 

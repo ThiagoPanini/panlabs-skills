@@ -1,4 +1,4 @@
-// Ruler: a style the kit forbids and no other ruler reads (#316). Rule 4 of kit/KIT.md says
+// Ruler: a style the kit forbids and no other ruler reads (#316). Rule 4 of assets/kit/KIT.md says
 // «sem sombra, sem itálico, peso máximo 600», and a browser draws all three without a word:
 // it synthesises an italic over a face that has none, a bold over Inter's 100 to 600, and a
 // shadow wherever one is asked. So what the kit forbids is a HINT that names the element and

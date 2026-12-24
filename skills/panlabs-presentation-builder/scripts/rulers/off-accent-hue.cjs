@@ -1,5 +1,5 @@
 // Ruler: a colour whose hue is not the accent's (#287, #316). The kit paints in greys and one
-// accent, the terracotta (kit/KIT.md: «sem verde»), so a saturated colour of any other
+// accent, the terracotta (assets/kit/KIT.md: «sem verde»), so a saturated colour of any other
 // hue is a HINT that names the element, the property and the colour; it catches the green.
 //
 // It reads the COMPUTED style of everything on the slide, as the browser resolved it --

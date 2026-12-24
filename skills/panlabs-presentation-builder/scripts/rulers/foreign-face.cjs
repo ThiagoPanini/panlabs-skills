@@ -1,5 +1,5 @@
 // Ruler: a letter painted by another face (#285). A slide paints in the two faces the
-// deck embeds, Inter and Paper Mono (kit/fonts/faces.json names them), so any letter
+// deck embeds, Inter and Paper Mono (assets/kit/fonts/faces.json names them), so any letter
 // painted in a face of the machine, or in a face the deck embeds besides those two, is a
 // FAILURE. It covers a font-family the author wrote by hand -- a serif of the system, a
 // bare sans-serif -- and an embedded face that never loaded.
@@ -30,7 +30,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const FACES = path.join(__dirname, '..', 'kit', 'fonts', 'faces.json');
+const FACES = path.join(__dirname, '..', '..', 'assets', 'kit', 'fonts', 'faces.json');
 // The one threshold, how far apart two canvas widths of a letter may be and still be one
 // face, is inSlide's `same`: the function runs in the page, where nothing of this module
 // reaches it. Below is only how much an entry shows.

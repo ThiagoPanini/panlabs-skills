@@ -11,7 +11,7 @@
 //            node captions of context-economy 06): the owner's reference, so it stays out
 //   long     two measures, both for text at STATEMENT_SIZE px or more.
 //            A .t-statement is judged by the kit's own word on how much it holds
-//            (kit/KIT.md, «Quanto texto cabe na afirmação»): six lines of 92 px on a slide with no
+//            (assets/kit/KIT.md, «Quanto texto cabe na afirmação»): six lines of 92 px on a slide with no
 //            foot, STATEMENT_LINES, and five over the two-column foot, STATEMENT_LINES_UNDER_FOOT.
 //            Every painted line of the statement counts, <br> included, and a second
 //            block inside it (the tone-2 sentence set display:block) adds to the first,
@@ -37,7 +37,7 @@
 //            conjunction («Pergunte com / quem ele está», «a sua / primeira»). The approved slides carried four, at 84 to 112 px, and were corrected
 //            with the ruler (#327). From DISPLAY_SIZE up -- the cover at 196 px, the
 //            transition at 232 -- the lines are broken by hand to fill the width, as
-//            kit/KIT.md asks of a cover, and the owner's approved cover is «Fora da /
+//            assets/kit/KIT.md asks of a cover, and the owner's approved cover is «Fora da /
 //            janela.»: they stay with the eye, like a proper name parted in two
 //
 // A line is what the browser painted: each word's box is read, and the words that share a

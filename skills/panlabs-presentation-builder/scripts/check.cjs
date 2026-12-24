@@ -3,7 +3,7 @@
 // the machine's Chrome or Chromium at 1280 x 720, photographs every slide, lets every
 // ruler measure, lays the photos out on contact sheets, and returns a verdict.
 //
-//   node check.cjs <deck>/deck.html [<out-dir>]    default <deck>/photos/
+//   node scripts/check.cjs <deck>/deck.html [<out-dir>]    default <deck>/photos/
 //
 // TWO OUTPUTS. A FAILURE keeps its slide from being handed over as ready. A HINT only
 // points at a slide and a place, and the self-review judges it. A hint never moves the
@@ -393,7 +393,7 @@ function report(result, outDir) {
 async function main() {
   const [deckPath, outArg] = process.argv.slice(2);
   if (!deckPath || !fs.existsSync(deckPath)) {
-    console.error('usage: node check.cjs <deck>/deck.html [<out-dir>] -- name an assembled deck that exists');
+    console.error('usage: node scripts/check.cjs <deck>/deck.html [<out-dir>] -- name an assembled deck that exists');
     process.exit(2);
   }
   // Node 22 is the first to ship the global WebSocket the check drives Chrome through (#329).

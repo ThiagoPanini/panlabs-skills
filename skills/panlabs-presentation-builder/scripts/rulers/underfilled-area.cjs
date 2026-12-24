@@ -1,4 +1,4 @@
-// Ruler: a content area left mostly empty (#287, rewritten in #317). kit/kit.css: the
+// Ruler: a content area left mostly empty (#287, rewritten in #317). assets/kit/kit.css: the
 // content area starts right under the subtitle and is filled, never a small block with a
 // void around it. A HINT, up to four per slide, all placed on the body unless said:
 //   height     what the body paints spans under HEIGHT_MIN % of its height

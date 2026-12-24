@@ -46,7 +46,7 @@ Copie o casco, o arranjo e as classes, e troque o conteúdo. O porte foi feito p
 
 ## Gráficos
 
-Nestes o gráfico já está declarado, do jeito que o [CHARTS.md](../../CHARTS.md) ensina: copie o casco, a posição e a forma da declaração, e troque o dado.
+Nestes o gráfico já está declarado, do jeito que o [CHARTS.md](../../../references/CHARTS.md) ensina: copie o casco, a posição e a forma da declaração, e troque o dado.
 
 - [03-chart-area.html](03-chart-area.html): área com o último ponto em destaque. [38-chart-line.html](38-chart-line.html): linha longa com anotação.
 - [32-chart-bars.html](32-chart-bars.html): barras com linha de referência. [33-chart-columns-list.html](33-chart-columns-list.html): colunas, ao lado de uma lista curta.

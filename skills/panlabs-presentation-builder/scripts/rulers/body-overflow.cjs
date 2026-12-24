@@ -19,7 +19,7 @@ const LIMIT = 8;
 module.exports = {
   output: 'failure',
   limit: LIMIT,
-  repair: 'make the text fit its body: cut the sentence, or drop the foot or the size it sets -- a .t-statement takes six lines of 92 px without a foot and five with one (kit/KIT.md § Papéis de texto says how many characters that is); the header rule and the foot are not room for text',
+  repair: 'make the text fit its body: cut the sentence, or drop the foot or the size it sets -- a .t-statement takes six lines of 92 px without a foot and five with one (assets/kit/KIT.md § Papéis de texto says how many characters that is); the header rule and the foot are not room for text',
 
   // In the page: every block of text whose box leaves the .body's box, in slide px.
   inSlide: function (slide) {

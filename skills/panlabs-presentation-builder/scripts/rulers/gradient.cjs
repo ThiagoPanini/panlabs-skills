@@ -1,4 +1,4 @@
-// Ruler: a gradient on the slide (#287, #316). The kit paints flat (kit/KIT.md, «Fundo
+// Ruler: a gradient on the slide (#287, #316). The kit paints flat (assets/kit/KIT.md, «Fundo
 // chapado»), so any gradient is a HINT that names the element and what paints it; the
 // self-review judges it.
 //

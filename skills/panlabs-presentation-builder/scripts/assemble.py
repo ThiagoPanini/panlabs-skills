@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The assembler (#274, from the #269 prototype): one deck source in, one offline HTML file out.
 
-    python3 assemble.py <deck>/source.html               writes <deck>/deck.html
-    python3 assemble.py <deck>/source.html --fragment    writes <deck>/deck.fragment.html
+    python3 scripts/assemble.py <deck>/source.html               writes <deck>/deck.html
+    python3 scripts/assemble.py <deck>/source.html --fragment    writes <deck>/deck.fragment.html
 
 The source is an HTML fragment: a <title> with the deck's name -- and, in its lang, the
 deck's language (or the lang of an <html> around it), pt-BR when it names none -- and one
@@ -35,14 +35,14 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent
-KIT = SKILL / 'kit'
+SCRIPTS = Path(__file__).resolve().parent
+KIT = SCRIPTS.parent / 'assets' / 'kit'
 FONTS = KIT / 'fonts'
 ICONS = KIT / 'icons' / 'lucide-icon-nodes.json'
 
 # The chart drawer sits beside this file. Importing it must leave no __pycache__ in the skill.
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(SKILL))
+sys.path.insert(0, str(SCRIPTS))
 import charts  # noqa: E402
 
 ARROW_MARKER = (

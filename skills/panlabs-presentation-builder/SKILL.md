@@ -1,17 +1,26 @@
 ---
 name: panlabs-presentation-builder
+disable-model-invocation: false
+license: MIT
+compatibility: Requer Python 3 (e o pypdf, para ler PDF), Node 22 ou mais novo e Chrome ou Chromium para a checagem de render.
 description: Gera uma apresentação em HTML de arquivo único e offline, em slides 16:9, a partir de um pedido breve e do material que ele aponta. Lê e pesquisa o assunto, escreve a mensagem central, compõe o deck sobre um kit aberto, monta, checa o render e olha cada slide antes de entregar, e depois corrige o deck pela crítica. Use ao pedir uma apresentação, um deck ou slides; ao transformar um texto, uma proposta, uma ata ou um relatório em apresentação; e ao ajustar, corrigir ou retomar um deck já gerado.
+metadata:
+  version: "1.0.0"
+  author: paninit_itau
+  visibility: public
+  scope: global
+  display_name: Panlabs Presentation Builder
+  keywords: [apresentação, deck, slides, html, offline]
+  language: pt-BR
 ---
 
-# panlabs-presentation-builder
+# Panlabs Presentation Builder
+
+## Purpose
 
 Você recebe um pedido breve e entrega um deck: um arquivo HTML único, que abre sem rede, em slides 16:9 de 1280 × 720, pronto para apresentar ao vivo. A primeira versão é trabalhada para ser a final. Quem pede não responde perguntas antes de ver o deck, e em geral é a primeira versão que fica.
 
-A jornada tem oito passos, nesta ordem. Do 1 ao 7 é uma sessão só, sem portão de aprovação e sem turno no meio: a única parada possível é o conflito de visão do passo 4. O passo 8, a crítica, só acontece quando quem pediu responde ao deck.
-
-Os comandos partem da pasta desta skill. Neles, `<pasta>` é a pasta do deck, `<arquivo>` um arquivo de material e `<saída>` uma pasta de saída à sua escolha.
-
-## As palavras desta skill
+### As palavras desta skill
 
 - Material: tudo o que o pedido aponta, como link, arquivo, referência ou texto colado. É sempre sobre o assunto e nunca sobre a aparência, que é a do kit.
 - Kit: o CSS, as peças, as fontes, os ícones e o palco que vão dentro de todo deck, com 46 slides aprovados como exemplo.
@@ -24,17 +33,29 @@ Os comandos partem da pasta desta skill. Neles, `<pasta>` é a pasta do deck, `<
 - Nota de entrega: a mensagem no chat que acompanha o arquivo.
 - Crítica: a resposta de quem pediu, apontando slides por número.
 
-## 1. Ler
+## When to Use
+
+Use ao pedir uma apresentação, um deck ou slides; ao transformar um texto, uma proposta, uma ata ou um relatório em apresentação; e ao ajustar, corrigir ou retomar um deck já gerado.
+
+## Quick Start
+
+A jornada tem oito passos, nesta ordem. Do 1 ao 7 é uma sessão só, sem portão de aprovação e sem turno no meio: a única parada possível é o conflito de visão do passo 4. O passo 8, a crítica, só acontece quando quem pediu responde ao deck.
+
+Os comandos partem da pasta desta skill. Neles, `<pasta>` é a pasta do deck, `<arquivo>` um arquivo de material e `<saída>` uma pasta de saída à sua escolha.
+
+## Instructions
+
+### 1. Ler
 
 Leia o pedido e todo o material que ele aponta, inteiro, antes de escrever qualquer coisa. Nada que se descobre lendo vira pergunta.
 
 Link e página você lê com as ferramentas da sessão, e vídeo entra pela legenda. Texto colado e arquivo `.md`, `.txt`, `.csv` ou `.html` você lê como estão, e imagem (`.png`, `.jpg`) você olha com a ferramenta de imagem da sessão. Arquivo `.docx`, `.xlsx`, `.pptx`, `.pdf` (com os gêmeos `.docm`, `.xlsm` e `.pptm`) e legenda de vídeo (`.vtt`, `.srt`) passam pelo leitor de material, que imprime o texto:
 
 ```bash
-python3 extract.py <arquivo> > <saída>/texto.txt
+python3 scripts/extract.py <arquivo> > <saída>/texto.txt
 ```
 
-O texto sai inteiro, e por isso vai para um arquivo, com `>`, cujo tamanho você vê com `wc -c` e que você lê em fatias (`sed -n 1,200p`); acima de 30 kB o leitor diz no terminal quantos bytes e linhas são. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo: formato que o leitor não lê (a mensagem diz o caminho: o `.doc`, o `.xls` e o `.ppt` se salvam no formato novo, a imagem se olha), danificado, com senha ou com a extensão trocada (a mensagem diz qual dos dois), sem texto. O 2 diz que não há arquivo naquele caminho, e o 3, que é a máquina: o `pypdf` não importa neste Python, ou o pdf é só imagem; a mensagem diz qual. Rode o leitor sem `-I`: o `pypdf` costuma morar no site do usuário, que `-I` esconde, e a mensagem diz onde ele está; se ele não existe em lugar nenhum, o leitor diz como lê-lo sem instalar nada, e o caminho é um só: `uv run --with pypdf python3 extract.py <arquivo>`. Se o `uv` também não existe, a mensagem diz isso, e você avisa quem pediu que não conseguiu ler o PDF, sem instalar nada. Página de pdf e slide sem texto aparecem no lugar, marcados, e as palavras de um gráfico ou de um diagrama do `.pptx` não são lidas (o leitor avisa). O que um arquivo ilegível traria vira assunto da pesquisa.
+O texto sai inteiro, e por isso vai para um arquivo, com `>`, cujo tamanho você vê com `wc -c` e que você lê em fatias (`sed -n 1,200p`); acima de 30 kB o leitor diz no terminal quantos bytes e linhas são. O código 0 é texto impresso. O código 1 diz que o problema é o arquivo: formato que o leitor não lê (a mensagem diz o caminho: o `.doc`, o `.xls` e o `.ppt` se salvam no formato novo, a imagem se olha), danificado, com senha ou com a extensão trocada (a mensagem diz qual dos dois), sem texto. O 2 diz que não há arquivo naquele caminho, e o 3, que é a máquina: o `pypdf` não importa neste Python, ou o pdf é só imagem; a mensagem diz qual. Rode o leitor sem `-I`: o `pypdf` costuma morar no site do usuário, que `-I` esconde, e a mensagem diz onde ele está; se ele não existe em lugar nenhum, o leitor diz como lê-lo sem instalar nada, e o caminho é um só: `uv run --with pypdf python3 scripts/extract.py <arquivo>`. Se o `uv` também não existe, a mensagem diz isso, e você avisa quem pediu que não conseguiu ler o PDF, sem instalar nada. Página de pdf e slide sem texto aparecem no lugar, marcados, e as palavras de um gráfico ou de um diagrama do `.pptx` não são lidas (o leitor avisa). O que um arquivo ilegível traria vira assunto da pesquisa.
 
 Anote enquanto lê: cada fato e cada número que pode servir, com a origem (o arquivo e a página, ou o endereço e a data da leitura), o recorte da medida (quem ela conta, o quê, onde, quando, e a condição que a restringe, como «com gestão excelente») e o trecho da fonte que o diz, de uma frase, no idioma dela, ao lado da sua paráfrase. A conferência do passo 6 lê o trecho e o recorte: a paráfrase que desliza (a queda da fatia do tempo de colaboração virar «menos tempo») e o título que passa do recorte só aparecem contra a frase da fonte.
 
@@ -50,7 +71,7 @@ No pdf, cada página abre com a sua marca (`[page 2 of 5]`), e é ela que você 
 
 Na legenda, quem fala vem com o nome na frente (`Ana Souza: …`), e a mesma frase dita por outra pessoa em seguida é outra fala, não a repetição da legenda automática. Arquivo que mistura UTF-8 e Windows-1252 sai com os acentos das duas partes, e o leitor avisa das linhas que não eram UTF-8 (`not UTF-8`): confira o acento delas no original.
 
-## 2. Pesquisar
+### 2. Pesquisar
 
 Pesquise o que o deck precisa e o material não traz, mesmo quando o pedido traz links: o número atual, ou a fonte primária de uma citação. São até três tentativas por fato, sem teto por deck.
 
@@ -60,7 +81,7 @@ Quando a pesquisa desmente o material, como uma citação que saiu da página ou
 
 O fato que três tentativas não dão é lacuna. Nenhum número, nome ou fonte é inventado. A lacuna vale também para o que não é número, como a amostra que o material não informa ou o recorte que não fecha.
 
-## 3. Escrever a mensagem central
+### 3. Escrever a mensagem central
 
 Crie a pasta do deck no diretório de trabalho de quem pede, uma pasta por deck, com um nome curto do assunto. Antes do primeiro slide, grave nela a nota de trabalho, `work-note.md`. É contra ela que a auto-revisão confere os fatos, e é por ela que uma sessão futura retoma o deck. A nota tem quatro partes, nesta ordem:
 
@@ -69,11 +90,11 @@ Crie a pasta do deck no diretório de trabalho de quem pede, uma pasta por deck,
 3. A cadeia de perguntas: as perguntas que a plateia faria antes de aceitar a mensagem, na ordem em que as faria, cada uma com o slide que a responde e o título que é a resposta.
 4. Os fatos: cada número, nome e citação que o deck usa, com a origem, a data da leitura, o recorte, o trecho e a classe, como nos passos 1 e 2. Depois deles, as lacunas, e onde a pesquisa desmentiu o material.
 
-A doutrina de cada parte está em [NARRATIVE.md](NARRATIVE.md): a mensagem central na § 1, a cadeia de perguntas na § 2, a abertura que muda com a plateia na § 3. Leia o arquivo inteiro aqui, antes do primeiro título.
+A doutrina de cada parte está em [references/NARRATIVE.md](references/NARRATIVE.md): a mensagem central na § 1, a cadeia de perguntas na § 2, a abertura que muda com a plateia na § 3. Leia o arquivo inteiro aqui, antes do primeiro título.
 
 O tamanho vem do pedido. Quando ele dá o tempo, são tantos slides quanto minutos, com a capa e o fecho contando: 15 minutos são 15 slides, e 5 minutos são 5. O tempo vale também abaixo de 8, até o piso de três slides (a capa, um argumento e o fecho), e a pergunta da cadeia que o tempo não comporta segue a regra de corte da § 2 da doutrina. Quando o pedido não diz o tamanho nem o tempo, são de 8 a 12 slides, um argumento por slide, sem partes; deck com partes segue a § 7 da doutrina. O idioma é o do pedido, e vai no `lang` do `<title>` da fonte.
 
-## 4. Checar conflito de visão
+### 4. Checar conflito de visão
 
 Conflito de visão é o pedido e o material sustentarem duas mensagens centrais rivais, sem nada neles que desempate. É o único motivo para parar antes de construir. Nesse caso, mande uma mensagem só: as duas leituras lado a lado, a que você recomenda e por quê, e uma pergunta. Com a resposta, ajuste a nota de trabalho e siga do passo 5.
 
@@ -81,50 +102,50 @@ Sem conflito, siga calado. Pedido vago ou vazio não é conflito: escolha a leit
 
 Aparência pedida também não é conflito de visão: cor, gradiente, fonte e sombra são os do kit, e o deck sai nele, sem parar. A recusa vai numa linha para a nota de trabalho e para o item «Pedido não atendido» da nota de entrega, no passo 7.
 
-## 5. Compor
+### 5. Compor
 
 Componha o deck inteiro, no visual final, numa fonte só: o `source.html` da pasta do deck, na forma de «A fonte do deck», no fim deste arquivo. Abra só a referência que for usar:
 
-- [kit/KIT.md](kit/KIT.md), o catálogo: as regras do slide, os tokens, o casco, os papéis de texto, as peças, os passos e a reação ao mouse.
-- [kit/examples/INDEX.md](kit/examples/INDEX.md), o índice dos exemplos: os 46 slides aprovados, agrupados por modelo, com as folhas de contato. Escolha o modelo pelo índice, em texto, e abra a fonte dele; só se faltar a aparência, abra a única folha que traz o número escolhido, nunca todas. Copie o casco e o arranjo, e troque o conteúdo.
-- [CHARTS.md](CHARTS.md), o guia de gráficos: as nove formas, os campos e os limites.
-- [NARRATIVE.md](NARRATIVE.md), a doutrina de narrativa e escrita, já lida no passo 3.
+- [assets/kit/KIT.md](assets/kit/KIT.md), o catálogo: as regras do slide, os tokens, o casco, os papéis de texto, as peças, os passos e a reação ao mouse.
+- [assets/kit/examples/INDEX.md](assets/kit/examples/INDEX.md), o índice dos exemplos: os 46 slides aprovados, agrupados por modelo, com as folhas de contato. Escolha o modelo pelo índice, em texto, e abra a fonte dele; só se faltar a aparência, abra a única folha que traz o número escolhido, nunca todas. Copie o casco e o arranjo, e troque o conteúdo.
+- [references/CHARTS.md](references/CHARTS.md), o guia de gráficos: as nove formas, os campos e os limites.
+- [references/NARRATIVE.md](references/NARRATIVE.md), a doutrina de narrativa e escrita, já lida no passo 3.
 
 Para cada slide, escolha a forma que melhor prova o título: número, gráfico, diagrama, comparação, card. Varie a forma entre vizinhos; um deck em que todo slide é uma grade de cards iguais denuncia a máquina.
 
-- Lacuna: o slide sai na forma real, com a peça `.missing` e a etiqueta `.missing-tag` no lugar e no tamanho do bloco que falta, seja número, caixa de gráfico, card ou célula. Sob a etiqueta, uma linha curta diz o que falta, e só ela e a nota de entrega dizem: o título, o subtítulo e a fala do slide se escrevem como se o bloco estivesse lá, sem anunciar a falta nem mandar preencher «antes do encontro», e quem preenche a lacuna troca a peça sem reescrever o slide. A forma está em [kit/KIT.md](kit/KIT.md) § Peças.
+- Lacuna: o slide sai na forma real, com a peça `.missing` e a etiqueta `.missing-tag` no lugar e no tamanho do bloco que falta, seja número, caixa de gráfico, card ou célula. Sob a etiqueta, uma linha curta diz o que falta, e só ela e a nota de entrega dizem: o título, o subtítulo e a fala do slide se escrevem como se o bloco estivesse lá, sem anunciar a falta nem mandar preencher «antes do encontro», e quem preenche a lacuna troca a peça sem reescrever o slide. A forma está em [assets/kit/KIT.md](assets/kit/KIT.md) § Peças.
 - Unidade: uma grafia por deck, a mesma na prosa e nos gráficos. Se o texto escreve «125k», o gráfico declara `"suffix": "k"`; se escreve «125 mil», declara `"unit": "mil"`; nunca as duas no mesmo deck.
 - Linha de fonte: o slide que usa um fato pesquisado leva a origem e a data da leitura em `<p class="source">`. O fato que você não leu na página da fonte, mas num veículo que a cita ou só no resumo da busca, leva «via <veículo>», e a conta feita sobre números da fonte leva «conta nossa».
 - Fala: todo slide tem a sua, em `<aside class="notes">`, com uma ou duas frases e até 30 palavras, que dizem o que o slide não mostra e não repetem o título (doutrina, § 8).
-- Passo: entra por um critério só, onde o slide desenha uma sequência que a fala percorre, como um fluxo ou um mecanismo em etapas. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide e no máximo um slide em cada quatro com passos, e o título à vista no passo zero. As três entradas e as duas granularidades estão em [kit/KIT.md](kit/KIT.md) § Passos.
+- Passo: entra por um critério só, onde o slide desenha uma sequência que a fala percorre, como um fluxo ou um mecanismo em etapas. Nunca em capa, citação, número grande, lista ou grade de cards. No máximo três avanços por slide e no máximo um slide em cada quatro com passos, e o título à vista no passo zero. As três entradas e as duas granularidades estão em [assets/kit/KIT.md](assets/kit/KIT.md) § Passos.
 - Hover: nunca é posto à mão. Card, nó, linha de `.rows` e marca de gráfico reagem ao mouse sozinhos, e nenhum fato de que o argumento depende mora no hover.
 
-## 6. Montar, medir e olhar
+### 6. Montar, medir e olhar
 
 O laço roda calado, antes de mostrar qualquer coisa, e nunca vira turno.
 
-### Contar
+#### Contar
 
 Na fonte, antes de montar:
 
 ```bash
-python3 count.py <pasta>/source.html
+python3 scripts/count.py <pasta>/source.html
 ```
 
 A contagem aponta título acima de 44 caracteres, subtítulo acima de 95 (a densidade dos slides aprovados; se cabe numa linha quem diz é a checagem do render), slide acima de 110 palavras e o contraste pronto da doutrina, § 9, em português ou em inglês, sempre como indício, com o slide e o trecho. Ela grava o `count.json` ao lado da fonte e sai com 0, com ou sem indício (2 quando a fonte não existe, 4 quando a própria contagem quebrou). As palavras de um gráfico declarado ficam fora da conta.
 
-### Montar
+#### Montar
 
 ```bash
-python3 assemble.py <pasta>/source.html
+python3 scripts/assemble.py <pasta>/source.html
 ```
 
 O montador grava o `deck.html` ao lado da fonte, com as fontes, o CSS, os ícones usados e o palco embutidos. Ele não recusa marcação: o que não consegue fazer sai como `warning:` no terminal e fica marcado no slide como uma caixa tracejada. Leia cada aviso. Ícone desconhecido pede outro nome do Lucide; «chart not drawn» diz o que trocar na declaração; «chart drawn, but no form reads» nomeia o campo a tirar; «no presenter note» é fala que falta.
 
-### Checar o render
+#### Checar o render
 
 ```bash
-node check.cjs <pasta>/deck.html
+node scripts/check.cjs <pasta>/deck.html
 ```
 
 A checagem abre o deck no Chrome ou Chromium da máquina, em 1280 × 720, no modo parado do palco, e grava em `<pasta>/photos/` um PNG por slide, a foto do passo zero de cada slide com passos (`NN-0.png`), as folhas de contato (`sheet-1.png` em diante, nove slides por folha) e o `check.json`. Ela nunca edita o deck. Cada entrada traz a régua, o lugar, a medida e o conserto no `check.json`, e no terminal o conserto sai uma vez sob o grupo de cada régua: `slides[].failures` são as reprovações, `slides[].hints` os indícios, `slides[].steps` os avanços do slide, e `document` o que não é de um slide só. O código de saída é o veredito: 0 sem reprovação, com ou sem indício; 1 com reprovação; 2 sem deck naquele caminho; 3 sem navegador na máquina, ou sem Node 22 ou mais novo; 4 com a própria checagem quebrada, inclusive um slide que trava a página, que ela nomeia em menos de um minuto.
@@ -133,7 +154,7 @@ O relatório de composição sai no terminal, antes do veredito, e fica em `slid
 
 A caixa tracejada de aviso do montador que sobrar num slide é reprovação (régua `assembly-warning`), com o texto da caixa na medida: corrija a fonte, monte de novo e cheque.
 
-### Olhar
+#### Olhar
 
 O olhar é a folha de contato, lida junto do relatório de composição, e não o slide em tamanho real: a folha mostra o deck inteiro de uma vez, e é nela que um slide se compara com o vizinho. Procure sobreposição, texto cortado ou apertado, figura pequena, vazio entre o subtítulo e a figura, bloco colado no pé, ligação que não chega ou atravessa, acento em mais de um ponto, slide que parece o vizinho e rótulo que não se lê do fundo da sala. Abra a foto `NN.png` em tamanho real só do slide que uma régua apontou, que a entrada do `check.json` já situa, ou que a folha ou o relatório deixaram em dúvida, e só ele: a foto é para o que a miniatura perde, como a ligação a poucos px de um rótulo e a caixa alta de 11 a 13 px. Olhar cada slide em tamanho real a cada passe custou de um terço a dois quintos do laço, e cinco defeitos que a folha mostra passaram por esse olhar.
 
@@ -147,7 +168,7 @@ E os sinais de IA, que nenhuma régua mede porque não têm limiar, e que só a 
 
 Não procure onde caberia um passo ou um hover: quem decide o passo é a composição.
 
-### Ler
+#### Ler
 
 Três conferências, que nenhuma régua mede:
 
@@ -155,7 +176,7 @@ Três conferências, que nenhuma régua mede:
 - Narrativa: a lista da doutrina, § 10. Os títulos em sequência contam a história, o corpo prova o título, a fala não repete o slide, a capa promete e o fecho retoma a promessa com um pedido. Toda afirmação geral de um slide («em cada etapa», «sempre», «ninguém») confere com o que os outros slides mostram.
 - Jargão: os sinais da doutrina, § 9, em título, subtítulo, rótulo e fala. Não há limiar: uma ocorrência já é defeito. Depois de trocar uma frase, confira se ela não caiu no sinal vizinho.
 
-### Corrigir e repetir
+#### Corrigir e repetir
 
 Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar e ler.
 
@@ -167,13 +188,13 @@ Corrija na fonte, nunca no `deck.html`, e volte a contar, montar, checar, olhar 
 - Todo indício de regra do kit abre passe: `gradient`, `off-accent-hue` e `off-kit-style`, com pedido ou sem pedido, inclusive o estilo proibido que a própria sessão escreveu. Corrija-o, e se ele veio de um pedido de quem pede, a recusa vai para o item «Pedido não atendido» da nota de entrega, porque pedido não mantém indício de regra do kit. É a exceção a «indício não abre passe»: a aparência é a do kit, e esse indício se corrige mesmo quando nenhuma reprovação, nem o olhar, nem a leitura abriu o passe.
 - Slide reprovado não é entregue. Se o terceiro passe não limpar um slide, refaça-o com uma composição mais simples do kit, que passe, e anote qual slide foi simplificado e por quê. O deck só sai com reprovação à vista se nem o slide refeito passar, e então o defeito abre a nota de entrega.
 
-### Sem navegador
+#### Sem navegador
 
 Com o código 3, monte, rode a contagem e entregue. A primeira linha da nota de entrega diz que o deck não foi renderizado nem revisto, com o motivo que a mensagem dá: «não há Chrome nem Chromium na máquina» ou «não há Node 22 ou mais novo». Não recuse o pedido. Só a falta de navegador ou de Node 22 entrega assim; numa máquina sem Node a checagem nem roda, e o caso é o mesmo.
 
-O código 4 é outro caso: a checagem quebrou, e o deck ficou sem veredito, o que não é «não revisto». Leia a mensagem. Se ela aponta a fonte, como um slide que trava a página, corrija a fonte e cheque de novo. Se a quebra é da própria checagem e não passa, não entregue o deck como se estivesse pronto: a primeira linha da nota diz que a checagem quebrou, com a mensagem dela, e o que fazer, que é rodar `node check.cjs <pasta>/deck.html` de novo e não apresentar o deck antes de ela passar. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, a checagem diz onde procurou e como instalar um.
+O código 4 é outro caso: a checagem quebrou, e o deck ficou sem veredito, o que não é «não revisto». Leia a mensagem. Se ela aponta a fonte, como um slide que trava a página, corrija a fonte e cheque de novo. Se a quebra é da própria checagem e não passa, não entregue o deck como se estivesse pronto: a primeira linha da nota diz que a checagem quebrou, com a mensagem dela, e o que fazer, que é rodar `node scripts/check.cjs <pasta>/deck.html` de novo e não apresentar o deck antes de ela passar. O navegador é procurado em `CHROME_BIN`, depois no `PATH`, depois nos caches do Playwright e do Puppeteer; sem nenhum, a checagem diz onde procurou e como instalar um.
 
-## 7. Entregar
+### 7. Entregar
 
 Entregue o caminho do `deck.html` e a nota de entrega, no chat, nunca num slide. As partes vêm nesta ordem, e a que não houver fica de fora:
 
@@ -202,7 +223,7 @@ Diverge do material: slide 03, a citação saiu da página; o slide usa o texto 
 Números com ressalva: slide 05, a taxa de adoção, lida via o jornal que cita o relatório; slide 08, a participação de 9%, conta nossa (vendas do modelo ÷ vendas do ano).
 ```
 
-## 8. A crítica
+### 8. A crítica
 
 A crítica é texto livre, que aponta slides por número. Corrija o que ela alcança, seja um slide, um padrão no deck inteiro ou a narrativa, e nada além, sem pedir confirmação. Só pergunte de novo sob a regra do conflito de visão, passo 4.
 
@@ -220,7 +241,7 @@ O corte não apaga a lacuna. A de que o pedido ou a mensagem central dependem pa
 
 Quando a crítica muda a plateia ou a finalidade, ou faz o deck pedir uma decisão em nome de quem apresenta, o item «Escolhas do deck» do passo 7 diz a leitura nova e o lado em que a crítica põe quem apresenta; a rodada não deixa essa escolha só na nota de trabalho.
 
-A crítica de tempo («cortar para 5 minutos») converte os minutos como no passo 3 e corta as perguntas pela regra da § 2 de [NARRATIVE.md](NARRATIVE.md): a pergunta cortada vai para a fala do slide vizinho, e a rodada diz quais foram, para a crítica seguinte poder devolver uma.
+A crítica de tempo («cortar para 5 minutos») converte os minutos como no passo 3 e corta as perguntas pela regra da § 2 de [references/NARRATIVE.md](references/NARRATIVE.md): a pergunta cortada vai para a fala do slide vizinho, e a rodada diz quais foram, para a crítica seguinte poder devolver uma.
 
 O fato que a crítica afirma passa pela pesquisa do passo 2, como se fosse material. Se a fonte primária o desmente, vale o que você leu: o slide fica com o lido, e o fechamento diz a divergência no item «Diverge do material ou da crítica» do passo 7, com o que a mudaria, medido pela régua do próprio slide. A crítica só reverte o slide quando insiste sabendo da divergência, e então o slide leva o dado dela, com a origem e a data na linha de fonte.
 
@@ -228,7 +249,9 @@ A crítica também liga, desliga e troca passos. Ligar é dar `data-step` aos bl
 
 Para retomar um deck de uma sessão anterior, abra a pasta dele: lá estão o `source.html`, o `work-note.md`, o `deck.html` e as fotos. Leia a nota de trabalho e a fonte antes de mexer, e siga como numa crítica.
 
-## A fonte do deck
+## Examples
+
+### Example 1 - A fonte do deck
 
 Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>`, com o idioma no `lang`, e uma `<section class="slide">` por slide, na ordem.
 
@@ -258,26 +281,34 @@ Um arquivo `source.html` por deck, na pasta dele: o nome do deck num `<title>`, 
 - Gráfico: nunca é digitado. Um `<figure class="chart">` declara dado, forma e destaque num JSON, e o montador desenha o SVG.
 - Marcação mal fechada: o montador lê a fonte como o HTML lê (o comentário `<!-- -->` não entra no deck, o `>` dentro de aspas não fecha a tag, e uma `<section>` usada como bloco fecha com o próprio `</section>`), e avisa o que não consegue fazer: uma `<section>` sem `class="slide"` ou sem `</section>`, um `data-icon` que não virou ícone, e tudo o que estiver fora de uma `<section>`, como um `<style>` no topo, que ele descarta. O estilo vai inline no slide.
 
-## Os comandos, por inteiro
+## Best Practices
+
+- Nenhum número, nome ou fonte é inventado: o fato que falta é lacuna.
+- Corrija na fonte, nunca no `deck.html`.
+- A aparência é a do kit e não muda por pedido.
+
+## Resources
+
+### Os comandos, por inteiro
 
 ```bash
-python3 assemble.py <pasta>/source.html --fragment
-node check.cjs <pasta>/deck.html <saída>
-python3 count.py <pasta>/source.html <saída>
+python3 scripts/assemble.py <pasta>/source.html --fragment
+node scripts/check.cjs <pasta>/deck.html <saída>
+python3 scripts/count.py <pasta>/source.html <saída>
 ```
 
 O modo `--fragment` grava o `deck.fragment.html`, sem doctype, `html`, `head` e `body`, para publicar o deck dentro de uma página que já tem a sua casca, como um artifact. Com `<saída>`, a checagem grava as fotos, as folhas e o `check.json` nessa pasta, e a contagem grava ali o `count.json`. O arquivo montado, copiado sozinho para qualquer pasta, pinta os mesmos slides. A checagem precisa de Node 22 ou mais novo, sem dependência npm; o montador, a contagem e o leitor são Python só com a biblioteca padrão, menos o pdf, que pede o `pypdf`.
 
-## O que vem dentro
+### O que vem dentro
 
-- `extract.py`: o leitor de material.
-- `assemble.py`: o montador.
-- `count.py`: a contagem sem navegador, que lê a fonte antes de montar.
-- `check.cjs` e `cdp.cjs`: a checagem de render e o cliente de navegador que ela usa. As réguas ficam em `rulers/`, uma por arquivo, e a checagem as acha listando a pasta.
-- `charts.py`: o desenhador de gráficos que o montador chama, com o guia em [CHARTS.md](CHARTS.md).
-- [NARRATIVE.md](NARRATIVE.md): a doutrina de narrativa e escrita.
-- `kit/kit.css`, `kit/stage.css` e `kit/stage.js`: o kit e o palco que vão dentro de cada deck, com o catálogo em [kit/KIT.md](kit/KIT.md).
-- `kit/fonts/`: os subconjuntos da Inter e da Paper Mono, com [faces.json](kit/fonts/faces.json) e a licença [OFL](kit/fonts/OFL.txt).
-- `kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](kit/icons/LICENSE).
-- `kit/examples/`: os 46 slides aprovados, um por arquivo, com o [índice por modelo](kit/examples/INDEX.md) e as folhas de contato.
-- `compose.cjs`: o relatório de composição que a checagem grava em `slides[].composition` e imprime antes do veredito.
+- `scripts/extract.py`: o leitor de material.
+- `scripts/assemble.py`: o montador.
+- `scripts/count.py`: a contagem sem navegador, que lê a fonte antes de montar.
+- `scripts/check.cjs` e `scripts/cdp.cjs`: a checagem de render e o cliente de navegador que ela usa. As réguas ficam em `scripts/rulers/`, uma por arquivo, e a checagem as acha listando a pasta.
+- `scripts/charts.py`: o desenhador de gráficos que o montador chama, com o guia em [references/CHARTS.md](references/CHARTS.md). Leia o guia no passo 5, quando o slide tiver gráfico.
+- [references/NARRATIVE.md](references/NARRATIVE.md): a doutrina de narrativa e escrita. Leia inteiro no passo 3, antes do primeiro título.
+- `assets/kit/kit.css`, `assets/kit/stage.css` e `assets/kit/stage.js`: o kit e o palco que vão dentro de cada deck, com o catálogo em [assets/kit/KIT.md](assets/kit/KIT.md). Abra o catálogo no passo 5, ao compor.
+- `assets/kit/fonts/`: os subconjuntos da Inter e da Paper Mono, com [faces.json](assets/kit/fonts/faces.json) e a licença [OFL](assets/kit/fonts/OFL.txt).
+- `assets/kit/icons/`: os nós do Lucide 1.30.0, lidos pelo nome, com a [licença](assets/kit/icons/LICENSE).
+- `assets/kit/examples/`: os 46 slides aprovados, um por arquivo, com o [índice por modelo](assets/kit/examples/INDEX.md) e as folhas de contato. Abra o índice no passo 5, para escolher o modelo do slide.
+- `scripts/compose.cjs`: o relatório de composição que a checagem grava em `slides[].composition` e imprime antes do veredito.

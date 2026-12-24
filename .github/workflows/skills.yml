@@ -1,63 +1,127 @@
-# THE CONVEYOR -- the gate run by the server instead of by whoever remembered.
-#
-# ONE IMPLEMENTATION, TWO DOORS. Nothing here reimplements a check. This file
-# calls `scripts/check-skills.sh`, the same command anyone runs on their own
-# machine, and `scripts/check-skills.proof.sh`, the same proof. The day the
-# server and the workstation disagree is the day the gate measures something
-# nobody can reproduce locally -- and the only way to reach that day is to let a
-# rule be written twice. So it is written once, here and there.
-#
-# WHY EVERY PUSH AND EVERY PULL REQUEST, and not pull requests alone. The house
-# doctrine ends work on `main`; nothing stops a direct push there, and a
-# conveyor wired to pull requests only would leave that road unmeasured. On
-# `main` a red run blocks nothing -- the commit already landed -- but it is loud,
-# and loud is the entire point.
-#
-# The two triggers overlap on a branch that has a pull request open, and the
-# duplicate is deliberate: they do not measure the same tree. A `push` run
-# checks out what was pushed. A `pull_request` run checks out the MERGE RESULT,
-# which is what would actually land. A branch that is green on its own and red
-# once merged is exactly the failure this repository keeps writing down, and
-# only the second run can see it.
-#
-# WHY THE PROOF RIDES ALONG. A check that has only ever been seen green is
-# documentation -- that sentence is the load-bearing beam of `scripts/proof.sh`,
-# and it does not stop being true one floor up. A proof no server ever runs is
-# itself only ever seen green. Both jobs are gates; there is no warning tier
-# here, the same as everywhere else in this harness.
-name: skills
+# Checks every push and delivers the ones to the work branch. The gate is the same
+# two commands anyone runs on their own machine, so that green there means green
+# here: no rule is written in this file.
+name: gate
 
-on:
-  push:
-  pull_request:
+# Pushes only: a pull request opened by this conveyor would start a second run
+# that waits for an approval, and the check of the push already covers its commit.
+on: push
 
 permissions:
   contents: read
 
+# One run at a time for each branch. A newer push replaces the run that waits,
+# never the one that runs, and it brings the replaced commits with it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
 jobs:
+  # The name of this job is the check that the `main` ruleset requires. Renaming
+  # it leaves the ruleset waiting for a check that never reports.
   gate:
-    # This name is the required status check on `main`. Renaming the job renames
-    # the check, and the branch ruleset goes on waiting for a context that no
-    # longer reports -- which reads, in the merge box, as a gate that never
-    # finishes rather than one that was turned off.
-    name: check-skills
+    name: gate
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
 
-      - name: the rules in force
+      - name: The rules in force
         run: scripts/check-skills.sh --list
 
-      - name: every skill against every family
+      - name: Every skill against every rule
         run: scripts/check-skills.sh
 
-  proof:
-    name: check-skills-proof
+      # Runs after a red gate too: one says the skills are wrong, the other that
+      # the gate is, and both are worth knowing from one push.
+      - name: Every planted defect turns the gate red
+        if: ${{ !cancelled() }}
+        run: scripts/check-skills.proof.sh
+
+  deliver:
+    name: deliver
+    needs: gate
+    # Deleting the branch is a push too, and there is nothing to deliver in it.
+    if: github.ref == 'refs/heads/feature/improving-skills' && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    # There is no checkout: no file of the branch runs next to the write token.
     steps:
-      - uses: actions/checkout@v5
+      - name: Squash the tested commit into main
+        id: merge
+        run: |
+          superseded() {
+            tip=$(gh api "repos/{owner}/{repo}/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha) &&
+              [ "$tip" != "$GITHUB_SHA" ]
+          }
 
-      - name: every planted defect must turn red
-        run: scripts/check-skills.proof.sh
+          gh api "repos/{owner}/{repo}/compare/main...$GITHUB_SHA" \
+            --jq '[.commits[] | select(.parents | length == 1) | .commit.message]' > messages.json
+          # GitHub refuses a body of more than 65,536 characters. The cut falls on the end
+          # of a line, so that it never turns `Closes #123` into `Closes #12`.
+          jq -r 'join("\n\n---\n\n") | if length > 65000
+            then (.[0:65000] | split("\n")[:-1] | join("\n")) + "\n\n(cut here: the commits hold the rest)"
+            else . end' messages.json > body.md
+          # GitHub refuses a title of more than 256 characters.
+          title=$(jq -r '(last // "Deliver the work branch") | split("\n")[0][0:256]' messages.json)
+
+          pr=$(gh api "repos/{owner}/{repo}/pulls?base=main&head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" \
+            --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/{owner}/{repo}/pulls/$pr" -f title="$title" -F body=@body.md --silent
+          else
+            pr=$(gh api "repos/{owner}/{repo}/pulls" -f base=main -f head="$GITHUB_REF_NAME" \
+              -f title="$title" -F body=@body.md --jq .number)
+          fi
+
+          # GitHub takes a few seconds to know whether a pull request can be merged.
+          for wait in 2 4 8 16 30 0; do
+            if gh pr merge "$pr" --squash --match-head-commit "$GITHUB_SHA"; then
+              echo "pr=$pr" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if superseded; then
+              echo "::notice::A newer push moved $GITHUB_REF_NAME. Its run delivers this commit too."
+              exit 0
+            fi
+            sleep "$wait"
+          done
+          echo "::error::Pull request #$pr was not merged, and the reason is above. If it conflicts with main, merge main into $GITHUB_REF_NAME and push; never force-push."
+          exit 1
+
+      # GitHub does not always delete the branch and close the tickets when the
+      # merge comes from this token, so the two steps below make sure of it.
+      - name: Delete the branch
+        if: steps.merge.outputs.pr
+        env:
+          REPOSITORY_ID: ${{ github.event.repository.node_id }}
+        run: |
+          # `beforeOid` spares a branch that received another push after the merge.
+          gh api graphql --silent -f repository="$REPOSITORY_ID" -f ref="$GITHUB_REF" -f sha="$GITHUB_SHA" -f query='
+            mutation($repository: ID!, $ref: GitRefname!, $sha: GitObjectID!) {
+              updateRefs(input: {repositoryId: $repository, refUpdates: [{
+                name: $ref, beforeOid: $sha, afterOid: "0000000000000000000000000000000000000000"
+              }]}) { clientMutationId }
+            }' && exit 0
+          tip=$(gh api "repos/{owner}/{repo}/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha) || tip=
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF_NAME was delivered, but it could not be deleted."
+            exit 1
+          fi
+          echo "::notice::$GITHUB_REF_NAME is already gone, or it has a newer push to deliver."
+
+      - name: Close the tickets
+        if: ${{ !cancelled() && steps.merge.outputs.pr }}
+        run: |
+          # Only a line that starts with it is an order. Anywhere else it is prose.
+          status=0
+          for issue in $(jq -r '.[]' messages.json | grep -oE '^Closes #[0-9]+(, [Cc]loses #[0-9]+)*\b' | grep -oE '[0-9]+' | sort -un); do
+            gh issue close "$issue" || status=1
+          done
+          exit "$status"

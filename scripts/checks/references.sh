@@ -1,183 +1,162 @@
 #!/usr/bin/env bash
-# EVERY REFERENCE A SKILL FILE MAKES STAYS INSIDE THE SKILL, AND LANDS ON
-# SOMETHING REAL -- one sweep, two verdicts:
+# THE REFERENCES FAMILY -- whoever installs a skill gets its directory and nothing
+# beside it, and no tool rewrites a path when a file moves. So every reference is
+# followed, and every file meant to be read is demanded in the index.
 #
-#   scripts/checks/references.sh --describe
-#   scripts/checks/references.sh <skill-dir>
+# TWO KINDS OF REFERENCE, TWO RULES.
 #
-# Whoever installs a skill receives only its directory, nothing beside it. A
-# relative link that climbs out of the skill's own tree works on the machine
-# that wrote it and breaks on every machine that installs it -- the one
-# direction a reference may travel is IN, never OUT. Separately, `git mv` moves
-# a file's bytes and rewrites nothing inside it: a link correct before the move
-# can still land inside the tree and point at nothing after it. Both are the
-# same sweep of every relative link/image target in every `*.md` file: resolves
-# outside the skill -> fails as self-containment; resolves inside but nothing is
-# there -> fails as orphan; resolves inside to something real -> passes.
+#   A LINK is a promise that the reader can follow: `[text](target)`, an image, or
+#   a `[ref]: target`. It resolves from its own file and stays inside the skill.
 #
-# SCOPE, ASSERTED RATHER THAN ASSUMED. This reads Markdown link/image syntax --
-# `[text](target)`, `![alt](target)` -- and skips fenced code blocks, since a
-# fence shows syntax rather than making a reference. http(s) and mailto targets
-# cross network, not tree, and an absolute path is already non-portable by
-# construction -- neither is this family's failure to name.
+#   A PATH IN THE TEXT -- prose, a comment line, a JSON file -- is a name: a file
+#   with an extension under references/, assets/ or scripts/, or anything with a
+#   `/` ending in .cjs, .sh, .json or .md. It has to exist, but it may start at its
+#   own file or at the root of the skill. A .py elsewhere is left alone: a skill
+#   about Python names files of projects that are not here.
 #
-# See `references.proof.sh`: both verdicts red on their own, and the #56 shape
-# -- a moved file whose own relative link was never rewritten -- reproduced by
-# actually moving the file.
+# The two commands of the gate are the only files of the repository a text may
+# name, because the skill that writes skills has to say how to run them.
 #
-# WIDENED BY #161. The sweep above reads only `*.md`, and only markdown
-# link/image syntax inside it -- 8 of the 73 files a skill this size holds.
-# Twenty-eight dead pointers hid in the other 65, in a comment in a `.cjs`, a
-# `description` in a `.json`, a bare path typed into `.md` prose that was never
-# a markdown link. A second, independent sweep covers exactly that gap:
+# A fence shows syntax, so nothing in one is followed; inline code is not a link,
+# but a path in it counts. A name that starts with a dot, like `.aws/config.json`,
+# is of the project the skill works on, not of the skill.
 #
-#   - EVERY file under the skill root -- `.md`, `.cjs`, `.sh`, `.json` -- is
-#     searched, outside fenced code blocks and outside markdown link/image
-#     syntax (already the first sweep's job), for a bare PATH-LIKE token:
-#     anything containing `/` and ending in `.cjs`, `.sh`, `.json` or `.md`.
-#     The search itself is scoped to where this repo actually writes these
-#     citations -- a `.cjs`/`.sh` comment, any quoted string in a `.json`
-#     (`description` included), running `.md` prose -- never the executable
-#     body of a `.cjs`/`.sh` file, which is what makes it safe to run over
-#     `engine/vendor/elk.bundled.cjs` without drowning in its own internals.
-#   - Each candidate is tried against THREE anchors, in order: the citing
-#     file's own directory, the skill root, and the repository root. This
-#     codebase writes these citations all three ways -- a self-reference as
-#     `./sibling.cjs`, most comments as if the skill root were cwd, anything
-#     moved out to `workbench/` or `scripts/` as repository-root-relative --
-#     and existing under ANY of the three is enough.
-#   - Self-containment is NOT enforced on this second sweep: a comment or a
-#     `description` naming repo-root dev tooling (`workbench/`,
-#     `scripts/checks/`) that exists there is accepted on purpose. Whether
-#     that class of citation should be allowed to leave the installed package
-#     is a question the #161 audit deliberately left open for another ticket.
-#     Existence is all that is asked; nothing found under any of the three
-#     anchors fails, same as an orphan link does on the first sweep.
-#   - A dotdir/dotfile name (`.aws-context/premissas.md`) is not this family's
-#     job either, on either sweep: `.` and `..` are the only leading-dot forms
-#     that mean "relative to here" in this repo's prose; anything else
-#     starting with a dot is documented elsewhere as a directory the skill
-#     reads FROM THE CALLING PROJECT, never a path inside this repo.
-#
-# See `references.proof.sh` cases 8-11 for the three anchors and the one that
-# stays unenforced on purpose.
+# There is no parser of code here: a comment line is one that starts as a comment.
+# A comment after code, a Python docstring, CSS and HTML are not read.
 set -uo pipefail
+source "${BASH_SOURCE[0]%/*}/../family.sh"
 
-if [ "${1:-}" = "--describe" ]; then
-  echo "every relative reference inside a skill file resolves to a path inside the skill"
-  echo "every relative reference inside a skill file resolves to something that exists"
-  echo "every bare path cited in a comment, a JSON string, or prose outside link syntax resolves to something that exists, from its own file's directory, the skill root, or the repository root"
-  exit 0
-fi
-
-SKILL="${1:-}"
-if [ -z "$SKILL" ]; then
-  echo "usage: $(basename "$0") [--describe] <skill-dir>" >&2
-  exit 2
-fi
-if [ ! -d "$SKILL" ]; then
-  echo "not a directory: $SKILL" >&2
-  exit 2
-fi
-
-ROOT="$(cd "$SKILL" && pwd -P)"
-REPO_ROOT="$(cd "$ROOT/../.." && pwd -P)"
-
-# Every link/image target in <file>, fenced code blocks excluded -- a fence
-# (optionally indented, ``` or ~~~) is showing syntax, not making a reference.
-targets_in() { # targets_in <file>
-  sed -E '/^[[:space:]]*(```|~~~)/,/^[[:space:]]*(```|~~~)/{/^[[:space:]]*(```|~~~)/!d}' "$1" \
-    | grep -oE '\]\([^)]+\)' \
-    | sed -E 's/^\]\(//; s/\)$//'
+rules() {
+  cat <<'RULES'
+every relative link in a markdown of the skill leads to a file or directory inside the skill
+every path named in a markdown, in a .json or in a comment line of a .sh, .py, .cjs, .js or .mjs exists, starting at its own file or at the root of the skill; the only exception is the gate itself, scripts/check-skills.sh and scripts/check-skills.proof.sh
+what counts as such a path is a name with a / that ends in .cjs, .sh, .json or .md, or that has any extension and is under references/, assets/ or scripts/; never what is in a code fence or in a URL, nor a name that starts with / or with a hidden directory
+every symlink of the skill leads to something inside it
+every file under references/ is cited, by its path from the root of the skill, in the Resources section of SKILL.md
+RULES
 }
 
-# Every bare path-like citation in <file>, outside fenced code blocks and
-# outside markdown link/image syntax -- comments for `.cjs`/`.sh`, every
-# quoted string for `.json`, running prose for `.md`. "Path-like" means:
-# contains `/`, ends in `.cjs`, `.sh`, `.json` or `.md`.
-bare_targets_in() { # bare_targets_in <file>
-  local prose
-  case "$1" in
-    *.md)
-      prose="$(sed -E '/^[[:space:]]*(```|~~~)/,/^[[:space:]]*(```|~~~)/{/^[[:space:]]*(```|~~~)/!d}' "$1" \
-        | sed -E 's/\[[^]]*\]\([^)]*\)//g')"
-      ;;
-    *.cjs)
-      prose="$(awk '
-        /\/\*/ { in_block = 1 }
-        in_block { print }
-        /\*\// { in_block = 0 }
-        /^[[:space:]]*\/\// { print }
-      ' "$1")"
-      ;;
-    *.sh)
-      prose="$(grep -E '^[[:space:]]*#' "$1" | grep -v '^#!')"
-      ;;
-    *.json)
-      prose="$(grep -oE '"([^"\\]|\\.)*"' "$1")"
-      ;;
-    *)
-      return 0
-      ;;
-  esac
-  printf '%s\n' "$prose" \
-    | grep -oE '[A-Za-z0-9_./-]+\.(cjs|sh|json|md)' \
-    | grep '/' \
-    | grep -v '^/' \
-    | grep -vE '^\.[A-Za-z]' \
-    | sort -u
-}
+family_open "$@"
 
-# Lexical resolution of <path> against <dir> -- no existence required, so a
-# dangling target still resolves to somewhere this can classify.
-resolve() { # resolve <dir> <path>
-  ( cd "$1" 2>/dev/null && realpath -m -- "$2" )
-}
-
-failures=0
+declare -A IS_FILE=() IS_DIR=()
+MARKDOWNS=() OTHERS=() REFERENCES=()
 while IFS= read -r file; do
-  rel="${file#"$ROOT"/}"
-  dir="$(dirname "$file")"
-
+  IS_FILE[$file]=1
+  dir="$file"
+  while [[ $dir == */* ]]; do dir="${dir%/*}"; IS_DIR[$dir]=1; done
+  case "$file" in references/*) REFERENCES+=("$file") ;; esac
+  if [ -L "$SKILL/$file" ]; then
+    case "$(realpath -m -- "$SKILL/$file")" in
+      "$SKILL"/*) [ -e "$SKILL/$file" ] || red "$file is a symlink that leads nowhere" "correct it, or remove it" ;;
+      *) red "$file is a symlink that leads outside the skill" "replace it with the file itself" ;;
+    esac
+  fi
+  [ -f "$SKILL/$file" ] || continue
   case "$file" in
-    *.md)
-      while IFS= read -r target; do
-        [ -n "$target" ] || continue
-        target="${target%%#*}"        # a same-file anchor is not a path
-        [ -n "$target" ] || continue   # a bare "#section" leaves nothing to check
-        case "$target" in
-          http://*|https://*|mailto:*|/*) continue ;;
-        esac
-
-        resolved="$(resolve "$dir" "$target")"
-        case "$resolved" in
-          "$ROOT"|"$ROOT"/*) ;;
-          *)
-            echo "$rel references $target, which resolves outside the skill"
-            failures=$((failures + 1))
-            continue
-            ;;
-        esac
-        if [ ! -e "$resolved" ]; then
-          echo "$rel references $target, which does not exist"
-          failures=$((failures + 1))
-        fi
-      done < <(targets_in "$file")
-      ;;
+    *.md) MARKDOWNS+=("$file") ;;
+    *.sh | *.py | *.cjs | *.js | *.mjs | *.json) OTHERS+=("$SKILL/$file") ;;
   esac
+done < <(skill_files)
 
-  while IFS= read -r target; do
-    [ -n "$target" ] || continue
-    r0="$(resolve "$dir" "$target")"
-    r1="$(resolve "$ROOT" "$target")"
-    r2="$(resolve "$REPO_ROOT" "$target")"
-    if [ -e "$r0" ] || [ -e "$r1" ] || [ -e "$r2" ]; then
-      continue
+# Where <path>, written in <file>, lands: relative to the root of the skill, with
+# a leading .. if it leaves. Lexical, so a path to nothing still lands somewhere.
+land() { # land <file or ""> <path> -> $LANDED
+  local part parts from="" out=()
+  [[ $1 != */* ]] || from="${1%/*}"
+  IFS=/ read -ra parts <<< "$from/$2"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      '' | .) ;;
+      ..) if [ "${#out[@]}" -gt 0 ] && [ "${out[-1]}" != .. ]; then unset 'out[-1]'; else out+=(..); fi ;;
+      *) out+=("$part") ;;
+    esac
+  done
+  local IFS=/
+  LANDED="${out[*]}"
+}
+
+delivered() { [ -z "$1" ] || [ -n "${IS_FILE[$1]:-}" ] || [ -n "${IS_DIR[$1]:-}" ]; }
+
+# ── every reference, as `<link|path>\t<file>\t<target>` ───────────────────────
+searchable() { # the text a reference can be in, as `<file>\t<line>`
+  local file
+  for file in "${MARKDOWNS[@]}"; do
+    markdown "$SKILL/$file" | awk -v file="$file" '/^[^FX]:/ { sub(/^.:[0-9]+:/, ""); print file "\t" $0 }'
+  done
+  [ "${#OTHERS[@]}" -eq 0 ] || awk -v skip="$((${#SKILL} + 1))" '
+    FNR == 1 { file = substr(FILENAME, skip + 1); type = file; sub(/.*\./, "", type); block = 0 }
+    type == "json" { print file "\t" $0; next }
+    type !~ /^[cm]?js$/ { if (/^[ \t]*#/) print file "\t" $0; next }
+    /^[ \t]*\/\*/ { block = 1 }
+    block || /^[ \t]*\/\// { print file "\t" $0 }
+    index($0, "*/") { block = 0 }
+  ' "${OTHERS[@]}"
+}
+
+references() {
+  searchable | awk -F '\t' '
+    function link(target) {
+      sub(/^[ \t]+/, "", target)
+      if (target ~ /^</) { sub(/^</, "", target); sub(/>.*/, "", target) } else sub(/[ \t].*/, "", target)
+      sub(/#.*/, "", target)
+      if (target != "" && target !~ /^([A-Za-z][A-Za-z0-9+.-]*:|\/)/) print "link\t" file "\t" target
+    }
+    {
+      file = $1; text = substr($0, length(file) + 2)
+      if (file ~ /\.md$/) {
+        prose = text
+        gsub(/`[^`]*`/, "", prose)
+        if (prose ~ /^ ? ? ?\[[^]^][^]]*\]:[ \t]*[^ \t]+([ \t]+["\047(].*)?[ \t]*$/) {
+          sub(/^[^]]*\]:/, "", prose); link(prose); next
+        }
+        while (match(prose, /\]\((<[^>]*>)?[^)]*\)/)) {
+          link(substr(prose, RSTART + 2, RLENGTH - 3)); prose = substr(prose, RSTART + RLENGTH)
+        }
+        gsub(/\[[^]]*\]\((<[^>]*>)?[^)]*\)/, "", text)
+      }
+      gsub(/[A-Za-z][A-Za-z0-9+.-]*:\/\/[^ \t<>"`|\047]*/, " ", text)
+      while (match(text, /[A-Za-z0-9_.\/-]+/)) {
+        target = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
+        sub(/[.\/-]+$/, "", target)
+        if (target !~ /.\// || target ~ /^(\/|\.[A-Za-z])/ || target !~ /\.[A-Za-z0-9]+$/) continue
+        if (target ~ /\.(cjs|sh|json|md)$/ || target ~ /^(\.\.?\/)*(references|assets|scripts)\//)
+          print "path\t" file "\t" target
+      }
+    }
+  ' | LC_ALL=C sort -u
+}
+
+while IFS=$'\t' read -r kind file target; do
+  # A link is an address, so a space in it is written %20.
+  [[ $kind != link || ! $target =~ %[0-9A-Fa-f]{2} ]] || printf -v target '%b' "${target//%/\\x}"
+  land "$file" "$target"
+  delivered "$LANDED" && continue
+  if [ "$kind" = link ]; then
+    if [[ $LANDED == ..* ]]; then
+      red "$file links to $target, which is outside the skill" "whoever installs the skill gets only its directory: bring the file in, or name its path in inline code instead of a link"
+    elif [ -e "$SKILL/$LANDED" ]; then
+      red "$file links to $target, which exists only on this machine: git ignores it, or it is an empty directory" "add it to git, or remove the link"
+    else
+      red "$file links to $target, which does not exist" "correct the target; a link starts at the directory of its own file"
     fi
-    echo "$rel cites $target, which does not resolve from its own directory, the skill root, or the repository root"
-    failures=$((failures + 1))
-  done < <(bare_targets_in "$file")
-done < <(find "$ROOT" -type f \( -name '*.md' -o -name '*.cjs' -o -name '*.sh' -o -name '*.json' \) | sort)
+    continue
+  fi
+  land "" "$target"
+  delivered "$LANDED" && continue
+  case "$LANDED" in scripts/check-skills.sh | scripts/check-skills.proof.sh) continue ;; esac
+  red "$file names $target, which leads nowhere in the skill" "correct the path; it may start at $file or at the root of the skill, because whoever installs gets only the skill; an invented path goes in a fence or takes a <placeholder>"
+done < <(references)
 
-[ "$failures" -eq 0 ] && exit 0
-exit 1
+# ── the index ─────────────────────────────────────────────────────────────────
+if [ "${#REFERENCES[@]}" -gt 0 ]; then
+  resources=""
+  [ ! -f "$SKILL/SKILL.md" ] || resources="$(markdown "$SKILL/SKILL.md" \
+    | awk '/^[12]:/ { on = ($0 ~ /^2:[0-9]+:Resources$/) } on && /^[P3-6]:/ { sub(/^.:[0-9]+:/, ""); print }')"
+  for file in "${REFERENCES[@]}"; do
+    cited="$(sed 's/[][\\.*^$+?(){}|]/\\&/g' <<< "$file")"
+    grep -qE "(^|[^A-Za-z0-9_./-])(\./)?$cited($|[^A-Za-z0-9_./-]|\.($|[^A-Za-z0-9]))" <<< "$resources" \
+      || red "$file is not cited in the Resources section of SKILL.md" "add a line there with \`$file\` and when to read it, or remove the file"
+  done
+fi
+
+family_verdict

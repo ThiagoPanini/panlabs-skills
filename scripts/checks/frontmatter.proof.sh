@@ -1,119 +1,165 @@
 #!/usr/bin/env bash
-# THE PROOF that `frontmatter.sh` enforces each of its six rules -- and only
-# those six. Every case below plants exactly one defect, chosen so no other
-# rule fires alongside it, and demands the red; the healthy and all-fields
-# controls are what stops "always red" from passing the rest for free.
-#
-#   scripts/checks/frontmatter.proof.sh
+# THE PROOF that `frontmatter.sh` enforces the schema field by field, and that it
+# refuses whatever a real YAML parser would read differently from what is typed.
 set -uo pipefail
+source "${BASH_SOURCE[0]%/*}/../proof.sh"
 
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../proof.sh"
+proof_begin frontmatter
 
-CHECK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/frontmatter.sh"
-[ -x "$CHECK" ] || { echo "x check not found or not executable: $CHECK"; exit 2; }
+proof_plant
+expect_green "a conforming skill passes"
 
-proof_begin "the proof . frontmatter goes red one rule at a time"
-proof_bench
+# ── the schema: fields, order, presence ───────────────────────────────────────
+proof_plant; proof_edit 's/^license: MIT$/&\nallowed-tools: Read/'
+expect_red "a field outside the schema" frontmatter "allowed-tools" "not in the schema"
 
-# ── 1 . THE CONTROL ───────────────────────────────────────────────────────────
-mkdir -p "$PROOF_BENCH/healthy"
-printf -- '---\nname: healthy\ndescription: a skill that exists and does something useful.\n---\n' \
-  > "$PROOF_BENCH/healthy/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/healthy" 2>&1)"; code=$?
-expect "a skill with valid name and description passes" green "" "$out" "$code"
+proof_plant; proof_edit 's/^  scope: global$/&\n  team: platform/'
+expect_red "a metadata field outside the schema" frontmatter "metadata.team" "not in the schema"
 
-# ── 2 . RULE 1, THE POSITIVE SIDE ─────────────────────────────────────────────
-# All six allowed fields at once still passes -- the allowlist rejects what is
-# outside the six, not what uses more than the bare minimum of them.
-mkdir -p "$PROOF_BENCH/all-fields"
-cat > "$PROOF_BENCH/all-fields/SKILL.md" <<'SKILLEOF'
----
-name: all-fields
-description: a skill that uses every allowed field at once.
-license: MIT
-compatibility: requires bash 4 or later
-metadata:
-  team: platform
-allowed-tools: Read Write
----
-SKILLEOF
-out="$("$CHECK" "$PROOF_BENCH/all-fields" 2>&1)"; code=$?
-expect "all six allowed fields together still pass" green "" "$out" "$code"
+proof_plant; proof_edit 's/^license: MIT$/&\nversion: "1.0.0"/'
+expect_red "a metadata field written at the top level" frontmatter "field 'version'" "not in the schema"
 
-# ── 3 . RULE 1, THE NEGATIVE SIDE ─────────────────────────────────────────────
-mkdir -p "$PROOF_BENCH/extra-field"
-printf -- '---\nname: extra-field\ndescription: a skill with a field the spec does not allow.\nauthor: someone\n---\n' \
-  > "$PROOF_BENCH/extra-field/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/extra-field" 2>&1)"; code=$?
-expect "a field outside the allowed six turns red, naming it" red "author" "$out" "$code"
+for field in name disable-model-invocation license compatibility description \
+  version author visibility scope display_name keywords language; do
+  proof_plant; proof_edit "/^ *$field:/d"
+  expect_red "$field missing" frontmatter "$field" "missing"
+done
 
-# ── 4 . RULE 2 . name present and non-empty ───────────────────────────────────
-# The quick_validate.py trap: a `name` key that exists but is blank. The whole
-# reason rules 2 and 5 are unconditional is that Anthropic's own pre-validator
-# skips its format checks on exactly this input.
-mkdir -p "$PROOF_BENCH/empty-name"
-printf -- '---\nname:\ndescription: a skill whose name field is present but empty.\n---\n' \
-  > "$PROOF_BENCH/empty-name/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/empty-name" 2>&1)"; code=$?
-expect "an empty name turns red -- the quick_validate.py trap" red "name is missing or empty" "$out" "$code"
+proof_plant; proof_edit '/^license:/d; s/^description: .*$/&\nlicense: MIT/'
+expect_red "two fields swapped" frontmatter "license" "out of order"
 
-# ── 5 . RULE 3 . name at most 64 characters ───────────────────────────────────
-# The directory is named the same 65 characters as `name`, so rule 4 (the
-# directory match) stays satisfied and only the length rule fires.
-long_name="$(printf 'a%.0s' $(seq 1 65))"
-mkdir -p "$PROOF_BENCH/$long_name"
-printf -- '---\nname: %s\ndescription: a skill whose name is one character over the limit.\n---\n' "$long_name" \
-  > "$PROOF_BENCH/$long_name/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/$long_name" 2>&1)"; code=$?
-expect "a name over 64 characters turns red" red "longer than 64 characters" "$out" "$code"
+proof_plant; proof_edit 's/^license: MIT$/&\n&/'
+expect_red "a field written twice" frontmatter "license" "twice"
 
-# ── 6 . RULE 4 . name matches the directory ───────────────────────────────────
-mkdir -p "$PROOF_BENCH/actual-dir-name"
-printf -- '---\nname: different-name\ndescription: a skill whose name does not match its directory.\n---\n' \
-  > "$PROOF_BENCH/actual-dir-name/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/actual-dir-name" 2>&1)"; code=$?
-expect "a name that does not match the directory turns red" red "does not match the directory name" "$out" "$code"
+# ── the values ────────────────────────────────────────────────────────────────
+proof_plant; proof_edit 's/^name: demo$/name: other/'
+expect_red "a name that is not the directory" frontmatter "'other'" "demo"
 
-# ── 7 . RULE 5 . description present and non-empty ───────────────────────────
-mkdir -p "$PROOF_BENCH/empty-description"
-printf -- '---\nname: empty-description\ndescription:\n---\n' \
-  > "$PROOF_BENCH/empty-description/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/empty-description" 2>&1)"; code=$?
-expect "an empty description turns red -- the quick_validate.py trap" red "description is missing or empty" "$out" "$code"
+proof_tree; proof_skill Demo_Skill
+expect_red "a name outside a-z, 0-9 and hyphen" frontmatter "Demo_Skill" "a-z, 0-9"
 
-# ── 8 . RULE 6 . description at most 1024 characters ─────────────────────────
-long_description="$(printf 'x%.0s' $(seq 1 1025))"
-mkdir -p "$PROOF_BENCH/long-description"
-printf -- '---\nname: long-description\ndescription: %s\n---\n' "$long_description" \
-  > "$PROOF_BENCH/long-description/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/long-description" 2>&1)"; code=$?
-expect "a description over 1024 characters turns red" red "longer than 1024 characters" "$out" "$code"
+proof_tree; proof_skill "$(printf 'a%.0s' {1..64})"
+expect_green "a name of 64 characters passes"
+proof_tree; proof_skill "$(printf 'a%.0s' {1..65})"
+expect_red "a name of 65 characters" frontmatter "name" "65 characters" "64"
 
-# ── 9 . THE TWO VERBS ─────────────────────────────────────────────────────────
-out="$("$CHECK" --describe 2>&1)"; code=$?
-expect "--describe states the length rule" green "at most 64 characters" "$out" "$code"
-expect "--describe names the allowed fields" green "allowed-tools" "$out" "$code"
+for value in yes '"false"' True; do
+  proof_plant; proof_edit "s/^(disable-model-invocation:) false\$/\1 $value/"
+  expect_red "disable-model-invocation: $value" frontmatter "disable-model-invocation" "true or false"
+done
+proof_plant; proof_edit 's/^(disable-model-invocation:) false$/\1 true/'
+expect_green "disable-model-invocation: true passes"
 
-out="$("$CHECK" 2>&1)"; code=$?
-expect "no argument is an error, not a pass" red "usage" "$out" "$code"
+proof_plant; proof_edit 's/^license: MIT$/license: Apache-2.0/'
+expect_red "another license" frontmatter "license" "MIT"
 
-# ── 10 . WHAT ISN'T EVEN FRONTMATTER YET ──────────────────────────────────────
-# A family that cannot find a block to read is red, never a silent pass for
-# rules it never got to evaluate.
-mkdir -p "$PROOF_BENCH/no-skill-md"
-out="$("$CHECK" "$PROOF_BENCH/no-skill-md" 2>&1)"; code=$?
-expect "a missing SKILL.md turns red" red "no SKILL.md to read frontmatter from" "$out" "$code"
+for constant in author visibility scope language; do
+  proof_plant; proof_edit "s/^  $constant: .*\$/  $constant: other/"
+  expect_red "another metadata.$constant" frontmatter "metadata.$constant" "'other'"
+done
 
-mkdir -p "$PROOF_BENCH/no-opening-delim"
-printf -- 'name: no-opening-delim\ndescription: a file that never opens a frontmatter block.\n' \
-  > "$PROOF_BENCH/no-opening-delim/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/no-opening-delim" 2>&1)"; code=$?
-expect "a file that never opens with --- turns red" red "does not open with a --- frontmatter delimiter" "$out" "$code"
+for version in '"1.0"' '"v1.0.0"' '"1.0.0-beta"' '"01.0.0"'; do
+  proof_plant; proof_edit "s/^  version: .*\$/  version: $version/"
+  expect_red "version: $version" frontmatter "metadata.version" "X.Y.Z"
+done
 
-mkdir -p "$PROOF_BENCH/no-closing-delim"
-printf -- '---\nname: no-closing-delim\ndescription: frontmatter that never closes.\n' \
-  > "$PROOF_BENCH/no-closing-delim/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/no-closing-delim" 2>&1)"; code=$?
-expect "a frontmatter block that never closes turns red" red "no closing" "$out" "$code"
+# 'é' is one character and two bytes: the limits are counted in characters.
+proof_plant; proof_edit "s/^description: .*\$/description: $(printf 'é%.0s' {1..1024})/"
+expect_green "a description of 1024 characters passes"
+proof_plant; proof_edit "s/^description: .*\$/description: $(printf 'é%.0s' {1..1025})/"
+expect_red "a description of 1025 characters" frontmatter "description" "1025" "1024"
+proof_plant; proof_edit "s/^compatibility: .*\$/compatibility: $(printf 'é%.0s' {1..500})/"
+expect_green "a compatibility of 500 characters passes"
+proof_plant; proof_edit "s/^compatibility: .*\$/compatibility: $(printf 'é%.0s' {1..501})/"
+expect_red "a compatibility of 501 characters" frontmatter "compatibility" "501" "500"
+
+for empty in '' ' ""' ' # pending'; do
+  proof_plant; proof_edit "s/^description: .*\$/description:$empty/"
+  expect_red "description:$empty" frontmatter "description" "empty"
+done
+
+proof_plant; proof_edit 's/^  display_name: .*$/  display_name: demo skill/; s/^# Demo Skill$/# demo skill/'
+expect_red "a display_name not in Capital Case" frontmatter "metadata.display_name" "Capital Case"
+
+proof_plant; proof_edit 's/^  keywords: .*$/  keywords: [exemplo, AWS]/'
+expect_red "a keyword with a capital" frontmatter "metadata.keywords" "AWS" "lower case"
+
+for list in 'exemplo' '[]' '[exemplo,]' '[exemplo' '[exemplo] outro' '[a: b]' '[2024]'; do
+  proof_plant; proof_edit "s/^  keywords: .*\$/  keywords: $list/"
+  expect_red "keywords: $list" frontmatter "metadata.keywords"
+done
+proof_plant; proof_edit 's/^  keywords: .*$/  keywords:\n    - exemplo/'
+expect_red "keywords as a block list" frontmatter "metadata.keywords"
+
+# ── the YAML an author really writes ──────────────────────────────────────────
+proof_plant
+proof_edit 's/^name: demo$/&   # igual ao diretório/
+  s/^disable-model-invocation: false$/&  # só em skill chamada pelo nome/
+  s/^metadata:$/& # o resto/
+  s/^(  keywords:) .*$/\1 [exemplo, "ci\/cd, e mais", '"'d''água'"', c#, dois termos]  # lista [curta]/
+  s/^(  language:) .*$/# um comentário na linha inteira\n\n\1 "pt-BR" # constante/'
+expect_green "comments, blank lines, quotes and an inline list pass"
+
+proof_plant
+proof_edit 's/^description: .*$/description: "Faz: \\"isto\\" # e aquilo." # é o gatilho/'
+expect_green "a quoted description holds a colon, a hash and quotes"
+proof_plant; proof_edit "s/^description: .*\$/description: 'Faz: d''água # e aquilo.'/"
+expect_green "single quotes do too"
+proof_plant; proof_edit 's/^description: .*$/description: Slides 16:9 em C#, sem rede (a\/b); "assim"./'
+expect_green "a colon or a hash glued to text needs no quotes"
+
+proof_plant; proof_edit 's/^description: .*$/description: Faz isto: aquilo./'
+expect_red "a bare ': ' inside the description" frontmatter "description" "': '" "quote"
+proof_plant; proof_edit 's/^description: .*$/description: Fecha a issue #12 do tracker./'
+expect_red "a bare ' #' inside the description" frontmatter "description" "' #'" "quote"
+proof_plant; proof_edit 's/^compatibility: .*$/compatibility: Requer bash. # e nada mais/'
+expect_red "a bare ' #' inside the compatibility" frontmatter "compatibility" "' #'" "quote"
+
+for bare in '[a] b' '{a}' '*a' '\&a' '!a' '@a' '`a`' '%a' '- a' '? a' ', a'; do
+  proof_plant; proof_edit "s/^description: .*\$/description: $bare/"
+  expect_red "description: $bare" frontmatter "description" "quote"
+done
+for bare in 2024 1.5 null '~' true no 2026-12-24; do
+  proof_plant; proof_edit "s/^description: .*\$/description: $bare/"
+  expect_red "description: $bare is not text" frontmatter "description" "quote"
+done
+for broken in '"a' "'a" '"a" b' '"a\\n"' "'a'b'" '"a"# b'; do
+  proof_plant; proof_edit "s/^description: .*\$/description: $broken/"
+  expect_red "description: $broken" frontmatter "description" "quote"
+done
+
+for block in '>-' '|'; do
+  proof_plant; proof_edit "s/^description: .*\$/description: $block\n  Faz isto./"
+  expect_red "a block scalar ($block)" frontmatter "description" "one line"
+done
+proof_plant; proof_edit 's/^description: .*$/&\n  Continua aqui./'
+expect_red "a value that continues on the next line" frontmatter "line 7" "one line"
+proof_plant; proof_edit 's/^(description:) .*$/\1\n  what: Faz isto./'
+expect_red "a map under another field" frontmatter "line 7" "one line"
+proof_plant; proof_edit 's/^  scope: global$/    scope: global/'
+expect_red "metadata indented by four spaces" frontmatter "two spaces"
+proof_plant; proof_edit 's/^license: MIT$/license:MIT/'
+expect_red "no space after the colon" frontmatter "line 4"
+proof_plant; proof_edit 's/^metadata:$/metadata: {}/'
+expect_red "a value on the metadata line" frontmatter "metadata" "two spaces"
+proof_plant; proof_edit 's/^license: MIT$/license:\tMIT/'
+expect_red "a tab" frontmatter "line 4" "tab"
+proof_plant; proof_edit '2,14s/$/\r/'
+expect_red "Windows line endings" frontmatter "LF"
+
+proof_plant; proof_edit 's/$/\r/'
+expect_red "Windows line endings in the whole file" frontmatter "Windows"
+proof_plant; seq 20000 | sed 's/.*/uma linha de texto/' >> "$SKILL/SKILL.md"
+expect_green "a file larger than a pipe is read the same"
+
+# ── the block itself ──────────────────────────────────────────────────────────
+proof_plant; proof_edit '1d'
+expect_red "no opening ---" frontmatter "open"
+proof_plant; proof_edit '1s/^/\xEF\xBB\xBF/'
+expect_red "a byte order mark before the opening ---" frontmatter "open"
+proof_plant; proof_edit '15d'
+expect_red "no closing ---" frontmatter "close"
+proof_plant; rm "$SKILL/SKILL.md"
+expect_red "no SKILL.md to read" frontmatter "SKILL.md"
 
 proof_verdict

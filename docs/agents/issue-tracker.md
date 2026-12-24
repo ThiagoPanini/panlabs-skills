@@ -1,45 +1,57 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues e specs vivem nas GitHub Issues de `ThiagoPanini/skills`. Use o `gh` para tudo; dentro do clone, ele descobre o repositório sozinho.
 
-## Conventions
+Alguns títulos e frases abaixo estão em inglês porque são os que as skills de engenharia procuram.
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --comments`, filtering comments by `jq` and also fetching labels.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
-- **Comment on an issue**: `gh issue comment <number> --body "..."`
-- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: `gh issue close <number> --comment "..."`
+## Operações
 
-Infer the repo from `git remote -v` — `gh` does this automatically when run inside a clone.
+- **Criar**: `gh issue create --title "..." --body-file <arquivo>`, com `--label`, `--parent <n>` e `--blocked-by <n>` quando couber.
+- **Ler**: `gh issue view <n> --json number,title,body,labels,comments`.
+- **Listar**: `gh issue list --state open --json number,title,body,labels,comments`, com os filtros `--label` e `--state`.
+- **Pôr sob uma issue-mãe**: `--parent <mãe>` ao criar, ou `gh issue edit <n> --parent <mãe>` depois.
+- **Marcar o bloqueio**: `--blocked-by <n>` ao criar, ou `gh issue edit <n> --add-blocked-by <bloqueador>` depois.
+- **Comentar**: `gh issue comment <n> --body-file <arquivo>`.
+- **Pôr e tirar label**: `gh issue edit <n> --add-label "..."` e `--remove-label "..."`.
+- **Fechar o que não passa por entrega**: `gh issue close <n> --comment "..."`, com `--reason "not planned"` se não vai ser feito.
+
+O repositório guarda só as cinco labels de triagem. Para usar outra, veja em `gh label list` se ela existe e, se não, crie-a com `gh label create "<nome>"`.
+
+## Como um ticket fecha
+
+Pela entrega: um commit com uma linha `Closes #<n>` no corpo, empurrado para a branch de trabalho. A esteira abre o PR, mergeia na `main`, e o merge fecha o ticket. Nenhuma sessão abre PR, nem de rascunho. O protocolo inteiro está em `docs/delivery.md`.
+
+Numa spec com vários tickets, a branch de integração é local: junte nela o trabalho de cada um e empurre quando o que está ali estiver pronto para a `main`, porque o push leva tudo. Cada ticket tem o seu `Closes #<n>`.
 
 ## Pull requests as a triage surface
 
-**PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
-
-When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
-
-- **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments` then keep only `authorAssociation` of `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, or `NONE` (drop `OWNER`/`MEMBER`/`COLLABORATOR`).
-- **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
-
-GitHub shares one number space across issues and PRs, so a bare `#42` may be either — resolve with `gh pr view 42` and fall back to `gh issue view 42`.
+**PRs as a request surface: no.** Só colaboradores abrem PR, e quem os abre é a esteira, então não há PR para triar.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a GitHub issue.
+Crie uma GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `gh issue view <number> --comments`.
+Leia-a como em **Ler**, acima.
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
+Usadas pela `/wayfinder`. O **mapa** é uma issue, e os tickets são sub-issues dela.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh api` on the sub-issues endpoint). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
-- **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Labels**: `wayfinder:map`, `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` e `wayfinder:task`. Crie a que faltar antes de usá-la.
+- **Mapa**: `gh issue create --label wayfinder:map --title "..." --body-file <arquivo>`.
+- **Ticket**: `gh issue create --parent <mapa> --label wayfinder:<tipo> --title "..." --body-file <arquivo>`.
+- **Bloqueio**: `gh issue edit <n> --add-blocked-by <bloqueador>`. Um ticket está livre quando todo bloqueador está fechado.
+- **Fronteira**: os tickets abertos do mapa, livres e sem responsável. Vale o primeiro da lista:
+
+  ```bash
+  gh issue list --state open --limit 200 --json number,title,assignees,parent,blockedBy --jq '
+    sort_by(.number)[]
+    | select(.parent.number == <mapa> and .assignees == [])
+    | select(all(.blockedBy.nodes[]; .state == "CLOSED"))
+    | "#\(.number) \(.title)"'
+  ```
+
+- **Tomar**: `gh issue edit <n> --add-assignee @me`, antes de qualquer trabalho.
+- **Resolver**: comente a resposta, feche com `gh issue close <n>` e acrescente à seção «Decisions so far» do mapa uma linha com o resumo e o link.

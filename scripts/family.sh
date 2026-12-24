@@ -5,7 +5,7 @@
 # than one family needs. A family defines `rules` (one line per rule) and then:
 #
 #   family_open "$@"        answer --describe, or put the real path of the skill in
-#                           $SKILL and the name its directory is listed under in $NAME
+#                           $SKILL and the name of its directory in $NAME
 #   red <problem> <fix>     one failure, on one line
 #   family_verdict          exit 1 if anything was red, 0 otherwise
 #
@@ -16,6 +16,7 @@
 
 # Lengths are counted in characters, and ranges like a-z mean exactly that.
 export LC_ALL=C.UTF-8
+unset CDPATH
 
 FAILURES=0
 
@@ -28,9 +29,9 @@ family_open() {
     echo "usage: $(basename "$0") --describe | <skill-dir>" >&2
     exit 2
   fi
-  { read -r SKILL; read -r NAME; } < <(cd "$1" && pwd -P && pwd)
+  SKILL="$(cd "$1" && pwd -P)"
   # shellcheck disable=SC2034 # read by the families
-  NAME="${NAME##*/}"
+  NAME="${SKILL##*/}"
 }
 
 red() {

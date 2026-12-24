@@ -24,6 +24,7 @@
 
 # shellcheck disable=SC2119,SC2120 # the arguments of proof_gate come from the proofs
 
+unset CDPATH
 PROOF_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROOF_FAILED=0
 PROOF_CASES=0
@@ -78,7 +79,7 @@ metadata:
 
 ## Purpose
 
-Dar às provas uma skill conforme.
+Dar aos autotestes uma skill conforme.
 
 ## When to Use
 

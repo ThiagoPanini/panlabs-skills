@@ -54,15 +54,15 @@ Cobrança: gate.
 
 Cada arquivo de `references/` aparece ali pelo caminho a partir da raiz da skill, com a condição em que deve ser lido. É a condição que faz o agente abrir o arquivo certo na hora certa: «leia quando o banco for PostgreSQL» funciona; «mais detalhes» não.
 
-Todo caminho citado em qualquer texto da skill precisa existir, e todo link leva a um arquivo de dentro dela, porque quem instala recebe só a pasta. Caminho inventado vai em cerca de código ou com um `<espaço a preencher>`.
+Todo link relativo e todo caminho citado em qualquer texto da skill levam a um arquivo de dentro dela, porque quem instala recebe só a pasta. Um arquivo que só o repositório tem não conta, com uma exceção: os comandos do gate, `scripts/check-skills.sh` e `scripts/check-skills.proof.sh`. Caminho inventado vai em cerca de código ou com um `<espaço a preencher>`.
 
-Cobrança: gate para a citação e os caminhos; revisão para a condição de leitura.
+Cobrança: gate para a citação em `Resources`, os links e os caminhos no markdown, em JSON e nas linhas de comentário de shell, Python e JavaScript; revisão para os caminhos no resto do código, como docstring e CSS, e para a condição de leitura.
 
 ### 5. A raiz é sempre igual
 
 A pasta da skill contém `SKILL.md`, `references/`, `assets/` e, só quando há código, `scripts/`. Um arquivo de licença na raiz é permitido. Dentro dos três diretórios, a organização é livre.
 
-Cobrança: gate.
+Cobrança: gate para o que pode estar na raiz; revisão para não haver `scripts/` sem código.
 
 ### 6. Cada diretório guarda uma coisa
 

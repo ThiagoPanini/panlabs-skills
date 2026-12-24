@@ -26,16 +26,33 @@ metadata:
   keywords: [<lower case>, <words>]
   language: pt-BR'
 
+# ── the schema as a table: the fields in order, and the line that writes each ──
+FIELDS=() TOP="" NESTED="" parent=""
+declare -A PLACE=() LINE=() MEANT=()
+while IFS= read -r line; do
+  field="${line%%:*}"
+  case "$field" in
+    ' '*) NESTED+=", ${field#  }" field="$parent.${field#  }" ;;
+    *) TOP+=", $field" parent="$field" ;;
+  esac
+  PLACE[$field]="${#FIELDS[@]}" LINE[$field]="${line#  }" MEANT[$field]="${line#*: }"
+  FIELDS+=("$field")
+done <<< "$SCHEMA"
+
+declare -A MAX=([name]=64 [compatibility]=500 [description]=1024) # in characters
+
+# The lists of fields, the constants and the limits come from SCHEMA and MAX, so that
+# what --list prints is what is enforced.
 rules() {
-  cat <<'RULES'
+  cat <<RULES
 SKILL.md opens with a frontmatter between two --- lines, one 'field: value' per line, quoted where YAML would read the bare text differently
-the fields are exactly these, in this order: name, disable-model-invocation, license, compatibility, description, metadata
-the metadata fields are exactly these, in this order: version, author, visibility, scope, display_name, keywords, language
-name is the name of the directory: a-z, 0-9 and hyphen, at most 64 characters
+the fields are exactly these, in this order: ${TOP#, }
+the metadata fields are exactly these, in this order: ${NESTED#, }
+name is the name of the directory: a-z, 0-9 and hyphen, at most ${MAX[name]} characters
 disable-model-invocation is true or false
-license is MIT; metadata has author paninit_itau, visibility public, scope global, language pt-BR
-compatibility is not empty and has at most 500 characters
-description is not empty and has at most 1024 characters
+license is ${MEANT[license]}; metadata has author ${MEANT[metadata.author]}, visibility ${MEANT[metadata.visibility]}, scope ${MEANT[metadata.scope]}, language ${MEANT[metadata.language]}
+compatibility is not empty and has at most ${MAX[compatibility]} characters
+description is not empty and has at most ${MAX[description]} characters
 metadata.version is a quoted X.Y.Z
 metadata.display_name is in Capital Case
 metadata.keywords is an inline list, in lower case
@@ -58,19 +75,6 @@ if [ "$(grep -cx -- --- "$TARGET")" -lt 2 ]; then
   family_verdict
 fi
 
-# ── the schema as a table: the fields in order, and the line that writes each ──
-FIELDS=() parent=""
-declare -A PLACE=() LINE=()
-while IFS= read -r line; do
-  field="${line%%:*}"
-  case "$field" in
-    ' '*) field="$parent.${field#  }" ;;
-    *) parent="$field" ;;
-  esac
-  PLACE[$field]="${#FIELDS[@]}" LINE[$field]="${line#  }"
-  FIELDS+=("$field")
-done <<< "$SCHEMA"
-
 # ── one value at a time ───────────────────────────────────────────────────────
 read_text() { # read_text <field> <raw> -> $VALUE, or red
   if ! yaml_scalar "$2"; then
@@ -83,17 +87,17 @@ read_text() { # read_text <field> <raw> -> $VALUE, or red
   fi
 }
 
-at_most() { # at_most <field> <limit>
-  [ "${#VALUE}" -le "$2" ] || red "$1 has ${#VALUE} characters, and the limit is $2" "shorten it to $2 characters"
+at_most() { # at_most <field>
+  [ "${#VALUE}" -le "${MAX[$1]}" ] || red "$1 has ${#VALUE} characters, and the limit is ${MAX[$1]}" "shorten it to ${MAX[$1]} characters"
 }
 
-sentence() { # sentence <field> <raw> <limit>
+sentence() { # sentence <field> <raw>
   read_text "$1" "$2" || return
   if [ "$QUOTED" -eq 0 ] && [ "$COMMENT" -eq 1 ]; then
     red "$1 has a bare ' #', and YAML drops everything from there on as a comment" "quote the whole sentence; a real comment goes after the closing quote"
     return
   fi
-  at_most "$1" "$3"
+  at_most "$1"
 }
 
 keywords() { # keywords <raw>
@@ -121,7 +125,7 @@ keywords() { # keywords <raw>
 }
 
 check() { # check <field> <raw>
-  local expected="${LINE[$1]#*: }"
+  local expected="${MEANT[$1]}"
   case "$1" in
     metadata)
       yaml_scalar "$2" && [ -z "$VALUE" ] && [ "$QUOTED" -eq 0 ] && return
@@ -129,14 +133,13 @@ check() { # check <field> <raw>
     name)
       read_text "$1" "$2" || return
       [[ $VALUE =~ ^[a-z0-9-]+$ ]] || red "name '$VALUE' has more than a-z, 0-9 and hyphen" "rename the directory and the field"
-      at_most "$1" 64
+      at_most "$1"
       [ "$VALUE" = "$NAME" ] || red "name '$VALUE' is not the name of the directory" "write 'name: $NAME', or rename the directory" ;;
     disable-model-invocation)
       yaml_scalar "$2"
       [[ $QUOTED -eq 0 && ( $VALUE == true || $VALUE == false ) ]] \
         || red "disable-model-invocation is not true or false" "write false, or true in a skill that is only called by name, without quotes" ;;
-    compatibility) sentence "$1" "$2" 500 ;;
-    description) sentence "$1" "$2" 1024 ;;
+    compatibility | description) sentence "$1" "$2" ;;
     metadata.version)
       yaml_scalar "$2"
       [[ $QUOTED -eq 1 && $VALUE =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] \

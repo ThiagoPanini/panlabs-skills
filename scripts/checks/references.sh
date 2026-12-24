@@ -8,30 +8,35 @@
 #   A LINK is a promise that the reader can follow: `[text](target)`, an image, or
 #   a `[ref]: target`. It resolves from its own file and stays inside the skill.
 #
-#   A PATH IN THE TEXT -- prose, a comment, a JSON string -- is a name: a file
-#   under references/, assets/ or scripts/, or anything with a `/` ending in .cjs,
-#   .sh, .json or .md. It has to exist, but it may start at its own file, at the
-#   root of the skill or at the root of the repository, because a skill may name a
-#   program of this repository, such as the gate. A .py elsewhere is left alone:
-#   a skill about Python names files of projects that are not here.
+#   A PATH IN THE TEXT -- prose, a comment line, a JSON file -- is a name: a file
+#   with an extension under references/, assets/ or scripts/, or anything with a
+#   `/` ending in .cjs, .sh, .json or .md. It has to exist, but it may start at its
+#   own file or at the root of the skill. A .py elsewhere is left alone: a skill
+#   about Python names files of projects that are not here.
+#
+# The two commands of the gate are the only files of the repository a text may
+# name, because the skill that writes skills has to say how to run them.
 #
 # A fence shows syntax, so nothing in one is followed; inline code is not a link,
 # but a path in it counts. A name that starts with a dot, like `.aws/config.json`,
 # is of the project the skill works on, not of the skill.
+#
+# There is no parser of code here: a comment line is one that starts as a comment.
+# A comment after code, a Python docstring, CSS and HTML are not read.
 set -uo pipefail
 source "${BASH_SOURCE[0]%/*}/../family.sh"
 
 rules() {
   cat <<'RULES'
 every relative link in a markdown of the skill leads to a file or directory inside the skill
-every path named in text, in a comment or in a JSON string exists, starting at its own file, at the root of the skill or at the root of the repository
+every path named in a markdown, in a .json or in a comment line of a .sh, .py, .cjs, .js or .mjs exists, starting at its own file or at the root of the skill; the only exception is the gate itself, scripts/check-skills.sh and scripts/check-skills.proof.sh
+what counts as such a path is a name with a / that ends in .cjs, .sh, .json or .md, or that has any extension and is under references/, assets/ or scripts/; never what is in a code fence or in a URL, nor a name that starts with / or with a hidden directory
 every symlink of the skill leads to something inside it
 every file under references/ is cited, by its path from the root of the skill, in the Resources section of SKILL.md
 RULES
 }
 
 family_open "$@"
-REPO="${SKILL%/*/*}"
 
 declare -A IS_FILE=() IS_DIR=()
 MARKDOWNS=() OTHERS=() REFERENCES=()
@@ -49,7 +54,7 @@ while IFS= read -r file; do
   [ -f "$SKILL/$file" ] || continue
   case "$file" in
     *.md) MARKDOWNS+=("$file") ;;
-    *.cjs | *.sh | *.py | *.json) OTHERS+=("$SKILL/$file") ;;
+    *.sh | *.py | *.cjs | *.js | *.mjs | *.json) OTHERS+=("$SKILL/$file") ;;
   esac
 done < <(skill_files)
 
@@ -81,8 +86,8 @@ searchable() { # the text a reference can be in, as `<file>\t<line>`
   [ "${#OTHERS[@]}" -eq 0 ] || awk -v skip="$((${#SKILL} + 1))" '
     FNR == 1 { file = substr(FILENAME, skip + 1); type = file; sub(/.*\./, "", type); block = 0 }
     type == "json" { print file "\t" $0; next }
-    type != "cjs" { if (/^[ \t]*#/) print file "\t" $0; next }
-    index($0, "/*") { block = 1 }
+    type !~ /^[cm]?js$/ { if (/^[ \t]*#/) print file "\t" $0; next }
+    /^[ \t]*\/\*/ { block = 1 }
     block || /^[ \t]*\/\// { print file "\t" $0 }
     index($0, "*/") { block = 0 }
   ' "${OTHERS[@]}"
@@ -109,6 +114,7 @@ references() {
         }
         gsub(/\[[^]]*\]\((<[^>]*>)?[^)]*\)/, "", text)
       }
+      gsub(/[A-Za-z][A-Za-z0-9+.-]*:\/\/[^ \t<>"`|\047]*/, " ", text)
       while (match(text, /[A-Za-z0-9_.\/-]+/)) {
         target = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
         sub(/[.\/-]+$/, "", target)
@@ -121,6 +127,8 @@ references() {
 }
 
 while IFS=$'\t' read -r kind file target; do
+  # A link is an address, so a space in it is written %20.
+  [[ $kind != link || ! $target =~ %[0-9A-Fa-f]{2} ]] || printf -v target '%b' "${target//%/\\x}"
   land "$file" "$target"
   delivered "$LANDED" && continue
   if [ "$kind" = link ]; then
@@ -135,8 +143,8 @@ while IFS=$'\t' read -r kind file target; do
   fi
   land "" "$target"
   delivered "$LANDED" && continue
-  [ -e "$REPO/$target" ] && [[ $LANDED != ..* ]] && continue
-  red "$file names $target, which leads nowhere" "correct the path; it may start at $file, at the root of the skill or at the root of the repository; an invented path goes in a fence or takes a <placeholder>"
+  case "$LANDED" in scripts/check-skills.sh | scripts/check-skills.proof.sh) continue ;; esac
+  red "$file names $target, which leads nowhere in the skill" "correct the path; it may start at $file or at the root of the skill, because whoever installs gets only the skill; an invented path goes in a fence or takes a <placeholder>"
 done < <(references)
 
 # ── the index ─────────────────────────────────────────────────────────────────

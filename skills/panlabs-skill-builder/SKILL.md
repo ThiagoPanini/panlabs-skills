@@ -2,7 +2,7 @@
 name: panlabs-skill-builder
 disable-model-invocation: true
 license: MIT
-compatibility: Escrever a skill não exige runtime. No repositório ThiagoPanini/skills, o gate pede bash 4.3 ou mais novo, git e as ferramentas GNU, e o experimento e a instalação global pedem Node.js com npx.
+compatibility: Nenhum runtime para escrever a skill; no repositório ThiagoPanini/skills, o gate pede bash 4.3 ou mais novo, git e as ferramentas GNU, e o experimento e a instalação global pedem Node.js com npx.
 description: Cria uma agent skill nova num padrão fixo de frontmatter, seções e diretórios, do entendimento do pedido até a entrega. Use ao criar uma skill do zero, no repositório ThiagoPanini/skills ou em qualquer outro projeto.
 metadata:
   version: "1.0.0"
@@ -147,11 +147,11 @@ Da raiz do repositório:
 
 ```bash
 git add skills/<nome-da-skill>
-git commit   # em português, dizendo o porquê; se o trabalho veio de um ticket, com «Closes #<n>» no corpo
+git commit   # em português, dizendo o porquê; se o trabalho veio de um ticket, com uma linha «Closes #<n>» no corpo
 git push origin HEAD:feature/improving-skills
 ```
 
-- **Push recusado:** outra sessão empurrou antes. Rode `git fetch --prune origin`, depois `git rebase origin/feature/improving-skills`, repita o gate e empurre de novo.
+- **Push recusado:** outra sessão empurrou antes. Rode `git fetch --prune origin`, depois `git rebase origin/feature/improving-skills`, ou `git rebase origin/main` se a branch de trabalho acabou de ser entregue e já não existe no remoto. Repita o gate e empurre de novo.
 - **PR em conflito com a `main`:** rode `git merge origin/main` na sua branch, resolva, repita o gate e empurre.
 - **Gate vermelho no servidor:** corrija e empurre outro commit.
 

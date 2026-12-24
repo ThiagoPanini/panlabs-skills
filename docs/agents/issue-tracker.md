@@ -19,7 +19,7 @@ O repositório guarda só as cinco labels de triagem. Para usar outra, veja em `
 
 ## Como um ticket fecha
 
-Pela entrega: um commit com `Closes #<n>` no corpo, empurrado para a branch de trabalho. A esteira abre o PR, mergeia na `main`, e o merge fecha o ticket. Nenhuma sessão abre PR, nem de rascunho. O protocolo inteiro está em `docs/delivery.md`.
+Pela entrega: um commit com uma linha `Closes #<n>` no corpo, empurrado para a branch de trabalho. A esteira abre o PR, mergeia na `main`, e o merge fecha o ticket. Nenhuma sessão abre PR, nem de rascunho. O protocolo inteiro está em `docs/delivery.md`.
 
 Numa spec com vários tickets, a branch de integração é local: junte nela o trabalho de cada um e empurre quando o que está ali estiver pronto para a `main`, porque o push leva tudo. Cada ticket tem o seu `Closes #<n>`.
 

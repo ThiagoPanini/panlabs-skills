@@ -13,6 +13,7 @@
 # family without a proof is red.
 set -uo pipefail
 
+unset CDPATH
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/proof.sh"
 
@@ -40,6 +41,14 @@ expect_red "a hidden directory is measured too" skill-md-present "SKILL.md"
 
 proof_plant; echo "not a skill" > "$TREE/skills/README.md"
 expect_green "a file directly under skills/ is not a skill"
+
+# A link goes to the server as a link: what it leads to is not delivered.
+proof_plant; mkdir "$PROOF_BENCH/outside"; mv "$SKILL" "$PROOF_BENCH/outside/demo"; ln -s "$PROOF_BENCH/outside/demo" "$TREE/skills/demo"
+expect_red "a skill that is a symlink to outside the repository" symlink "skills/demo"
+proof_plant; ln -s demo "$TREE/skills/alias"
+expect_red "a symlink to another skill" symlink "skills/alias"
+proof_plant; ln -s nowhere "$TREE/skills/.ghost"
+expect_red "a symlink that leads nowhere" symlink "skills/.ghost"
 
 proof_plant; program extra.sh '[ "$1" = --describe ] && echo "no skill is demo" && exit 0' 'echo "it is demo -- fix: rename it"; exit 1'
 expect_red "a new family is run without being registered" extra "it is demo"
@@ -78,11 +87,16 @@ expect "an unknown argument is not a pass" red "usage" "$OUT" "$CODE"
 # ── the list ──────────────────────────────────────────────────────────────────
 proof_plant; proof_gate --list
 for rule in "every directory under skills/" "in this order: name," "## Instructions" "the root of a skill" \
-  "Resources section" "at most 400 lines"; do
+  "Resources section" "at most 400 lines" "at most 30 MB" "at most 1024 characters" "author paninit_itau" "no entry of skills/ is a symlink"; do
   expect "--list states '$rule'" green "${rule#\#\# }" "$OUT" "$CODE"
 done
 ( cd / && "$TREE/scripts/check-skills.sh" >/dev/null 2>&1 )
 expect "the gate runs from any directory" green "" "" "$?"
+mkdir -p "$PROOF_BENCH/namesake/scripts" "$PROOF_BENCH/namesake/skills/demo"
+for command in scripts/check-skills.sh "scripts/checks/skill-md-present.sh skills/demo" "bash scripts/checks/skill-md-present.proof.sh"; do
+  said="$(cd "$TREE" && CDPATH="$PROOF_BENCH/namesake:." bash -c "$command" 2>&1)"
+  expect "$command ignores an exported CDPATH" green "" "$said" "$?"
+done
 
 # ── every other proof, at the same time ───────────────────────────────────────
 echo

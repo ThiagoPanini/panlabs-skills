@@ -19,4 +19,4 @@ Se o que você propõe contraria um ADR, diga isso às claras, em vez de passar 
 
 ## Escreva o ADR novo
 
-Um arquivo por decisão, com o próximo número livre e o nome em inglês: `docs/adr/<NNNN>-<slug>.md`. Um ou dois parágrafos, com o que se decidiu e por quê. Só vira ADR a decisão que é cara de desfazer, que surpreende quem chega e que teve alternativa de verdade.
+Um arquivo por decisão, com o próximo número livre e o nome em inglês: `docs/adr/<NNNN>-<slug>.md`. Poucos parágrafos, com o que se decidiu e por quê, e uma seção à parte só quando há consequências ou comandos a guardar. Só vira ADR a decisão que é cara de desfazer, que surpreende quem chega e que teve alternativa de verdade.

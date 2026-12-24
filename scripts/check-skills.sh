@@ -15,10 +15,15 @@
 #   <family> <skill-dir>    one line per failure, `<problem> -- fix: <fix>`; exit 1
 #                           if any, and exit 0 in silence if none
 #
+# One rule is of the runner, because it is about what a family is given to read: a
+# symlink under `skills/` is red, and nothing is measured through it.
+#
 # `family.sh` is the library families share. `<family>.proof.sh` is the proof of
 # a family, run by `check-skills.proof.sh`. Needs bash 4.3, git and the GNU tools.
 set -uo pipefail
 
+# With CDPATH, cd prints where it went, or goes to a namesake somewhere else.
+unset CDPATH
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILLS_DIR="${HERE%/*}/skills"
 FAMILIES_DIR="$HERE/checks"
@@ -34,8 +39,8 @@ for path in "$FAMILIES_DIR"/*.sh; do
   [ -e "$path" ] || continue
   case "$path" in *.proof.sh) ;; *) FAMILIES+=("$path") ;; esac
 done
-for path in "$SKILLS_DIR"/*/ "$SKILLS_DIR"/.[!.]*/; do
-  [ ! -d "$path" ] || SKILLS+=("${path%/}")
+for path in "$SKILLS_DIR"/* "$SKILLS_DIR"/.[!.]*; do
+  if [ -d "$path" ] || [ -L "$path" ]; then SKILLS+=("$path"); fi
 done
 
 # ── --list . straight from the families, so it cannot drift from them ─────────
@@ -45,7 +50,8 @@ if [ "${1:-}" = "--list" ]; then
     echo "NO RULES - no check family in $FAMILIES_DIR -- fix: restore scripts/checks/"
     exit 1
   fi
-  rules=0 broken=0
+  printf -- '-- symlink\n   . no entry of skills/ is a symlink\n'
+  rules=1 broken=0
   for family in "${FAMILIES[@]}"; do
     name="${family##*/}"
     printf -- '-- %s\n' "${name%.sh}"
@@ -91,6 +97,11 @@ fi
 failures=0 skills_red=0
 for skill in "${SKILLS[@]}"; do
   printf -- '-- %s\n' "${skill##*/}"
+  if [ -L "$skill" ]; then
+    printf '   x symlink\n       | skills/%s is a symlink, and what it leads to is not delivered -- fix: replace it with the directory itself, or remove it\n' "${skill##*/}"
+    failures=$((failures + 1)) skills_red=$((skills_red + 1))
+    continue
+  fi
   before="$failures"
   for family in "${FAMILIES[@]}"; do
     name="${family##*/}"

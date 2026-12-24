@@ -29,7 +29,7 @@ O push para a branch de trabalho, `feature/improving-skills`, é a entrega: a es
    git switch -c <branch-local> origin/feature/improving-skills   # origin/main, se ela não existir
    ```
 
-2. Commite o trabalho terminado, com o gate verde. Se ele veio de um ticket, ponha `Closes #<n>` no corpo do commit.
+2. Commite o trabalho terminado, com o gate verde. Se ele veio de um ticket, ponha uma linha `Closes #<n>` no corpo do commit.
 3. Entregue com `git push origin HEAD:feature/improving-skills`.
 4. Acompanhe até a mudança estar na `main`.
 

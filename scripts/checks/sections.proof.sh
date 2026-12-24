@@ -43,21 +43,21 @@ proof_plant; proof_edit '/^Ao plantar um defeito\.$/d'
 expect_red "an empty section" sections "'## When to Use'" "empty"
 proof_plant; proof_edit 's/^Ao plantar um defeito\.$/### Quando\n\n<!-- escreva aqui -->/'
 expect_red "a section with only a heading and a comment" sections "'## When to Use'" "empty"
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/&\n\nExtra\n-----/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/&\n\nExtra\n-----/'
 expect_red "a section made by underlining its title" sections "underline" "#"
 
 # ── what is not a heading ─────────────────────────────────────────────────────
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/&\n\n```markdown\n# Título\n## Seção\n```\n\n~~~\n## Seção\n~~~/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/&\n\n```markdown\n# Título\n## Seção\n```\n\n~~~\n## Seção\n~~~/'
 expect_green "a # or ## inside a fence is not a heading"
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/````markdown\n```yaml\na: b\n```\n## Seção\n````/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/````markdown\n```yaml\na: b\n```\n## Seção\n````/'
 expect_green "a fence shown inside a longer fence does not close it"
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/&\n\n<!--\n## Seção\n-->/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/&\n\n<!--\n## Seção\n-->/'
 expect_green "a ## inside a comment is not a heading"
 proof_plant; proof_edit 's/^## Purpose$/```markdown\n&\n```/'
 expect_red "a required section that only exists inside a fence" sections "'## Purpose'" "missing"
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/- um\n- dois\n---\n\n#hashtag\n\n    ## código/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/- um\n- dois\n---\n\n#hashtag\n\n    ## código/'
 expect_green "a rule after a list, a hashtag and indented code are not headings"
-proof_plant; proof_edit 's/^Dar às provas uma skill conforme\.$/&\n\n### Um\n\n#### Dois\n\n### 7. Três/'
+proof_plant; proof_edit 's/^Dar aos autotestes uma skill conforme\.$/&\n\n### Um\n\n#### Dois\n\n### 7. Três/'
 expect_green "a ### elsewhere is free"
 
 # ── the numbering ─────────────────────────────────────────────────────────────

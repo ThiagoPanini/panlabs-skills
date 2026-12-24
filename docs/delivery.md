@@ -13,7 +13,7 @@ A branch de trabalho é sempre `feature/improving-skills`. Ela nasce da `main` q
    git switch -c <branch-local> origin/feature/improving-skills
    ```
 
-2. **Commite, com o gate verde.** A mensagem do commit vira o corpo do PR. Se o trabalho veio de um ticket, escreva nela `Closes #<n>`, em inglês, que é a forma que o GitHub reconhece: o ticket fecha no merge. Trabalho sem ticket também se entrega.
+2. **Commite, com o gate verde.** A mensagem do commit vira o corpo do PR. Se o trabalho veio de um ticket, escreva nela uma linha que comece com `Closes #<n>`, em inglês: o ticket fecha no merge. No meio de uma frase a esteira não a lê, mas o GitHub pode ler: não escreva em prosa uma keyword dele (`close`, `fix`, `resolve`) seguida do número de um ticket que deve ficar aberto. Trabalho sem ticket também se entrega.
 
 3. **Empurre.** O push é a entrega, então só se empurra trabalho terminado.
 
@@ -45,12 +45,14 @@ O trabalho seguinte recomeça no passo 1, com uma branch local nova: a antiga ai
 
 O workflow é o `.github/workflows/skills.yml`, e só o push o dispara. Em qualquer branch, o job `gate` roda o gate e os autotestes sobre o repositório inteiro. Na branch de trabalho, com o `gate` verde, o job `deliver` faz a entrega:
 
-1. abre o PR para a `main`, ou atualiza o que já está aberto, com as mensagens dos commits no corpo;
+1. abre o PR para a `main`, ou atualiza o que já está aberto, com as mensagens dos commits no corpo, cortadas se passarem do limite do GitHub;
 2. mergeia por squash, e só o commit que o gate testou;
 3. apaga a branch, se ninguém empurrou depois;
-4. fecha os tickets citados com `Closes #<n>`.
+4. fecha os tickets das linhas que começam com `Closes #<n>`, inclusive as que o corte tirou do PR.
 
 As execuções da branch de trabalho são serializadas: uma corre e no máximo uma espera. Dois trabalhos empurrados quase juntos podem entrar na `main` no mesmo commit de squash, e isso é aceito. O merge feito pela esteira não dispara execução na `main`, então os commits dela não têm check próprio.
+
+**Limite conhecido:** o gate julga a ponta da branch, e não o resultado do merge. Se a `main` andou no meio, duas entregas verdes podem deixá-la vermelha juntas, e quem mostra isso é o `gate` do push seguinte.
 
 ## Quando não sai como esperado
 
@@ -59,6 +61,7 @@ As execuções da branch de trabalho são serializadas: uma corre e no máximo u
 | **O push é recusado.** Outra sessão empurrou antes. | Traga o remoto por rebase, rode o gate e empurre de novo: `git fetch --prune origin` e `git rebase origin/feature/improving-skills`, ou `origin/main` se a branch de trabalho acabou de ser entregue. |
 | **O `gate` fica vermelho no servidor.** A entrega de todas as sessões para ali. | Conserte já, com outro commit, e empurre. |
 | **O job de entrega fica vermelho.** O motivo está no log; o esperado é o PR em conflito com a `main`. | Leia com `gh run view <id-da-execução> --log-failed`. Para o conflito, mergeie a `main` na branch, com os comandos abaixo. |
+| **O merge é recusado num PR que muda `.github/workflows/`.** O token da esteira não tem a permissão de mudar workflow, e não há como dá-la. | Quem mergeia é o dono, com o `gate` verde: `gh pr merge <n> --squash --match-head-commit <sha>`, em que `<sha>` é a ponta que o gate testou. Depois confira à mão se a branch sumiu e se os tickets fecharam. |
 | **A execução aparece cancelada.** Um push mais novo tomou o lugar dela na espera. | Nada: a execução seguinte leva os seus commits. Acompanhe a dela, com `gh run list --branch feature/improving-skills`. |
 | **A execução sai verde e a mudança não está na `main`.** A ponta da branch andou, e a execução antiga não mergeia. | Acompanhe a execução do push novo, que entrega tudo. Se não houver push mais novo, a esteira falhou: pare e avise o dono. |
 | **Nenhuma execução aparece.** Um `[skip ci]` na mensagem do commit a impede, e com ela a entrega. | Empurre outro commit, sem a marca. |

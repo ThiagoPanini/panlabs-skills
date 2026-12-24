@@ -35,9 +35,6 @@ expect_red "a field written twice" frontmatter "license" "twice"
 proof_plant; proof_edit 's/^name: demo$/name: other/'
 expect_red "a name that is not the directory" frontmatter "'other'" "demo"
 
-proof_plant; ln -s demo "$TREE/skills/alias"
-expect_red "the name of a symlink to a skill is its own" frontmatter "'demo'" "alias"
-
 proof_tree; proof_skill Demo_Skill
 expect_red "a name outside a-z, 0-9 and hyphen" frontmatter "Demo_Skill" "a-z, 0-9"
 

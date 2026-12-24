@@ -43,7 +43,7 @@ O trabalho seguinte recomeça no passo 1, com uma branch local nova: a antiga ai
 
 ## A esteira
 
-O workflow é o `.github/workflows/skills.yml`, e só o push o dispara. Em qualquer branch, o job `gate` roda o gate e os autotestes sobre o repositório inteiro. Na branch de trabalho, com o `gate` verde, o job de entrega:
+O workflow é o `.github/workflows/skills.yml`, e só o push o dispara. Em qualquer branch, o job `gate` roda o gate e os autotestes sobre o repositório inteiro. Na branch de trabalho, com o `gate` verde, o job `deliver` faz a entrega:
 
 1. abre o PR para a `main`, ou atualiza o que já está aberto, com as mensagens dos commits no corpo;
 2. mergeia por squash, e só o commit que o gate testou;

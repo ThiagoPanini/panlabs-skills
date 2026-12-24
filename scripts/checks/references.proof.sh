@@ -34,16 +34,16 @@ proof_plant; guide '## [título](missing.md)'
 expect_red "a link inside a heading" references "missing.md" "does not exist"
 
 # The target exists: what is wrong is that whoever installs the skill gets only
-# its directory. The gate alone may be named in text, because a skill that writes
-# skills for this repository has to say how to run it.
+# its directory. The gate and the delivery may be named in text, because a
+# skill that writes skills for this repository has to say how to run one and do the other.
 proof_plant; guide '[gate](../../../scripts/check-skills.sh)'
 expect_red "a link that leaves the skill" references "check-skills.sh" "outside the skill"
 proof_plant; guide '[gate](scripts/check-skills.sh)'
 expect_red "a link written from the root of the repository" references "does not exist"
-proof_plant; guide 'Rode `scripts/check-skills.sh` e `./scripts/check-skills.proof.sh` na raiz do repositório.'
-expect_green "the text may name the two commands of the gate"
-proof_plant; mkdir "$TREE/docs"; echo 1 > "$TREE/docs/delivery.md"; guide 'Leia `docs/delivery.md`.'
-expect_red "a path in the text that only the repository has" references "docs/delivery.md" "only the skill"
+proof_plant; guide 'Rode `scripts/check-skills.sh` e `./scripts/check-skills.proof.sh` na raiz do repositório, e leia `docs/delivery.md`.'
+expect_green "the text may name the commands of the gate and the delivery document"
+proof_plant; mkdir "$TREE/docs"; echo 1 > "$TREE/docs/other.md"; guide 'Leia `docs/other.md`.'
+expect_red "a path in the text that only the repository has" references "docs/other.md" "only the skill"
 proof_plant; guide 'Veja `scripts/family.sh`.'
 expect_red "nor may it name another program of the gate" references "scripts/family.sh"
 proof_plant; ln -s ../../../scripts/check-skills.sh "$SKILL/references/gate.sh"

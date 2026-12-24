@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""A `gh` that plays GitHub for cases.py: the state is the JSON file in $FAKE_STATE.
+
+It answers only the calls the `deliver` job makes, with the refusals GitHub gives.
+Any other call is an error, so a new call in the job needs an answer here.
+"""
+import json, os, re, subprocess, sys
+
+path = os.environ["FAKE_STATE"]
+s = json.load(open(path))
+a = sys.argv[1:]
+s["log"].append(" ".join(a).replace("\n", " ")[:110])
+
+
+def save():
+    json.dump(s, open(path, "w"), ensure_ascii=False)
+
+
+def out(value):
+    if "--silent" in a:
+        return
+    if "--jq" in a:
+        f = a[a.index("--jq") + 1]
+        r = subprocess.run(["jq", "-rc", f], input=json.dumps(value), text=True, capture_output=True, check=True)
+        sys.stdout.write(r.stdout)
+    else:
+        print(json.dumps(value))
+
+
+def die(msg):
+    print("gh: " + msg, file=sys.stderr)
+    save()
+    sys.exit(1)
+
+
+def field(name):
+    for i, x in enumerate(a):
+        if x in ("-f", "-F") and a[i + 1].startswith(name + "="):
+            v = a[i + 1].split("=", 1)[1]
+            return open(v[1:]).read() if x == "-F" and v.startswith("@") else v
+
+
+def late_push(when):
+    if s.get("push_at") == when:
+        s["tip"], s["push_at"] = "newer", None
+
+
+if a[0] == "api" and a[1] == "graphql":
+    late_push("before-delete")
+    if s["tip"] != field("sha") or s.get("delete_fails"):
+        die("Reference update failed")
+    s["tip"] = None
+elif a[0] == "api" and "/git/ref/heads/" in a[1]:
+    if s["tip"] is None:
+        print('{"message":"Not Found"}', end="")
+        die("Not Found (HTTP 404)")
+    out({"object": {"sha": s["tip"]}})
+elif a[0] == "api" and "/compare/" in a[1]:
+    out({"commits": s["commits"]})
+elif a[0] == "api" and "pulls?" in a[1]:
+    out([{"number": s["pr"]}] if s["pr"] else [])
+elif a[0] == "api" and "PATCH" in a:
+    if len(field("body")) > 65536:
+        die("Validation Failed (HTTP 422): body is too long (maximum is 65536 characters)")
+    s["title"], s["body"] = field("title"), field("body")
+elif a[0] == "api" and a[1].endswith("/pulls"):
+    if s["tip"] is None:
+        die("Validation Failed (HTTP 422): head invalid")
+    assert len(field("title")) <= 256
+    if len(field("body")) > 65536:
+        die("Validation Failed (HTTP 422): body is too long (maximum is 65536 characters)")
+    s.update(pr=7, title=field("title"), body=field("body"))
+    out({"number": 7})
+elif a[:2] == ["pr", "merge"]:
+    late_push("before-merge")
+    if s["conflict"]:
+        die("Pull request #7 is not mergeable: the merge commit cannot be cleanly created.")
+    if s["unknown"] > 0:
+        s["unknown"] -= 1
+        die("Pull Request is not mergeable")
+    if s["tip"] != a[a.index("--match-head-commit") + 1]:
+        die("Head branch was modified. Review and try the merge again.")
+    assert "--squash" in a
+    s["merged"] = True
+    if s["native"]:  # GitHub deletes and closes by itself
+        s["tip"] = None
+        for n in re.findall(r"(?i)closes #(\d+)", s["body"]):
+            s["closed_by_github"].append(int(n))
+elif a[:2] == ["issue", "close"]:
+    n = int(a[2])
+    if n in s["missing_issues"]:
+        die(f"Could not resolve to an issue or pull request with the number of {n}.")
+    if n in s["already_closed"] + s["closed_by_github"]:
+        print(f"! Issue #{n} is already closed", file=sys.stderr)
+    else:
+        s["closed_by_job"].append(n)
+else:
+    die("unexpected call: " + " ".join(a))
+save()

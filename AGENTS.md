@@ -1,13 +1,13 @@
 # skills
 
-Um acervo de agent skills e o arnês que o sustenta. Cada diretório sob `skills/` é uma skill, e quem instala recebe a pasta como ela está. Todo o resto do repositório existe para verificar e entregar skills.
+Um acervo de agent skills e o harness que o sustenta. Cada diretório sob `skills/` é uma skill, e quem instala recebe a pasta como ela está. Todo o resto do repositório existe para verificar e entregar skills.
 
 ## O gate
 
 ```bash
 scripts/check-skills.sh          # julga todas as skills
 scripts/check-skills.sh --list   # imprime as regras em vigor
-scripts/check-skills.proof.sh    # os autotestes: rode também ao mexer em scripts/ ou no molde
+scripts/check-skills.proof.sh    # os autotestes: rode também ao mexer em scripts/, no workflow ou no molde
 ```
 
 Só se entrega com o gate verde; a esteira roda o mesmo comando. Cada vermelho diz o conserto. O gate julga a forma da skill, não se o código dela funciona: para isso, rode o que você mudou.

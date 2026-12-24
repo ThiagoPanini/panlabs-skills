@@ -29,7 +29,7 @@ source "${BASH_SOURCE[0]%/*}/../family.sh"
 rules() {
   cat <<'RULES'
 every relative link in a markdown of the skill leads to a file or directory inside the skill
-every path named in a markdown, in a .json or in a comment line of a .sh, .py, .cjs, .js or .mjs exists, starting at its own file or at the root of the skill; the only exception is the gate itself, scripts/check-skills.sh and scripts/check-skills.proof.sh
+every path named in a markdown, in a .json or in a comment line of a .sh, .py, .cjs, .js or .mjs exists, starting at its own file or at the root of the skill; the only exceptions are what a skill for this repository has to name: scripts/check-skills.sh, scripts/check-skills.proof.sh and docs/delivery.md
 what counts as such a path is a name with a / that ends in .cjs, .sh, .json or .md, or that has any extension and is under references/, assets/ or scripts/; never what is in a code fence or in a URL, nor a name that starts with / or with a hidden directory
 every symlink of the skill leads to something inside it
 every file under references/ is cited, by its path from the root of the skill, in the Resources section of SKILL.md
@@ -143,7 +143,7 @@ while IFS=$'\t' read -r kind file target; do
   fi
   land "" "$target"
   delivered "$LANDED" && continue
-  case "$LANDED" in scripts/check-skills.sh | scripts/check-skills.proof.sh) continue ;; esac
+  case "$LANDED" in scripts/check-skills.sh | scripts/check-skills.proof.sh | docs/delivery.md) continue ;; esac
   red "$file names $target, which leads nowhere in the skill" "correct the path; it may start at $file or at the root of the skill, because whoever installs gets only the skill; an invented path goes in a fence or takes a <placeholder>"
 done < <(references)
 

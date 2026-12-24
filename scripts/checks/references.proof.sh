@@ -1,136 +1,107 @@
 #!/usr/bin/env bash
-# THE PROOF that `references.sh` catches both verdicts, and only the shapes it
-# claims to.
-#
-#   scripts/checks/references.proof.sh
-#
-# The case that matters most here is the one #56 lived through: `git mv` moves a
-# file's bytes and rewrites nothing inside it, so a relative link correct before
-# the move can survive the move and land on nothing -- silently, no conflict, no
-# red anywhere. Case 4 below reproduces that shape by actually moving a file, not
-# by describing it. Every other case plants one defect and demands the matching
-# red; the control is what stops "always red" from passing all of them.
+# THE PROOF that `references.sh` catches a link that leaves the skill, a path that
+# leads nowhere and a reference file that Resources forgets -- and only those.
 set -uo pipefail
+source "${BASH_SOURCE[0]%/*}/../proof.sh"
 
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../proof.sh"
+proof_begin references
 
-CHECK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/references.sh"
-[ -x "$CHECK" ] || { echo "x check not found or not executable: $CHECK"; exit 2; }
+guide() { printf '%s\n' "$@" > "$SKILL/references/guide.md"; }
 
-proof_begin "the proof . references goes red on an escaped link and on a dangling one, separately"
-proof_bench
+proof_plant
+expect_green "a conforming skill passes"
 
-# ── 1 . THE CONTROL ───────────────────────────────────────────────────────────
-# A sibling file, a parent-directory file, and a directory target with a
-# trailing slash -- the exact shape this repo's own README.md uses today.
-# Without this, "always red" would clear every case below.
-mkdir -p "$PROOF_BENCH/healthy/guide"
-printf -- '[guide](guide/)\n[model](guide/model.md)\n' > "$PROOF_BENCH/healthy/SKILL.md"
-printf -- '[back to SKILL.md](../SKILL.md)\n' > "$PROOF_BENCH/healthy/guide/model.md"
-out="$("$CHECK" "$PROOF_BENCH/healthy" 2>&1)"; code=$?
-expect "in-tree links to a sibling, a parent, and a directory all pass" green "" "$out" "$code"
+# ── links ─────────────────────────────────────────────────────────────────────
+proof_plant; guide '[raiz](../SKILL.md) [pasta](../assets/) [aqui](#secao) [com âncora](../SKILL.md#purpose)' \
+  '[título](../assets/model.json "o modelo") [colchetes](<../assets/model.json>)' '' '[ref]: ../assets/model.json'
+expect_green "links to a file, a directory, an anchor and with a title pass"
+proof_plant; guide '[web](https://example.com/a.md) [mail](mailto:a@example.com) [tel](tel:123) [abs](/etc/a.md)'
+expect_green "an address with a scheme and an absolute path are not relative links"
 
-# ── 2 . SELF-CONTAINMENT -- A LINK THAT CLIMBS OUT ────────────────────────────
-# The target is real -- it sits right there on disk -- and it is still wrong:
-# this rule is about where a path lands, not whether it exists.
-mkdir -p "$PROOF_BENCH/escapes/inner"
-echo "sibling workspace" > "$PROOF_BENCH/escapes-neighbour.md"
-printf -- '[out](../../escapes-neighbour.md)\n' > "$PROOF_BENCH/escapes/inner/page.md"
-out="$("$CHECK" "$PROOF_BENCH/escapes" 2>&1)"; code=$?
-expect "a link resolving outside the skill root turns red" red "resolves outside the skill" "$out" "$code"
+proof_plant; guide '[some](missing.md)'
+expect_red "a link to nothing" references "references/guide.md" "missing.md" "does not exist"
+proof_plant; guide '![some](missing.png "título")'
+expect_red "an image to nothing" references "missing.png" "does not exist"
+proof_plant; guide 'Veja [o guia][ref].' '' '[ref]: missing.md'
+expect_red "a reference-style link to nothing" references "missing.md" "does not exist"
+proof_plant; guide '## [título](missing.md)'
+expect_red "a link inside a heading" references "missing.md" "does not exist"
 
-# ── 3 . ORPHAN -- A LINK THAT STAYS IN BUT LANDS ON NOTHING ───────────────────
-mkdir -p "$PROOF_BENCH/orphan"
-printf -- '[nope](does-not-exist.md)\n' > "$PROOF_BENCH/orphan/SKILL.md"
-out="$("$CHECK" "$PROOF_BENCH/orphan" 2>&1)"; code=$?
-expect "a link inside the tree that resolves to nothing turns red, with its own message" red "does not exist" "$out" "$code"
+# The target exists: what is wrong is that whoever installs the skill gets only
+# its directory. The gate itself is the case that matters -- text may name it.
+proof_plant; guide '[gate](../../../scripts/check-skills.sh)'
+expect_red "a link that leaves the skill" references "check-skills.sh" "outside the skill"
+proof_plant; guide '[gate](scripts/check-skills.sh)'
+expect_red "a link written from the root of the repository" references "does not exist"
+proof_plant; guide 'Rode `scripts/check-skills.sh` na raiz do repositório.'
+expect_green "a path in the text may name a file of the repository"
+proof_plant; ln -s ../../../scripts/check-skills.sh "$SKILL/references/gate.sh"
+proof_edit '$s/$/\n- [`references\/gate.sh`](references\/gate.sh): ao rodar o gate./'
+expect_red "a link through a symlink that leaves the skill" references "gate.sh" "outside the skill"
 
-# ── 4 . THE #56 SHAPE -- git mv REWRITES NOTHING INSIDE THE MOVED FILE ────────
-# One hop deep, "../SKILL.md" is correct. `git mv` relocates the file a level
-# deeper and touches no byte inside it -- the same "../SKILL.md" now names a
-# path that was never there. This is the `decisoes.md` incident, reproduced by
-# moving the file rather than described.
-mkdir -p "$PROOF_BENCH/mv/guide"
-: > "$PROOF_BENCH/mv/SKILL.md"
-printf -- '[root](../SKILL.md)\n' > "$PROOF_BENCH/mv/guide/decisions.md"
-out="$("$CHECK" "$PROOF_BENCH/mv" 2>&1)"; code=$?
-expect "one hop deep, the link is correct before the move" green "" "$out" "$code"
+proof_plant; ln -s hello.sh "$SKILL/scripts/alias.sh"
+expect_green "a symlink that stays in the skill passes"
+rm "$SKILL/scripts/hello.sh"; proof_edit '/hello\.sh/d'
+expect_red "a symlink to nothing" references "scripts/alias.sh" "nowhere"
 
-mkdir -p "$PROOF_BENCH/mv/docs/aws-diagrams"
-mv "$PROOF_BENCH/mv/guide/decisions.md" "$PROOF_BENCH/mv/docs/aws-diagrams/decisions.md"
-out="$("$CHECK" "$PROOF_BENCH/mv" 2>&1)"; code=$?
-expect "moved a level deeper with the link untouched, it now dangles" red "does not exist" "$out" "$code"
+proof_plant; mkdir "$SKILL/references/deep"; guide '[raiz](../SKILL.md)'
+mv "$SKILL/references/guide.md" "$SKILL/references/deep/"
+proof_edit 's|references/guide\.md|references/deep/guide.md|g'
+expect_red "a file moved a level down with its own link untouched" references "references/deep/guide.md" "does not exist"
 
-# ── 5 . OUT OF SCOPE ON PURPOSE ────────────────────────────────────────────────
-# http(s), mailto, a same-file anchor, and an absolute path -- shaped to fail if
-# they were resolved as relative references, and none of them is one.
-mkdir -p "$PROOF_BENCH/out-of-scope"
-cat > "$PROOF_BENCH/out-of-scope/SKILL.md" <<'EOF'
-[web](https://example.com/nope)
-[mail](mailto:nobody@example.com)
-[here](#some-heading)
-[abs](/some/absolute/path.md)
-EOF
-out="$("$CHECK" "$PROOF_BENCH/out-of-scope" 2>&1)"; code=$?
-expect "http(s), mailto, an anchor, and an absolute path are not this family's job" green "" "$out" "$code"
+proof_plant; guide '```markdown' '[a](missing.md) e scripts/missing.sh' '```' '' '````' '```' '[a](missing.md)' '```' '````' '' 'Escreva `[a](missing.md)`.'
+expect_green "a link shown in a fence or in inline code is syntax, not a link"
 
-# ── 6 . A FENCE IS SHOWING SYNTAX, NOT MAKING A REFERENCE ────────────────────
-mkdir -p "$PROOF_BENCH/fenced"
-cat > "$PROOF_BENCH/fenced/SKILL.md" <<'EOF'
-example of a link:
+# ── paths in text, comments and strings ───────────────────────────────────────
+proof_plant; mkdir "$SKILL/scripts/lib"; echo 1 > "$SKILL/scripts/lib/b.cjs"
+printf '// see scripts/hello.sh and ./b.cjs\n/** const b = require("./b.cjs")\n */\nconst x = "not/checked.cjs"\n' > "$SKILL/scripts/lib/a.cjs"
+printf '#!/usr/bin/env python3\n# see lib/b.cjs\n' > "$SKILL/scripts/a.py"
+echo '{"description": "see assets/model.json"}' > "$SKILL/assets/schema.json"
+expect_green "a path may start at the file, at the skill or at the repository"
+proof_plant; guide 'Leia `references/missing.md`.'
+expect_red "a path in text that leads nowhere" references "references/guide.md" "references/missing.md"
+proof_plant; guide 'Rode `python3 scripts/missing.py`.'
+expect_red "a python script in text that leads nowhere" references "scripts/missing.py"
+proof_plant; guide 'O kit está em `assets/kit/missing.css`.'
+expect_red "any file under a base directory that leads nowhere" references "assets/kit/missing.css"
+proof_plant; guide 'Num projeto Python, `application/__init__.py` e `finance/http.py`. Aqui, `scripts/<nome>.py`, `scripts/*.cjs`.' 'Rode `scripts/hello.sh`. E scripts/hello.sh.'
+expect_green "a path of somebody else's project, a placeholder and the end of a sentence pass"
+proof_plant; echo '# see scripts/missing.sh' >> "$SKILL/scripts/hello.sh"
+expect_red "a path in a shell comment that leads nowhere" references "scripts/hello.sh" "scripts/missing.sh"
+proof_plant; echo '# see scripts/missing.cjs' > "$SKILL/scripts/a.py"
+expect_red "a path in a python comment that leads nowhere" references "scripts/a.py" "scripts/missing.cjs"
+proof_plant; echo '// see scripts/missing.cjs' > "$SKILL/scripts/a.cjs"
+expect_red "a path in a javascript comment that leads nowhere" references "scripts/a.cjs" "scripts/missing.cjs"
+proof_plant; echo '{"description": "see scripts/missing.cjs"}' > "$SKILL/assets/model.json"
+expect_red "a path in a json string that leads nowhere" references "assets/model.json" "scripts/missing.cjs"
 
-```markdown
-[bad](../../way-outside.md)
-```
-EOF
-out="$("$CHECK" "$PROOF_BENCH/fenced" 2>&1)"; code=$?
-expect "a link shown inside a fenced code block is not a reference" green "" "$out" "$code"
+proof_plant; echo 'output/' > "$TREE/.gitignore"; mkdir "$SKILL/output"; echo '[a](missing.md)' > "$SKILL/output/draft.md"
+expect_green "what an ignored draft says is not measured"
+proof_plant; echo '*.draft.md' > "$TREE/.gitignore"; echo 1 > "$SKILL/references/a.draft.md"; guide '[a](a.draft.md)'
+expect_red "a link to a file that git ignores" references "a.draft.md" "ignores"
 
-# ── 7 . THE TWO VERBS ─────────────────────────────────────────────────────────
-out="$("$CHECK" --describe 2>&1)"; code=$?
-expect "--describe states the self-containment rule" green "path inside the skill" "$out" "$code"
-expect "--describe states the orphan rule" green "resolves to something that exists" "$out" "$code"
-expect "--describe states the second-sweep rule" green "repository root" "$out" "$code"
-
-out="$("$CHECK" 2>&1)"; code=$?
-expect "no argument is an error, not a pass" red "usage" "$out" "$code"
-
-# ── 8 . #161 . A COMMENT CITES A PATH THAT ONLY EXISTS FROM THE SKILL ROOT ────
-# The citing file lives in `nested/`; the target sits at the skill root, not
-# beside the caller and not under `nested/tools/` -- only the skill-root
-# anchor clears it.
-mkdir -p "$PROOF_BENCH/prose/nested" "$PROOF_BENCH/prose/tools"
-printf -- '// see tools/helper.cjs\n' > "$PROOF_BENCH/prose/nested/caller.cjs"
-: > "$PROOF_BENCH/prose/tools/helper.cjs"
-out="$("$CHECK" "$PROOF_BENCH/prose" 2>&1)"; code=$?
-expect "a bare comment citation resolving from the skill root, not the caller's own directory, passes" green "" "$out" "$code"
-
-# ── 9 . #161 . SELF-CONTAINMENT IS NOT ENFORCED ON THE SECOND SWEEP ──────────
-# `measure.cjs` sits under a sibling `workbench/`, outside the skill root
-# entirely -- reachable only through the repository-root anchor. A markdown
-# link doing this would fail case 2's rule; a bare comment citation does not,
-# on purpose.
-mkdir -p "$PROOF_BENCH/devtool/skills/demo" "$PROOF_BENCH/devtool/workbench/demo"
-printf -- '// measured in workbench/demo/measure.cjs\n' > "$PROOF_BENCH/devtool/skills/demo/engine.cjs"
-: > "$PROOF_BENCH/devtool/workbench/demo/measure.cjs"
-out="$("$CHECK" "$PROOF_BENCH/devtool/skills/demo" 2>&1)"; code=$?
-expect "a comment citing dev tooling outside the skill, reachable from the repository root, passes" green "" "$out" "$code"
-
-# ── 10 . #161 . NOTHING RESOLVES, UNDER ANY OF THE THREE ANCHORS ─────────────
-mkdir -p "$PROOF_BENCH/dead"
-printf -- '{"description": "see tools/gone.cjs"}\n' > "$PROOF_BENCH/dead/schema.json"
-out="$("$CHECK" "$PROOF_BENCH/dead" 2>&1)"; code=$?
-expect "a description citing a path that resolves nowhere turns red" red "does not resolve" "$out" "$code"
-
-# ── 11 . #161 . A SAME-DIRECTORY SELF-REFERENCE IN A BLOCK COMMENT ───────────
-# `require('./sibling.cjs')` inside a JSDoc block, exactly as
-# `catalog/aws-shapes.cjs` writes its own example -- correct only relative to
-# the caller's own directory, which is neither the skill root nor the
-# repository root here.
-mkdir -p "$PROOF_BENCH/selfref/catalog"
-printf -- "/** const c = require('./sibling.cjs') */\n" > "$PROOF_BENCH/selfref/catalog/main.cjs"
-: > "$PROOF_BENCH/selfref/catalog/sibling.cjs"
-out="$("$CHECK" "$PROOF_BENCH/selfref" 2>&1)"; code=$?
-expect "a same-directory self-reference in a block comment passes" green "" "$out" "$code"
+# ── the index in Resources ────────────────────────────────────────────────────
+proof_plant; echo 'Mais.' > "$SKILL/references/extra.md"
+expect_red "a reference file that nothing cites" references "references/extra.md" "Resources"
+proof_edit 's/^Um defeito por caso\.$/Leia `references\/extra.md`./'
+expect_red "a reference file cited in another section" references "references/extra.md" "Resources"
+proof_edit '$s/$/\n\n```\nreferences\/extra.md\n```\n\n<!--\nreferences\/extra.md\n-->/'
+expect_red "a citation inside a fence or a comment of Resources" references "references/extra.md" "Resources"
+proof_edit '$s/$/\n\n### Mais\n\n- `references\/extra.md`: quando faltar./'
+expect_green "cited in Resources, even without a link, it passes"
+proof_plant; mkdir "$SKILL/references/deep"; echo 1 > "$SKILL/references/deep/data.csv"
+expect_red "a file below references/ that is not markdown" references "references/deep/data.csv" "Resources"
+proof_plant; echo 'Mais.' > "$SKILL/references/guide.md.txt"; echo 'Mais.' > "$SKILL/references/de.md"
+proof_edit '$s|$|\n- `assets/references/de.md`|'
+mkdir "$SKILL/assets/references"; echo 1 > "$SKILL/assets/references/de.md"
+expect_red "a citation of a longer path does not count for a shorter one" references "references/de.md"
+expect_red "nor the shorter for the longer" references "references/guide.md.txt"
+proof_plant; echo 1 > "$SKILL/references/a (b)+c.md"; echo 1 > "$SKILL/references/axmd"
+proof_edit '$s|$|\n- [a](<references/a (b)+c.md>), references/a.md|'
+expect_red "a dot in a name is only a dot" references "references/axmd is not cited"
+rm "$SKILL/references/axmd"; echo 1 > "$SKILL/references/a.md"
+expect_green "a name with a space and punctuation can be cited"
+proof_plant; proof_edit '/^## Resources$/,$d'
+expect_red "no Resources section to cite in" references "references/guide.md" "Resources"
 
 proof_verdict

@@ -1,136 +1,195 @@
 #!/usr/bin/env bash
-# THE FRONTMATTER FAMILY -- the six rules four independent readers agree on:
-# the open spec (agentskills.io), its reference validator `skills-ref`,
-# Anthropic's own `quick_validate.py`, and the community `skill-lint`. See
-# `docs/research/skill-validation-checks.md` SS B, C.2, D.2 for the source of
-# each rule below.
+# THE FRONTMATTER FAMILY -- SKILL.md opens with the schema of this house: these
+# fields, in this order, and no other.
 #
-#   scripts/checks/frontmatter.sh --describe
-#   scripts/checks/frontmatter.sh <skill-dir>
-#
-# THE SIX RULES:
-#
-#   1. only the six fields the open spec allows -- anything else fails, named
-#   2. `name` is present and non-empty
-#   3. `name` is at most 64 characters
-#   4. `name` equals the skill directory's own name
-#   5. `description` is present and non-empty
-#   6. `description` is at most 1024 characters
-#
-# TWO TRAPS THE RESEARCH FOUND, AND THIS FAMILY DOES NOT REPRODUCE. Anthropic's
-# own `quick_validate.py` guards every format check behind `if name:` / `if
-# description:`, so `name: ""` sails through with the format rules never run --
-# rules 2 and 5 exist so an empty string fails here, unconditionally. And
-# `quick_validate.py` never checks the directory match at all, though the spec
-# states it as MUST and both `skills-ref` and `skill-lint` enforce it -- rule 4
-# is that check.
-#
-# `name`'s charset is deliberately not a seventh rule. The open spec accepts
-# lowercase Unicode; `quick_validate.py` restricts to ASCII `^[a-z0-9-]+$`, the
-# stricter of the two readings and the one this repo already writes identifiers
-# in (CLAUDE.md SS "O codigo e em ingles"). Rule 4 -- plain string equality
-# against the directory name -- carries that restriction for free once the
-# directory itself is ASCII, which every directory under `skills/` here is.
-#
-# Values are read as plain single-line YAML scalars: this repo never quotes
-# `name` or `description`, and never folds them across lines (the "no rigid
-# line wrap" rule keeps prose -- frontmatter included -- to one physical line).
-# A block or folded scalar is out of scope for what this tree contains.
-#
-# See `frontmatter.proof.sh` for each rule seen failing, one at a time.
+# WHAT IS READ AS YAML. Only what the schema needs: one `field: value` per line,
+# metadata indented by two spaces, text plain or quoted, an inline list for the
+# keywords, comments. Everything else is red, valid YAML or not, because this
+# reader could then disagree with the parser that `npx skills` runs. In
+# `description` and `compatibility` a bare ' #' is red too: YAML would cut the
+# sentence there, and nothing tells a comment from a sentence that mentions #12.
 set -uo pipefail
+source "${BASH_SOURCE[0]%/*}/../family.sh"
 
-ALLOWED_FIELDS="name description license compatibility metadata allowed-tools"
-MAX_NAME_LEN=64
-MAX_DESCRIPTION_LEN=1024
+# The schema, each field as it is meant to be written.
+SCHEMA='name: <the name of the directory>
+disable-model-invocation: false
+license: MIT
+compatibility: <one sentence with the runtimes it requires, or saying there are none>
+description: <what it does and when to use it>
+metadata:
+  version: "1.0.0"
+  author: paninit_itau
+  visibility: public
+  scope: global
+  display_name: <Readable Name In Capital Case>
+  keywords: [<lower case>, <words>]
+  language: pt-BR'
 
-if [ "${1:-}" = "--describe" ]; then
-  cat <<'EOF'
-frontmatter uses only the fields the open spec allows: name, description, license, compatibility, metadata, allowed-tools
-name is present and non-empty
-name is at most 64 characters
-name matches the name of the skill's directory
-description is present and non-empty
-description is at most 1024 characters
-EOF
-  exit 0
-fi
+rules() {
+  cat <<'RULES'
+SKILL.md opens with a frontmatter between two --- lines, one 'field: value' per line, quoted where YAML would read the bare text differently
+the fields are exactly these, in this order: name, disable-model-invocation, license, compatibility, description, metadata
+the metadata fields are exactly these, in this order: version, author, visibility, scope, display_name, keywords, language
+name is the name of the directory: a-z, 0-9 and hyphen, at most 64 characters
+disable-model-invocation is true or false
+license is MIT; metadata has author paninit_itau, visibility public, scope global, language pt-BR
+compatibility is not empty and has at most 500 characters
+description is not empty and has at most 1024 characters
+metadata.version is a quoted X.Y.Z
+metadata.display_name is in Capital Case
+metadata.keywords is an inline list, in lower case
+RULES
+}
 
-SKILL="${1:-}"
-if [ -z "$SKILL" ]; then
-  echo "usage: $(basename "$0") [--describe] <skill-dir>" >&2
-  exit 2
-fi
-if [ ! -d "$SKILL" ]; then
-  echo "not a directory: $SKILL" >&2
-  exit 2
-fi
-
+family_open "$@"
 TARGET="$SKILL/SKILL.md"
+
 if [ ! -f "$TARGET" ]; then
-  echo "no SKILL.md to read frontmatter from"
-  exit 1
+  red "there is no SKILL.md to read a frontmatter from" "create SKILL.md at the root of the skill"
+  family_verdict
+fi
+if [ "$(head -n 1 "$TARGET" | tr -d '\0')" != "---" ]; then
+  red "SKILL.md does not open with a frontmatter" "make its first line exactly ---, without a byte order mark before it or a Windows line ending after it"
+  family_verdict
+fi
+if [ "$(grep -cx -- --- "$TARGET")" -lt 2 ]; then
+  red "the frontmatter does not close" "add a line that is exactly --- after the last metadata field"
+  family_verdict
 fi
 
-# ── locate the frontmatter block ────────────────────────────────────────────
-if [ "$(sed -n '1p' "$TARGET")" != "---" ]; then
-  echo "SKILL.md does not open with a --- frontmatter delimiter"
-  exit 1
-fi
+# ── the schema as a table: the fields in order, and the line that writes each ──
+FIELDS=() parent=""
+declare -A PLACE=() LINE=()
+while IFS= read -r line; do
+  field="${line%%:*}"
+  case "$field" in
+    ' '*) field="$parent.${field#  }" ;;
+    *) parent="$field" ;;
+  esac
+  PLACE[$field]="${#FIELDS[@]}" LINE[$field]="${line#  }"
+  FIELDS+=("$field")
+done <<< "$SCHEMA"
 
-close_line="$(awk 'NR>1 && /^---[[:space:]]*$/ {print NR; exit}' "$TARGET")"
-if [ -z "$close_line" ]; then
-  echo "SKILL.md frontmatter has no closing --- delimiter"
-  exit 1
-fi
+# ── one value at a time ───────────────────────────────────────────────────────
+read_text() { # read_text <field> <raw> -> $VALUE, or red
+  if ! yaml_scalar "$2"; then
+    red "$1 cannot be read as typed: $WHY" "keep it on one line and quote it, as in ${1#metadata.}: \"...\""
+    return 1
+  fi
+  if [ -z "${VALUE// /}" ]; then
+    red "$1 is empty" "write '${LINE[$1]}'"
+    return 1
+  fi
+}
 
-block="$(sed -n "2,$((close_line - 1))p" "$TARGET")"
+at_most() { # at_most <field> <limit>
+  [ "${#VALUE}" -le "$2" ] || red "$1 has ${#VALUE} characters, and the limit is $2" "shorten it to $2 characters"
+}
 
-is_allowed_field() {
-  local want="$1" f
-  for f in $ALLOWED_FIELDS; do
-    [ "$f" = "$want" ] && return 0
+sentence() { # sentence <field> <raw> <limit>
+  read_text "$1" "$2" || return
+  if [ "$QUOTED" -eq 0 ] && [ "$COMMENT" -eq 1 ]; then
+    red "$1 has a bare ' #', and YAML drops everything from there on as a comment" "quote the whole sentence; a real comment goes after the closing quote"
+    return
+  fi
+  at_most "$1" "$3"
+}
+
+keywords() { # keywords <raw>
+  local rest="${1#"${1%%[! ]*}"}" word mark
+  local item='^ *("([^"\\]|\\["\\])*"|'"'([^']|'')*'"'|[^]["'"'"'{},]+)( *)([],])(.*)$'
+  local fix="write an inline list such as [draw.io, \"ci/cd: deploy\"], quoting a word that has punctuation"
+  if [ "${rest:0:1}" != "[" ]; then
+    red "metadata.keywords is not an inline list" "$fix"
+    return
+  fi
+  rest="${rest:1}" mark=","
+  while [ "$mark" = "," ]; do
+    if ! [[ $rest =~ $item ]]; then
+      red "metadata.keywords has an empty or unreadable item at '$rest'" "$fix"
+      return
+    fi
+    word="${BASH_REMATCH[1]}" mark="${BASH_REMATCH[5]}" rest="${BASH_REMATCH[6]}"
+    if ! yaml_scalar "$word" || [ -z "$VALUE" ] || [ "$COMMENT" -eq 1 ]; then
+      red "metadata.keywords has an item that is not plain text: '$word'${WHY:+ ($WHY)}" "$fix"
+      return
+    fi
+    [ "$VALUE" = "${VALUE,,}" ] || red "metadata.keywords has '$VALUE'" "write it in lower case: ${VALUE,,}"
   done
-  return 1
+  [[ $rest =~ ^(\ +#.*|\ *)$ ]] || red "metadata.keywords has '$rest' after the list" "$fix"
 }
 
-# Only a line with NO leading whitespace is a top-level field -- an indented
-# line belongs to a value like `metadata`'s own map, not the frontmatter itself.
-get_value() { # get_value <key>
-  printf '%s\n' "$block" | grep -E "^${1}:" | head -n1 | sed -E "s/^${1}:[[:space:]]*//; s/[[:space:]]+\$//"
+check() { # check <field> <raw>
+  local expected="${LINE[$1]#*: }"
+  case "$1" in
+    metadata)
+      yaml_scalar "$2" && [ -z "$VALUE" ] && [ "$QUOTED" -eq 0 ] && return
+      red "metadata has a value on its own line" "leave 'metadata:' alone and write its fields below it, indented by two spaces" ;;
+    name)
+      read_text "$1" "$2" || return
+      [[ $VALUE =~ ^[a-z0-9-]+$ ]] || red "name '$VALUE' has more than a-z, 0-9 and hyphen" "rename the directory and the field"
+      at_most "$1" 64
+      [ "$VALUE" = "$NAME" ] || red "name '$VALUE' is not the name of the directory" "write 'name: $NAME', or rename the directory" ;;
+    disable-model-invocation)
+      yaml_scalar "$2"
+      [[ $QUOTED -eq 0 && ( $VALUE == true || $VALUE == false ) ]] \
+        || red "disable-model-invocation is not true or false" "write false, or true in a skill that is only called by name, without quotes" ;;
+    compatibility) sentence "$1" "$2" 500 ;;
+    description) sentence "$1" "$2" 1024 ;;
+    metadata.version)
+      yaml_scalar "$2"
+      [[ $QUOTED -eq 1 && $VALUE =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] \
+        || red "metadata.version is not a quoted X.Y.Z" "write three numbers in quotes, as in version: \"1.0.0\"" ;;
+    metadata.display_name)
+      read_text "$1" "$2" || return
+      [[ ! $VALUE =~ (^|\ )[[:lower:]] ]] || red "metadata.display_name '$VALUE' is not in Capital Case" "start every word with a capital" ;;
+    metadata.keywords) keywords "$2" ;;
+    *)
+      read_text "$1" "$2" || return
+      [ "$VALUE" = "$expected" ] || red "$1 is '$VALUE', and it is '$expected' in every skill" "write '${1#metadata.}: $expected'" ;;
+  esac
 }
-has_key() { # has_key <key>
-  printf '%s\n' "$block" | grep -qE "^${1}:"
-}
 
-fail=0
-fail_line() { echo "$1"; fail=1; }
+# ── the sweep ─────────────────────────────────────────────────────────────────
+declare -A seen=()
+parent="" last=-1 ordered=1 at=1
+while IFS= read -r line; do
+  at=$((at + 1))
+  if [[ $line == *[[:cntrl:]]* ]]; then
+    red "line $at of SKILL.md has a tab or another control character" "indent with spaces and save the file with LF line endings"
+    continue
+  fi
+  [[ $line =~ ^\ *(#.*)?$ ]] && continue
+  if [[ $line =~ ^([A-Za-z0-9_-]+):(\ .*)?$ ]]; then
+    field="${BASH_REMATCH[1]}" raw="${BASH_REMATCH[2]}" parent="$field"
+  elif [[ $parent == metadata && $line =~ ^\ \ ([A-Za-z0-9_-]+):(\ .*)?$ ]]; then
+    field="metadata.${BASH_REMATCH[1]}" raw="${BASH_REMATCH[2]}"
+  else
+    red "line $at of SKILL.md is not a 'field: value'" "keep each value on one line, quoted if it needs to be, and indent only the metadata fields, by exactly two spaces"
+    continue
+  fi
+  place="${PLACE[$field]:-}"
+  if [ -z "$place" ]; then
+    red "field '$field' is not in the schema" "remove it; the fields are: ${FIELDS[*]}"
+    continue
+  fi
+  if [ -n "${seen[$field]:-}" ]; then
+    red "field '$field' is written twice" "keep one"
+    continue
+  fi
+  seen[$field]=1
+  if [ "$place" -gt "$last" ]; then
+    last="$place"
+  elif [ "$ordered" -eq 1 ]; then
+    ordered=0
+    red "field '$field' is out of order: it comes after '${FIELDS[$last]}'" "keep this order: ${FIELDS[*]}"
+  fi
+  check "$field" "$raw"
+done < <(frontmatter_block)
 
-# ── rule 1 . the allowlist ───────────────────────────────────────────────────
-while IFS= read -r key; do
-  [ -n "$key" ] || continue
-  is_allowed_field "$key" || fail_line "frontmatter field not in the allowed set of 6: $key"
-done < <(printf '%s\n' "$block" | grep -E '^[A-Za-z0-9_-]+:' | sed -E 's/^([A-Za-z0-9_-]+):.*/\1/')
+for field in "${FIELDS[@]}"; do
+  [ -n "${seen[$field]:-}" ] || red "field '$field' is missing" "add the line '${LINE[$field]}'"
+done
 
-# ── rules 2-4 . name ──────────────────────────────────────────────────────────
-name_val=""
-has_key name && name_val="$(get_value name)"
-if [ -n "$name_val" ]; then
-  [ "${#name_val}" -le "$MAX_NAME_LEN" ] || fail_line "name is longer than $MAX_NAME_LEN characters (${#name_val})"
-  dir_val="$(basename "$SKILL")"
-  [ "$name_val" = "$dir_val" ] || fail_line "name '$name_val' does not match the directory name '$dir_val'"
-else
-  fail_line "name is missing or empty"
-fi
-
-# ── rules 5-6 . description ───────────────────────────────────────────────────
-description_val=""
-has_key description && description_val="$(get_value description)"
-if [ -n "$description_val" ]; then
-  [ "${#description_val}" -le "$MAX_DESCRIPTION_LEN" ] || fail_line "description is longer than $MAX_DESCRIPTION_LEN characters (${#description_val})"
-else
-  fail_line "description is missing or empty"
-fi
-
-[ "$fail" -eq 0 ] && exit 0
-exit 1
+family_verdict

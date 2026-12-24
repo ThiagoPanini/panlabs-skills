@@ -84,12 +84,7 @@ Decida também:
 
 ### 3. Escrever a partir do molde
 
-No acervo, parta antes da branch de trabalho, a não ser que a sessão já esteja nela:
-
-```bash
-git fetch --prune origin
-git switch -c <branch-local> origin/feature/improving-skills   # origin/main, se a branch de trabalho não existir
-```
+No acervo, crie antes a sua branch local, como manda o primeiro passo de `docs/delivery.md`, a não ser que a sessão já esteja nela.
 
 Leia `references/skill-standard.md` inteiro. Depois copie o molde:
 
@@ -141,33 +136,13 @@ Depois use a skill como o dono usaria. Abra uma sessão nova do agente dentro de
 
 ### 6. Entregar (só no acervo)
 
-O push para a branch de trabalho, `feature/improving-skills`, é a entrega: o servidor roda o mesmo gate, abre o PR e o mergeia por squash na `main`. Empurre só trabalho terminado, e deixe o PR com o servidor.
-
-Da raiz do repositório:
-
-```bash
-git add skills/<nome-da-skill>
-git commit   # em português, dizendo o porquê; se o trabalho veio de um ticket, com uma linha «Closes #<n>» no corpo
-git push origin HEAD:feature/improving-skills
-```
-
-- **Push recusado:** outra sessão empurrou antes. Rode `git fetch --prune origin`, depois `git rebase origin/feature/improving-skills`, ou `git rebase origin/main` se a branch de trabalho acabou de ser entregue e já não existe no remoto. Repita o gate e empurre de novo.
-- **PR em conflito com a `main`:** rode `git merge origin/main` na sua branch, resolva, repita o gate e empurre.
-- **Gate vermelho no servidor:** corrija e empurre outro commit.
-
-Nunca use force-push: ele apaga o commit de outra sessão.
+Siga `docs/delivery.md`, na raiz do repositório, do commit até a mudança estar na `main`. Ele é a única fonte do protocolo: diz para que branch se empurra, o que o servidor faz depois do push, como acompanhar e o que fazer quando o push é recusado ou a execução não sai verde. No commit entra só `skills/<nome-da-skill>`, e o que você mudou no molde ou no gate, se mudou.
 
 **Terminou quando** a skill está na `main`: depois de `git fetch --prune origin`, o comando `git ls-tree --name-only origin/main skills/` a lista. Sem permissão de push, pare aqui e diga ao dono em que branch local está o commit.
 
 ### 7. Alinhar a cópia global (só no acervo, depois do merge)
 
-O dono usa as skills em todos os projetos a partir de uma instalação global, e ela não se atualiza sozinha. Na máquina dele, de qualquer diretório:
-
-```bash
-npx skills add ThiagoPanini/skills -g -a claude-code -a codex -a github-copilot --skill '*' -y
-```
-
-A fonte é a `main` no GitHub, e não a pasta local, para que nenhum trabalho pela metade chegue a outro projeto. A telemetria do comando fica ligada: é ela que mantém o acervo listado no skills.sh. Se a entrega renomeou ou removeu uma skill, tire a antiga com `npx skills remove -g <nome-antigo> -y`.
+O dono usa as skills em todos os projetos a partir de uma instalação global, e ela não se atualiza sozinha. Na máquina dele, rode o que a seção «A cópia global» de `docs/delivery.md` manda, inclusive a remoção do nome antigo se a entrega renomeou ou removeu uma skill.
 
 **Terminou quando** `npx skills list -g` mostra a skill nova. Se você não está na máquina do dono, diga a ele que falta rodar o comando.
 

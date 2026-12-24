@@ -20,10 +20,11 @@ _Evitar_: template
 **Skill de criação**:
 A skill que guarda o molde e o padrão e conduz a criação de uma skill nova: a `panlabs-skill-builder`.
 
-## O arnês
+## O harness
 
-**Arnês**:
-Tudo no repositório que não é skill e existe para verificar e entregar skills.
+**Harness**:
+Tudo no repositório que não é skill e existe para verificar e entregar skills: o gate, os autotestes, a esteira e os documentos.
+_Evitar_: arnês
 
 **Gate**:
 O comando único que julga o repositório. Verde quer dizer pronto para entregar.
@@ -33,7 +34,7 @@ _Evitar_: portão de estrutura
 Um grupo de regras do gate sobre o mesmo assunto.
 
 **Autoteste**:
-O teste de uma checagem do gate, que planta o defeito e exige vermelho. No código, _proof_.
+O teste do próprio harness, seja de uma checagem do gate ou da entrega: planta o defeito e exige vermelho. No código, _proof_.
 _Evitar_: prova
 
 ## A entrega

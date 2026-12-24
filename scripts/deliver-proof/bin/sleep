@@ -1,0 +1,3 @@
+#!/bin/sh
+# Records the wait instead of waiting.
+echo "$1" >> "$FAKE_SLEEP"

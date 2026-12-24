@@ -54,7 +54,7 @@ Cobrança: gate.
 
 Cada arquivo de `references/` aparece ali pelo caminho a partir da raiz da skill, com a condição em que deve ser lido. É a condição que faz o agente abrir o arquivo certo na hora certa: «leia quando o banco for PostgreSQL» funciona; «mais detalhes» não.
 
-Todo link relativo e todo caminho citado em qualquer texto da skill levam a um arquivo de dentro dela, porque quem instala recebe só a pasta. Um arquivo que só o repositório tem não conta, com uma exceção: os comandos do gate, `scripts/check-skills.sh` e `scripts/check-skills.proof.sh`. Caminho inventado vai em cerca de código ou com um `<espaço a preencher>`.
+Todo link relativo e todo caminho citado em qualquer texto da skill levam a um arquivo de dentro dela, porque quem instala recebe só a pasta. Um arquivo que só o repositório tem não conta, com uma exceção, para a skill que trabalha no próprio acervo: os comandos do gate, `scripts/check-skills.sh` e `scripts/check-skills.proof.sh`, e o protocolo de entrega, `docs/delivery.md`. Caminho inventado vai em cerca de código ou com um `<espaço a preencher>`.
 
 Cobrança: gate para a citação em `Resources`, os links e os caminhos no markdown, em JSON e nas linhas de comentário de shell, Python e JavaScript; revisão para os caminhos no resto do código, como docstring e CSS, e para a condição de leitura.
 
